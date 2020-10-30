@@ -1,6 +1,7 @@
 # Custom files
 LocalConfig.cmake
 src/util/version.h
+CMakeLists.txt.user
 
 # Custom directories
 .idea/
@@ -11,6 +12,7 @@ install-debug/
 install-release/
 data/
 doc/_build
+install/
 
 # Compiled Object files
 *.slo
