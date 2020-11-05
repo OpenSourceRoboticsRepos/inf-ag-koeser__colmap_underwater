@@ -60,6 +60,7 @@ COLMAP_ADD_SOURCES(
     undistortion.h undistortion.cc
     visibility_pyramid.h visibility_pyramid.cc
     warp.h warp.cc
+	ray3d.h ray3d.cc
 )
 
 COLMAP_ADD_TEST(camera_database_test camera_database_test.cc)
