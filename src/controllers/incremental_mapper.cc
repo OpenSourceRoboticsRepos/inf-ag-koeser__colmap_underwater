@@ -178,11 +178,11 @@ size_t CompleteAndMergeTracks(const IncrementalMapperOptions& options,
                               IncrementalMapper* mapper) {
   const size_t num_completed_observations =
       mapper->CompleteTracks(options.Triangulation());
-  std::cout << "  => Merged observations: " << num_completed_observations
+  std::cout << "  => Completed observations: " << num_completed_observations
             << std::endl;
   const size_t num_merged_observations =
       mapper->MergeTracks(options.Triangulation());
-  std::cout << "  => Completed observations: " << num_merged_observations
+  std::cout << "  => Merged observations: " << num_merged_observations
             << std::endl;
   return num_completed_observations + num_merged_observations;
 }
@@ -422,6 +422,7 @@ void IncrementalMapperController::Reconstruct(
 
       // Try to find good initial pair.
       if (options_->init_image_id1 == -1 || options_->init_image_id2 == -1) {
+        PrintHeading1("Finding good initial image pair");
         const bool find_init_success = mapper.FindInitialImagePair(
             init_mapper_options, &image_id1, &image_id2);
         if (!find_init_success) {
