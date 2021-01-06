@@ -37,7 +37,7 @@ class Ray3D{
   // The 3D position of the ray origion
   Eigen::Vector3d ori_;
   
-  // The 3D direction vector of the ray
+  // The 3D direction vector of the ray, the direction vector has a unit length
   Eigen::Vector3d dir_;
 };
 
@@ -67,7 +67,7 @@ double Ray3D::DirZ() const { return dir_.z(); }
 
 void Ray3D::SetOri(const Eigen::Vector3d& ori) { ori_ = ori; }
 
-void Ray3D::SetDir(const Eigen::Vector3d& dir) { dir_ = dir; }
+void Ray3D::SetDir(const Eigen::Vector3d& dir) { dir_ = dir.normalized(); }
 
 
 } // namespace colmap
