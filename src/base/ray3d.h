@@ -9,7 +9,7 @@
 
 namespace colmap {
 
-// 3D ray class to represent the viewing ray from the image pixel
+// 3D ray class to represent the ray in 3D space
 class Ray3D{
  public:
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
