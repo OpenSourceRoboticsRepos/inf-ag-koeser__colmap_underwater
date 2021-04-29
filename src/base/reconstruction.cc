@@ -1456,7 +1456,7 @@ void Reconstruction::ReadImagesText(const std::string& path) {
   while (std::getline(file, line)) {
     StringTrim(&line);
 
-    if (line.empty() || line[0] == '#') {
+    if (line.empty() || line[0] == '#') {HEAD detached from 4c2cea76
       continue;
     }
 
