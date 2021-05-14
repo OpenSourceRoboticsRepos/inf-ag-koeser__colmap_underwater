@@ -88,6 +88,35 @@ static const int kInvalidCameraNonSvpModelId = -1;
 #define CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
   throw std::domain_error("Camera Non-SVP model does not exist");
 
+// Check whether non-single-view-point camera with given name or identifier
+// exists
+bool ExistCameraNonSvpModelWithName(const std::string& non_svp_model_name);
+bool ExistCameraNonSvpModelWithId(const int non_svp_model_id);
+
+// Covnert camera non-single-view-point model to unique model identifier
+//
+// @param name      Unique name of non-SVP camera model
+//
+// @return          Unique identifier of non-SVP camera model
+int CameraNonSvpModelNameToId(const std::string& non_svp_model_name);
+
+// Convert camera non-single-view-point model unique identifier to name
+//
+// @param model_id  Unique identifier of non-SVP camera model
+//
+// @param           Unique name of non-SVP camera model
+std::string CameraNonSvpModelIdToName(const int non_svp_model_id);
+
+// Get human-readable information about the non-SVP parameter vector order
+//
+// @param model_id   Unique identifier of non-SVP camera model
+std::string CameraNonSvpModelParamsInfo(const int non_svp_model_id);
+
+// Get the total number of parameters of a non-SVP camera model
+//
+// @param       Unique identifier of non-SVP camera model
+size_t CameraNonSvpModelNumParams(const int non_svp_model_id);
+
 }  // namespace colmap
 
 #endif
