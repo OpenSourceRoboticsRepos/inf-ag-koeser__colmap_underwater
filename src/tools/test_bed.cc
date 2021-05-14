@@ -29,32 +29,36 @@
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
-#include <thread>
-#include <mutex>
 #include "util/logging.h"
 #include "util/misc.h"
+#include "base/camera_models.h"
+#include <mutex>
+#include <thread>
 
 using namespace colmap;
 
-int g_money = 0;
-std::mutex g_mutex;
-
-void AddMoney(){
-  g_mutex.lock();
-  g_money++;
-  g_mutex.unlock();
-}
+#ifndef HAHA_FUNCTION
+#define HAHA_FUNCTION(x, y)                       \
+  std::cout << "The first one is " << x << "\n";  \
+  std::cout << "The second one is " << y << "\n"; \
+  std::cout << "sum is " << x + y << "\n";        
+#endif
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  std::thread thread1(AddMoney);
+  std::unordered_map<std::string, int> model_to_id;
 
-  std::thread thread2(AddMoney);
+  #define CAMERA_MODEL_CASE(CameraModel)                                  \
+    model_to_id.emplace(CameraModel::model_name, CameraModel::model_id);
 
-  thread1.join();
-  thread2.join();
+    CAMERA_MODEL_CASES;
 
-  std::cout << "finished , money: " << g_money << "\n"; 
+  #undef CAMERA_MODEL_CASE
+
+  for(auto it = model_to_id.begin(); it != model_to_id.end(); it++){
+    std::cout << it->first << " , " << it->second << "\n";
+  }
+
 }
