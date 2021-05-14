@@ -61,7 +61,7 @@ COLMAP_ADD_SOURCES(
     visibility_pyramid.h visibility_pyramid.cc
     warp.h warp.cc
 	ray3d.h ray3d.cc
-    camera_nsvp_models.h camera_nsvp_models.cc
+    camera_non_svp_models.h camera_non_svp_models.cc
 )
 
 COLMAP_ADD_TEST(camera_database_test camera_database_test.cc)

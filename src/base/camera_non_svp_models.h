@@ -1,0 +1,93 @@
+// Copyright (c) 2018, ETH Zurich and UNC Chapel Hill.
+// All rights reserved.
+//
+// Redistribution and use in source and binary forms, with or without
+// modification, are permitted provided that the following conditions are met:
+//
+//     * Redistributions of source code must retain the above copyright
+//       notice, this list of conditions and the following disclaimer.
+//
+//     * Redistributions in binary form must reproduce the above copyright
+//       notice, this list of conditions and the following disclaimer in the
+//       documentation and/or other materials provided with the distribution.
+//
+//     * Neither the name of ETH Zurich and UNC Chapel Hill nor the names of
+//       its contributors may be used to endorse or promote products derived
+//       from this software without specific prior written permission.
+//
+// THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS "AS IS"
+// AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT LIMITED TO, THE
+// IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE
+// ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT HOLDERS OR CONTRIBUTORS BE
+// LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL, SPECIAL, EXEMPLARY, OR
+// CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT LIMITED TO, PROCUREMENT OF
+// SUBSTITUTE GOODS OR SERVICES; LOSS OF USE, DATA, OR PROFITS; OR BUSINESS
+// INTERRUPTION) HOWEVER CAUSED AND ON ANY THEORY OF LIABILITY, WHETHER IN
+// CONTRACT, STRICT LIABILITY, OR TORT (INCLUDING NEGLIGENCE OR OTHERWISE)
+// ARISING IN ANY WAY OUT OF THE USE OF THIS SOFTWARE, EVEN IF ADVISED OF THE
+// POSSIBILITY OF SUCH DAMAGE.
+//
+// Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
+
+#ifndef COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
+#define COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
+
+#include <cfloat>
+#include <string>
+#include <vector>
+
+#include <Eigen/Core>
+#include <Eigen/Dense>
+
+#include <ceres/ceres.h>
+
+namespace colmap {
+// This file defines several different non-single-view-point camera models and
+// arbitrary new non-single-view-point camera models can added by the following
+// steps:
+
+static const int kInvalidCameraNonSvpModelId = -1;
+
+#ifndef CAMERA_NON_SVP_MODEL_DEFINITIONS
+#define CAMERA_NON_SVP_MODEL_DEFINITIONS(                                 \
+    non_svp_model_id_value, non_svp_model_name_value, num_params_value)   \
+  static const int kNonSvpModelId = non_svp_model_id_value;               \
+  static const size_t kNumParams = num_params_value;                      \
+  static const int non_svp_model_id;                                      \
+  static const std::string non_svp_model_name;                            \
+  static const size_t num_params;                                         \
+  static const std::string params_info;                                   \
+                                                                          \
+  static inline int InitializeNonSvpModelId() {                           \
+    return non_svp_model_id_value;                                        \
+  };                                                                      \
+  static inline std::string InitializeNonSvpModelName() {                 \
+    return non_svp_model_name_value;                                      \
+  }                                                                       \
+  static inline size_t InitializeNumParams() { return num_params_value; } \
+  static inline std::string InitializeNonSvpModelParamsInfo();
+
+#endif
+
+#ifndef CAMERA_NON_SVP_MODEL_CASES
+#define CAMERA_NON_SVP_MODEL_CASES \
+  // CAMERA_NON_SVP_MODEL_CASE(SingleLayerFlatRefractiveInterface)      \
+  // CAMERA_NON_SVP_MODEL_CASE(DoubleLayerFlatRefractiveInterface)      \
+  // CAMERA_NON_SVP_MODEL_CASE(SingleLayerSphericalRefractiveInterface) \
+  // CAMERA_NON_SVP_MODEL_CASE(DoubleLayerSphericalRefractiveInterface)
+#endif
+
+#ifndef CAMERA_NON_SVP_MODEL_SWITCH_CASES
+#define CAMERA_NON_SVP_MODEL_SWITCH_CASES         \
+  CAMERA_NON_SVP_MODEL_CASES                      \
+  default:                                        \
+    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
+    break;
+#endif
+
+#define CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
+  throw std::domain_error("Camera Non-SVP model does not exist");
+
+}  // namespace colmap
+
+#endif

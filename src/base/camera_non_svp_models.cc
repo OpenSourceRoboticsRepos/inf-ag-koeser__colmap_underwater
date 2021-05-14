@@ -29,4 +29,22 @@
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
-#include "base/camera_nsvp_models.h"
+#include <unordered_map>
+
+#include "base/camera_non_svp_models.h"
+
+namespace colmap {
+
+// Initialize params_info, model_name, num_params, model_id, etc.
+
+#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)                         \
+  const int CameraNonSvpModel::non_svp_model_id = InitializeNonSvpModelId(); \
+  const std::string CameraNonSvpModel::non_svp_model_name =                  \
+      CameraNonSvpModel::InitializeNonSvpModelName();                        \
+  const size_t CameraNonSvpModel::num_params = InitializeNumParams();        \
+  const std::string CameraNonSvpModel::params_info =                         \
+      CameraNonSvpModel::InitializeNonSvpModelParamsInfo();
+
+CAMERA_NON_SVP_MODEL_CASES
+#undef CAMERA_NON_SVP_MODEL_CASE
+}  // namespace colmap
