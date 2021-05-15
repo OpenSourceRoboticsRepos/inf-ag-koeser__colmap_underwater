@@ -49,31 +49,31 @@ namespace colmap {
 static const int kInvalidCameraNonSvpModelId = -1;
 
 #ifndef CAMERA_NON_SVP_MODEL_DEFINITIONS
-#define CAMERA_NON_SVP_MODEL_DEFINITIONS(                                 \
-    non_svp_model_id_value, non_svp_model_name_value, num_params_value)   \
-  static const int kNonSvpModelId = non_svp_model_id_value;               \
-  static const size_t kNumParams = num_params_value;                      \
-  static const int non_svp_model_id;                                      \
-  static const std::string non_svp_model_name;                            \
-  static const size_t num_params;                                         \
-  static const std::string params_info;                                   \
-                                                                          \
-  static inline int InitializeNonSvpModelId() {                           \
-    return non_svp_model_id_value;                                        \
-  };                                                                      \
-  static inline std::string InitializeNonSvpModelName() {                 \
-    return non_svp_model_name_value;                                      \
-  }                                                                       \
-  static inline size_t InitializeNumParams() { return num_params_value; } \
-  static inline std::string InitializeNonSvpModelParamsInfo();
-
+#define CAMERA_NON_SVP_MODEL_DEFINITIONS(                                   \
+    non_svp_model_id_value, non_svp_model_name_value, num_params_value)     \
+  static const int kNonSvpModelId = non_svp_model_id_value;                 \
+  static const size_t kNumParams = num_params_value;                        \
+  static const int non_svp_model_id;                                        \
+  static const std::string non_svp_model_name;                              \
+  static const size_t num_params;                                           \
+  static const std::string params_info;                                     \
+                                                                            \
+  static inline int InitializeNonSvpModelId() {                             \
+    return non_svp_model_id_value;                                          \
+  };                                                                        \
+  static inline std::string InitializeNonSvpModelName() {                   \
+    return non_svp_model_name_value;                                        \
+  }                                                                         \
+  static inline size_t InitializeNumParams() { return num_params_value; }   \
+  static inline std::string InitializeNonSvpModelParamsInfo();              \
+                                                                            \
+  template <typename CameraModel, typename T>                               \
+  static void ImageToWorld(const T* non_svp_params, const T* camera_params, \
+                           const T x, const T y, T* u, T* v);
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_CASES
 #define CAMERA_NON_SVP_MODEL_CASES \
-  // CAMERA_NON_SVP_MODEL_CASE(SingleLayerFlatRefractiveInterface)      \
-  // CAMERA_NON_SVP_MODEL_CASE(DoubleLayerFlatRefractiveInterface)      \
-  // CAMERA_NON_SVP_MODEL_CASE(SingleLayerSphericalRefractiveInterface) \
   // CAMERA_NON_SVP_MODEL_CASE(DoubleLayerSphericalRefractiveInterface)
 #endif
 
@@ -87,6 +87,26 @@ static const int kInvalidCameraNonSvpModelId = -1;
 
 #define CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
   throw std::domain_error("Camera Non-SVP model does not exist");
+
+// The "Curiously Recurring Template Pattern" (CRTP) is used here, so that we
+// can reuse some shared functionality between all camera models -
+// defined in the BaseCameraModel.
+template <typename CameraNonSvpModel>
+struct BaseCameraNonSvpModel {
+  template <typename T>
+  static inline void SomeTestFunction();
+};
+
+// double layer dome port camera model
+//
+// Parameter list is expected in the following order:
+//
+// Cx, Cy, Cz, int_radius, int_thick, na, ng, nw
+//
+struct DoubleLayerSphericalRefractiveInterface
+    : public BaseCameraNonSvpModel<DoubleLayerSphericalRefractiveInterface> {
+  CAMERA_NON_SVP_MODEL_DEFINITIONS(0, "THICK_SPHERICAL_REFRACTION", 8)
+};
 
 // Check whether non-single-view-point camera with given name or identifier
 // exists
@@ -124,6 +144,28 @@ size_t CameraNonSvpModelNumParams(const int non_svp_model_id);
 // @param params        Array of camera parameters.
 bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
                                    const std::vector<double>& params);
+
+////////////////////////////////////////////////////////////////////////////////
+// Implementation
+////////////////////////////////////////////////////////////////////////////////
+
+////////////////////////////////////////////////////////////////////////////////
+// BaseCameraNonSvpModel
+template <typename CameraNonSvpModel>
+template <typename T>
+void BaseCameraNonSvpModel<CameraNonSvpModel>::SomeTestFunction() {}
+
+////////////////////////////////////////////////////////////////////////////////
+// DoubleLayerSphericalRefractiveInterface
+std::string
+DoubleLayerSphericalRefractiveInterface::InitializeNonSvpModelParamsInfo() {
+  return "Cx, Cy, Cz, int_radius, int_thick, na, ng, nw";
+}
+
+template <typename CameraModel, typename T>
+void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
+    const T* non_svp_params, const T* camera_params, const T x, const T y, T* u,
+    T* v) {}
 
 }  // namespace colmap
 

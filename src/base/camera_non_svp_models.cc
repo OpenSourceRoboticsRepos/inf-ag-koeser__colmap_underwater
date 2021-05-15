@@ -67,7 +67,7 @@ std::unordered_map<int, std::string> InitializeCameraNonSvpModelIdToName() {
   std::unordered_map<int, std::string> camera_non_svp_model_id_to_name;
 
 #define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel) \
-  camera_non_svp_model_name_to_id.emplace(           \
+  camera_non_svp_model_id_to_name.emplace(           \
       CameraNonSvpModel::non_svp_model_id,           \
       CameraNonSvpModel::non_svp_model_name);
 
