@@ -117,6 +117,14 @@ std::string CameraNonSvpModelParamsInfo(const int non_svp_model_id);
 // @param       Unique identifier of non-SVP camera model
 size_t CameraNonSvpModelNumParams(const int non_svp_model_id);
 
+// Check whether parameters are valid, i.e. the parameter vector has
+// the correct dimensions that match the specified non-SVP camera model.
+//
+// @param model_id      Unique identifier of non-SVP camera model.
+// @param params        Array of camera parameters.
+bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
+                                   const std::vector<double>& params);
+
 }  // namespace colmap
 
 #endif

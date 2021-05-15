@@ -46,6 +46,7 @@ namespace colmap {
       CameraNonSvpModel::InitializeNonSvpModelParamsInfo();
 
 CAMERA_NON_SVP_MODEL_CASES
+
 #undef CAMERA_NON_SVP_MODEL_CASE
 
 std::unordered_map<std::string, int> InitializeCameraNonSvpModelNameToId() {
@@ -57,6 +58,7 @@ std::unordered_map<std::string, int> InitializeCameraNonSvpModelNameToId() {
       CameraNonSvpModel::non_svp_model_id);
 
   CAMERA_NON_SVP_MODEL_CASES
+
 #undef CAMERA_NON_SVP_MODEL_CASE
   return camera_non_svp_model_name_to_id;
 }
@@ -70,6 +72,7 @@ std::unordered_map<int, std::string> InitializeCameraNonSvpModelIdToName() {
       CameraNonSvpModel::non_svp_model_name);
 
   CAMERA_NON_SVP_MODEL_CASES
+
 #undef CAMERA_NON_SVP_MODEL_CASE
   return camera_non_svp_model_id_to_name;
 }
@@ -114,6 +117,7 @@ std::string CameraNonSvpModelParamsInfo(const int non_svp_model_id) {
     break;
 
     CAMERA_NON_SVP_MODEL_SWITCH_CASES
+
 #undef CAMERA_NON_SVP_MODEL_CASE
   }
   return "Camera Non-SVP model does not exist";
@@ -124,11 +128,28 @@ size_t CameraNonSvpModelNumParams(const int non_svp_model_id) {
 #define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel) \
   case CameraNonSvpModel::kNonSvpModelId:            \
     return CameraNonSvpModel::num_params;            \
-    break;                                           \
+    break;
+
     CAMERA_NON_SVP_MODEL_SWITCH_CASES
+
 #undef CAMERA_NON_SVP_MODEL_CASE
   }
   return 0;
+}
+
+bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
+                                   const std::vector<double>& params) {
+  switch (non_svp_model_id) {
+#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)       \
+  case CameraNonSvpModel::kNonSvpModelId:                  \
+    return params.size() == CameraNonSvpModel::num_params; \
+    break;
+
+    CAMERA_NON_SVP_MODEL_SWITCH_CASES
+
+#undef CAMERA_NON_SVP_MODEL_CASE
+  }
+  return false;
 }
 
 }  // namespace colmap
