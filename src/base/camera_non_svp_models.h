@@ -49,27 +49,28 @@ namespace colmap {
 static const int kInvalidCameraNonSvpModelId = -1;
 
 #ifndef CAMERA_NON_SVP_MODEL_DEFINITIONS
-#define CAMERA_NON_SVP_MODEL_DEFINITIONS(                                   \
-    non_svp_model_id_value, non_svp_model_name_value, num_params_value)     \
-  static const int kNonSvpModelId = non_svp_model_id_value;                 \
-  static const size_t kNumParams = num_params_value;                        \
-  static const int non_svp_model_id;                                        \
-  static const std::string non_svp_model_name;                              \
-  static const size_t num_params;                                           \
-  static const std::string params_info;                                     \
-                                                                            \
-  static inline int InitializeNonSvpModelId() {                             \
-    return non_svp_model_id_value;                                          \
-  };                                                                        \
-  static inline std::string InitializeNonSvpModelName() {                   \
-    return non_svp_model_name_value;                                        \
-  }                                                                         \
-  static inline size_t InitializeNumParams() { return num_params_value; }   \
-  static inline std::string InitializeNonSvpModelParamsInfo();              \
-                                                                            \
-  template <typename CameraModel, typename T>                               \
-  static void ImageToWorld(const T* non_svp_params, const T* camera_params, \
-                           const T x, const T y, T* u, T* v);
+#define CAMERA_NON_SVP_MODEL_DEFINITIONS(                                    \
+    non_svp_model_id_value, non_svp_model_name_value, num_params_value)      \
+  static const int kNonSvpModelId = non_svp_model_id_value;                  \
+  static const size_t kNumParams = num_params_value;                         \
+  static const int non_svp_model_id;                                         \
+  static const std::string non_svp_model_name;                               \
+  static const size_t num_params;                                            \
+  static const std::string params_info;                                      \
+                                                                             \
+  static inline int InitializeNonSvpModelId() {                              \
+    return non_svp_model_id_value;                                           \
+  };                                                                         \
+  static inline std::string InitializeNonSvpModelName() {                    \
+    return non_svp_model_name_value;                                         \
+  }                                                                          \
+  static inline size_t InitializeNumParams() { return num_params_value; }    \
+  static inline std::string InitializeNonSvpModelParamsInfo();               \
+                                                                             \
+  template <typename CameraModel, typename T>                                \
+  static void ImageToWorld(                                                  \
+      const T* non_svp_params, const T* camera_params, const T x, const T y, \
+      Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir);
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_CASES
@@ -101,7 +102,8 @@ struct BaseCameraNonSvpModel {
 //
 // Parameter list is expected in the following order:
 //
-// Cx, Cy, Cz, int_radius, int_thick, na, ng, nw
+// Cx, Cy, Cz, int_radius, int_thick, na, ng, nw (Cx, Cy, Cz is the spherical
+// center in the local camera coordinate system)
 //
 struct DoubleLayerSphericalRefractiveInterface
     : public BaseCameraNonSvpModel<DoubleLayerSphericalRefractiveInterface> {
@@ -164,8 +166,8 @@ DoubleLayerSphericalRefractiveInterface::InitializeNonSvpModelParamsInfo() {
 
 template <typename CameraModel, typename T>
 void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
-    const T* non_svp_params, const T* camera_params, const T x, const T y, T* u,
-    T* v) {}
+    const T* non_svp_params, const T* camera_params, const T x, const T y,
+    Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir) {}
 
 }  // namespace colmap
 

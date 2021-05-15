@@ -38,60 +38,39 @@
 
 namespace colmap {
 
-// 3D ray class to represent the ray in 3D space
-class Ray3D {
- public:
+// 3D ray class to holds the origin and the direction of a ray in 3D
+struct Ray3D {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
   Ray3D();
-  Ray3D(const Eigen::Vector3d& ori, const Eigen::Vector3d& dir);
-
-  // Ray origion
-  inline const Eigen::Vector3d& Ori() const;
-  inline Eigen::Vector3d& Ori();
-  inline double OriX() const;
-  inline double OriY() const;
-  inline double OriZ() const;
-  inline void SetOri(const Eigen::Vector3d& ori);
-
-  // Ray direction
-  inline const Eigen::Vector3d& Dir() const;
-  inline Eigen::Vector3d& Dir();
-  inline void SetDir(const Eigen::Vector3d& dir);
-  // normalize ray direction
-  inline void NormalizeRayDirection();
-
- private:
   // The 3D position of the ray origion
-  Eigen::Vector3d ori_;
+  Eigen::Vector3d ori;
 
   // The 3D direction vector of the ray, the direction vector has a unit length
-  Eigen::Vector3d dir_;
+  Eigen::Vector3d dir;
 };
+
+// Compute ray refraction accroding to Snell's law (not that the total
+// reflection is ignored as it rarely happens in underwater camera systems)
+//
+// @param: normal is the normal vector of the interface which points from the
+// interface towards the side where the light is coming from
+// @param: v is the incident ray and the refracted ray
+template <typename T>
+inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
+                              const T n2, Eigen::Matrix<T, 3, 1>* v);
+
+// Compute the intersection of a 3D sphere with a 3D ray
+// @return: the number of intersection points (0: no intersection, 1: 1 the ray
+// is tangent to the sphere, 2: the ray intersects the sphere)
+template <typename T>
+inline int RaySphereIntersection(const Ray3D& ray,
+                                 const Eigen::Matrix<T, 3, 1>& center,
+                                 const T r, T* dmin, T* dmax);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
-
-const Eigen::Vector3d& Ray3D::Ori() const { return ori_; }
-
-const Eigen::Vector3d& Ray3D::Dir() const { return dir_; }
-
-Eigen::Vector3d& Ray3D::Ori() { return ori_; }
-
-Eigen::Vector3d& Ray3D::Dir() { return dir_; }
-
-double Ray3D::OriX() const { return ori_.x(); }
-
-double Ray3D::OriY() const { return ori_.y(); }
-
-double Ray3D::OriZ() const { return ori_.z(); }
-
-void Ray3D::SetOri(const Eigen::Vector3d& ori) { ori_ = ori; }
-
-void Ray3D::SetDir(const Eigen::Vector3d& dir) { dir_ = dir.normalized(); }
-
-void Ray3D::NormalizeRayDirection() { dir_.normalize(); }
 
 }  // namespace colmap
 

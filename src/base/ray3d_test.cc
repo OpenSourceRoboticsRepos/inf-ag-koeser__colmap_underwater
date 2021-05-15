@@ -38,40 +38,10 @@ using namespace colmap;
 
 BOOST_AUTO_TEST_CASE(TestDefault) {
   Ray3D ray3D;
-  BOOST_CHECK_EQUAL(ray3D.OriX(), 0);
-  BOOST_CHECK_EQUAL(ray3D.OriY(), 0);
-  BOOST_CHECK_EQUAL(ray3D.OriZ(), 0);
-  BOOST_CHECK_EQUAL(ray3D.Dir()[0], 0);
-  BOOST_CHECK_EQUAL(ray3D.Dir()[1], 0);
-  BOOST_CHECK_EQUAL(ray3D.Dir()[2], 1.0);
-
-  BOOST_CHECK_EQUAL(ray3D.Ori()[0], ray3D.OriX());
-  BOOST_CHECK_EQUAL(ray3D.Ori()[1], ray3D.OriY());
-  BOOST_CHECK_EQUAL(ray3D.Ori()[2], ray3D.OriZ());
-
-  const Eigen::Vector3d ori_new(1.0, -2.3, 1.5);
-  Eigen::Vector3d dir_new(-1.6, 2.3, 0.2);
-  ray3D.SetOri(ori_new);
-  ray3D.SetDir(dir_new);
-  dir_new.normalize();
-
-  BOOST_CHECK_EQUAL(ray3D.OriX(), ori_new.x());
-  BOOST_CHECK_EQUAL(ray3D.OriY(), ori_new.y());
-  BOOST_CHECK_EQUAL(ray3D.OriZ(), ori_new.z());
-
-  BOOST_CHECK_EQUAL(ray3D.Dir()[0], dir_new.x());
-  BOOST_CHECK_EQUAL(ray3D.Dir()[1], dir_new.y());
-  BOOST_CHECK_EQUAL(ray3D.Dir()[2], dir_new.z());
-}
-
-BOOST_AUTO_TEST_CASE(TestRayDirectionNormalization) {
-  const Eigen::Vector3d dir_init = Eigen::Vector3d(1.2, 0.2, -0.3);
-  Ray3D ray3D(Eigen::Vector3d(0.0, 0.0, 0.0), dir_init);
-  Eigen::Vector3d dir = ray3D.Dir();
-  BOOST_CHECK_EQUAL(dir.norm(), 1.0);
-
-  const Eigen::Vector3d dir_init2 = Eigen::Vector3d(0.6, -0.9, -1.3);
-  Ray3D ray3D2(Eigen::Vector3d(0.0, 0.0, 0.0), dir_init2);
-  Eigen::Vector3d dir2 = ray3D2.Dir();
-  BOOST_CHECK_EQUAL(dir2.norm(), 1.0);
+  BOOST_CHECK_EQUAL(ray3D.ori[0], 0.0);
+  BOOST_CHECK_EQUAL(ray3D.ori[1], 0.0);
+  BOOST_CHECK_EQUAL(ray3D.ori[2], 0.0);
+  BOOST_CHECK_EQUAL(ray3D.dir[0], 0.0);
+  BOOST_CHECK_EQUAL(ray3D.dir[1], 0.0);
+  BOOST_CHECK_EQUAL(ray3D.dir[2], 0.0);
 }
