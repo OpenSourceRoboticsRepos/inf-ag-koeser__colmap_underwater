@@ -38,7 +38,6 @@
 
 #include "util/types.h"
 
-
 namespace colmap {
 
 // Camera class that holds the intrinsic parameters. Cameras may be shared
@@ -114,21 +113,38 @@ class Camera {
   inline double* ParamsData();
   inline void SetParams(const std::vector<double>& params);
 
+  // Access the raw non-SVP parameter vector.
+  inline size_t NumNonSvpParams() const;
+  inline const std::vector<double>& NonSvpParams() const;
+  inline double NonSvpParams(const size_t idx) const;
+  inline double& NonSvpParams(const size_t idx);
+  inline const double* NonSvpParamsData() const;
+  inline double* NonSvpParamsData();
+  inline void SetNonSvpParams(const std::vector<double>& non_svp_params);
+
   // Concatenate parameters as comma-separated list.
   std::string ParamsToString() const;
+  std::string NonSvpParamsToString() const;
 
   // Set camera parameters from comma-separated list.
   bool SetParamsFromString(const std::string& string);
+
+  // Set non-SVP parameters from comma-separated list.
+  bool SetNonSvpParamsFromString(const std::string& string);
 
   // Check whether parameters are valid, i.e. the parameter vector has
   // the correct dimensions that match the specified camera model.
   bool VerifyParams() const;
 
+  // Check whether non-SVP parameters are valid, i.e. the parameter vector
+  // has the correct dimensions that match the specified non-SVP camera model
+  bool VerifyNonSvpParams() const;
+
   // Check whether camera is already undistorted
   bool IsUndistorted() const;
 
   // Check whether the camera is a Non-Single-View-Point camera
-  bool IsNonSvpCamera() const;
+  bool IsCameraNonSingleViewPoint() const;
 
   // Check whether camera has bogus parameters.
   bool HasBogusParams(const double min_focal_length_ratio,
@@ -200,7 +216,7 @@ void Camera::SetCameraId(const camera_t camera_id) { camera_id_ = camera_id; }
 
 int Camera::ModelId() const { return model_id_; }
 
-int Camera::NonSvpModelId() const {return non_svp_model_id_; }
+int Camera::NonSvpModelId() const { return non_svp_model_id_; }
 
 size_t Camera::Width() const { return width_; }
 
@@ -231,6 +247,28 @@ const double* Camera::ParamsData() const { return params_.data(); }
 double* Camera::ParamsData() { return params_.data(); }
 
 void Camera::SetParams(const std::vector<double>& params) { params_ = params; }
+
+size_t Camera::NumNonSvpParams() const { return non_svp_params_.size(); }
+
+const std::vector<double>& Camera::NonSvpParams() const {
+  return non_svp_params_;
+}
+
+double Camera::NonSvpParams(const size_t idx) const {
+  return non_svp_params_[idx];
+}
+
+double& Camera::NonSvpParams(const size_t idx) { return non_svp_params_[idx]; }
+
+const double* Camera::NonSvpParamsData() const {
+  return non_svp_params_.data();
+}
+
+double* Camera::NonSvpParamsData() { return non_svp_params_.data(); }
+
+void Camera::SetNonSvpParams(const std::vector<double>& non_svp_params) {
+  non_svp_params_ = non_svp_params;
+}
 
 }  // namespace colmap
 

@@ -191,6 +191,10 @@ void Camera::SetPrincipalPointY(const double ppy) {
 
 std::string Camera::ParamsToString() const { return VectorToCSV(params_); }
 
+std::string Camera::NonSvpParamsToString() const {
+  return VectorToCSV(non_svp_params_);
+}
+
 bool Camera::SetParamsFromString(const std::string& string) {
   const std::vector<double> new_camera_params = CSVToVector<double>(string);
   if (!CameraModelVerifyParams(model_id_, new_camera_params)) {
@@ -201,8 +205,21 @@ bool Camera::SetParamsFromString(const std::string& string) {
   return true;
 }
 
+bool Camera::SetNonSvpParamsFromString(const std::string& string) {
+  const std::vector<double> new_non_svp_params = CSVToVector<double>(string);
+  if (!CameraNonSvpModelVerifyParams(non_svp_model_id_, new_non_svp_params)) {
+    return false;
+  }
+  non_svp_params_ = new_non_svp_params;
+  return true;
+}
+
 bool Camera::VerifyParams() const {
   return CameraModelVerifyParams(model_id_, params_);
+}
+
+bool Camera::VerifyNonSvpParams() const {
+  return CameraNonSvpModelVerifyParams(non_svp_model_id_, non_svp_params_);
 }
 
 bool Camera::HasBogusParams(const double min_focal_length_ratio,
@@ -222,7 +239,7 @@ bool Camera::IsUndistorted() const {
   return true;
 }
 
-bool Camera::IsNonSvpCamera() const {
+bool Camera::IsCameraNonSingleViewPoint() const {
   return !(non_svp_model_id_ == kInvalidCameraNonSvpModelId);
 }
 

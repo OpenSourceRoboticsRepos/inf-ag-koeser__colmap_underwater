@@ -44,9 +44,10 @@ int main(int argc, char** argv) {
 
   Camera camera;
   camera.InitializeWithName("SIMPLE_PINHOLE", 1000, 1000, 1000);
+  camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
 
   std::cout << camera.ParamsToString() << "\n";
 
-  std::cout << "is a svp camera? " << camera.IsNonSvpCamera() << "\n";
-
+  std::string ans = camera.IsCameraNonSingleViewPoint() ? "Yes" : "No";
+  std::cout << "is a Non-SVP camera? " << ans << "\n";
 }
