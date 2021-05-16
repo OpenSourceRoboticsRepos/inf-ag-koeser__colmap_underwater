@@ -43,5 +43,25 @@ BOOST_AUTO_TEST_CASE(TestDefault) {
   BOOST_CHECK_EQUAL(ray3D.ori[2], 0.0);
   BOOST_CHECK_EQUAL(ray3D.dir[0], 0.0);
   BOOST_CHECK_EQUAL(ray3D.dir[1], 0.0);
-  BOOST_CHECK_EQUAL(ray3D.dir[2], 0.0);
+  BOOST_CHECK_EQUAL(ray3D.dir[2], 1.0);
+
+  Ray3D ray3D2(Eigen::Vector3d(0.2, 0.1, 0.5), Eigen::Vector3d(1.0, -0.4, 3.0));
+  BOOST_CHECK_EQUAL(ray3D2.ori[0], 0.2);
+  BOOST_CHECK_EQUAL(ray3D2.ori[1], 0.1);
+  BOOST_CHECK_EQUAL(ray3D2.ori[2], 0.5);
+  BOOST_CHECK_EQUAL(ray3D2.dir[0],
+                    Eigen::Vector3d(1.0, -0.4, 3.0).normalized()[0]);
+  BOOST_CHECK_EQUAL(ray3D2.dir[1],
+                    Eigen::Vector3d(1.0, -0.4, 3.0).normalized()[1]);
+  BOOST_CHECK_EQUAL(ray3D2.dir[2],
+                    Eigen::Vector3d(1.0, -0.4, 3.0).normalized()[2]);
+
+  BOOST_CHECK_EQUAL(ray3D2.dir.norm(), 1.0);
+
+  Eigen::Vector3d point = Eigen::Vector3d(0.2, 0.1, 0.5) +
+                          0.3 * Eigen::Vector3d(1.0, -0.4, 3.0).normalized();
+
+  BOOST_CHECK_EQUAL(ray3D2.At(0.3)[0], point[0]);
+  BOOST_CHECK_EQUAL(ray3D2.At(0.3)[1], point[1]);
+  BOOST_CHECK_EQUAL(ray3D2.At(0.3)[2], point[2]);
 }

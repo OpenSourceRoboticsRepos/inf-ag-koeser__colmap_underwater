@@ -29,36 +29,35 @@
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
-#include "util/logging.h"
-#include "util/misc.h"
 #include "base/camera_models.h"
+#include "base/ray3d.h"
+#include "util/logging.h"
+#include "util/math.h"
+#include "util/misc.h"
+
 #include <mutex>
 #include <thread>
 
 using namespace colmap;
 
-#ifndef HAHA_FUNCTION
-#define HAHA_FUNCTION(x, y)                       \
-  std::cout << "The first one is " << x << "\n";  \
-  std::cout << "The second one is " << y << "\n"; \
-  std::cout << "sum is " << x + y << "\n";        
-#endif
-
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  std::unordered_map<std::string, int> model_to_id;
+  Eigen::Vector3d v(0.0, 0.02, 0.99);
+  v.normalize();
+  
+  Eigen::Vector3d oc(0.0, 0.0, 2.0);
+  double r = 1.0;
 
-  #define CAMERA_MODEL_CASE(CameraModel)                                  \
-    model_to_id.emplace(CameraModel::model_name, CameraModel::model_id);
+  Ray3D ray(Eigen::Vector3d(0.0, 0.0, 0.0), v);
+  double dmin, dmax;
+  int num_int = RaySphereIntersection(ray, oc, r, &dmin, &dmax);
 
-    CAMERA_MODEL_CASES;
+  std::cout << "number of intersection: " << num_int << "\n";
 
-  #undef CAMERA_MODEL_CASE
+  std::cout << "p1: " << ray.At(dmin).transpose() << "\n";
+  std::cout << "p2: " << ray.At(dmax).transpose() << "\n";
 
-  for(auto it = model_to_id.begin(); it != model_to_id.end(); it++){
-    std::cout << it->first << " , " << it->second << "\n";
-  }
-
+  std::cout << "l.dot(l): " << v.dot(v) << "\n";
 }

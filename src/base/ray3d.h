@@ -33,6 +33,7 @@
 #define COLMAP_SRC_BASE_RAY3D_H_
 
 #include <Eigen/Core>
+#include <ceres/ceres.h>
 
 #include "util/alignment.h"
 
@@ -43,6 +44,10 @@ struct Ray3D {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
   Ray3D();
+  Ray3D(const Eigen::Vector3d& ori, const Eigen::Vector3d& dir);
+
+  Eigen::Vector3d At(const double distance);
+
   // The 3D position of the ray origion
   Eigen::Vector3d ori;
 
@@ -50,8 +55,9 @@ struct Ray3D {
   Eigen::Vector3d dir;
 };
 
-// Compute ray refraction accroding to Snell's law (not that the total
-// reflection is ignored as it rarely happens in underwater camera systems)
+// Compute ray refraction accroding to Snell's law
+// (note that the total reflection case is not handled here, if there is total
+// reflection happens, the refracted ray will become (-nan -nan -nan))
 //
 // @param: normal is the normal vector of the interface which points from the
 // interface towards the side where the light is coming from
@@ -61,8 +67,11 @@ inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
                               const T n2, Eigen::Matrix<T, 3, 1>* v);
 
 // Compute the intersection of a 3D sphere with a 3D ray
+//
 // @return: the number of intersection points (0: no intersection, 1: 1 the ray
 // is tangent to the sphere, 2: the ray intersects the sphere)
+//
+// note that the ray direction is assumed to be normalized
 template <typename T>
 inline int RaySphereIntersection(const Ray3D& ray,
                                  const Eigen::Matrix<T, 3, 1>& center,
@@ -71,6 +80,43 @@ inline int RaySphereIntersection(const Ray3D& ray,
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
+
+template <typename T>
+inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
+                              const T n2, Eigen::Matrix<T, 3, 1>* v) {
+  if (n1 == n2) return;
+
+  const T r = n1 / n2;
+  const T c = -(normal.dot(*v));
+  const T scale = (r * c - sqrt(T(1.0) - r * r * (T(1.0) - c * c)));
+  *v = r * *v + scale * normal;
+  (*v).normalize();
+  return;
+}
+
+template <typename T>
+inline int RaySphereIntersection(const Ray3D& ray,
+                                 const Eigen::Matrix<T, 3, 1>& center,
+                                 const T r, T* dmin, T* dmax) {
+  T a = T(1.0);  // a = l.dot(l);
+  Eigen::Matrix<T, 3, 1> o_c = ray.ori - center;
+
+  T b = T(2.0) * (ray.dir.dot(o_c));
+  T c = o_c.dot(o_c) - r * r;
+  T root = b * b - T(4.0) * a * c;
+  if (root < 0.0) {
+    // no solution, the ray does not intersect with the sphere
+    return 0;
+  } else if (root == 0.0) {
+    // only 1 solution exists
+    *dmin = *dmax = (-b) / (T(2.0) * a);
+    return 1;
+  } else {
+    *dmin = (-b - ceres::sqrt(root)) / (T(2.0) * a);
+    *dmax = (-b + ceres::sqrt(root)) / (T(2.0) * a);
+    return 2;
+  }
+}
 
 }  // namespace colmap
 
