@@ -73,7 +73,8 @@ inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
 //
 // note that the ray direction is assumed to be normalized
 template <typename T>
-inline int RaySphereIntersection(const Ray3D& ray,
+inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
+                                 const Eigen::Matrix<T, 3, 1>& ray_dir,
                                  const Eigen::Matrix<T, 3, 1>& center,
                                  const T r, T* dmin, T* dmax);
 
@@ -95,15 +96,16 @@ inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
 }
 
 template <typename T>
-inline int RaySphereIntersection(const Ray3D& ray,
+inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
+                                 const Eigen::Matrix<T, 3, 1>& ray_dir,
                                  const Eigen::Matrix<T, 3, 1>& center,
                                  const T r, T* dmin, T* dmax) {
-  T a = T(1.0);  // a = l.dot(l);
-  Eigen::Matrix<T, 3, 1> o_c = ray.ori - center;
+  const T a = T(1.0);  // a = l.dot(l);
+  const Eigen::Matrix<T, 3, 1> o_c = ray_ori - center;
 
-  T b = T(2.0) * (ray.dir.dot(o_c));
-  T c = o_c.dot(o_c) - r * r;
-  T root = b * b - T(4.0) * a * c;
+  const T b = T(2.0) * (ray_dir.dot(o_c));
+  const T c = o_c.dot(o_c) - r * r;
+  const T root = b * b - T(4.0) * a * c;
   if (root < 0.0) {
     // no solution, the ray does not intersect with the sphere
     return 0;

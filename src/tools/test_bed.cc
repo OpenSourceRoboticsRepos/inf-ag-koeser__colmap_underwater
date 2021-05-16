@@ -43,21 +43,4 @@ using namespace colmap;
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-
-  Eigen::Vector3d v(0.0, 0.02, 0.99);
-  v.normalize();
-  
-  Eigen::Vector3d oc(0.0, 0.0, 2.0);
-  double r = 1.0;
-
-  Ray3D ray(Eigen::Vector3d(0.0, 0.0, 0.0), v);
-  double dmin, dmax;
-  int num_int = RaySphereIntersection(ray, oc, r, &dmin, &dmax);
-
-  std::cout << "number of intersection: " << num_int << "\n";
-
-  std::cout << "p1: " << ray.At(dmin).transpose() << "\n";
-  std::cout << "p2: " << ray.At(dmax).transpose() << "\n";
-
-  std::cout << "l.dot(l): " << v.dot(v) << "\n";
 }
