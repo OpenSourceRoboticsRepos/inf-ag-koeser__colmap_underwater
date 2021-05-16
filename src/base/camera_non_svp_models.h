@@ -115,8 +115,8 @@ struct DoubleLayerSphericalRefractiveInterface
 
 // Check whether non-single-view-point camera with given name or identifier
 // exists
-bool ExistCameraNonSvpModelWithName(const std::string& non_svp_model_name);
-bool ExistCameraNonSvpModelWithId(const int non_svp_model_id);
+bool ExistsCameraNonSvpModelWithName(const std::string& non_svp_model_name);
+bool ExistsCameraNonSvpModelWithId(const int non_svp_model_id);
 
 // Covnert camera non-single-view-point model to unique model identifier
 //
@@ -150,13 +150,11 @@ size_t CameraNonSvpModelNumParams(const int non_svp_model_id);
 bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
                                    const std::vector<double>& params);
 
-void CameraNonSvpModelImageToWorld(const int model_id,
-                                   const int non_svp_model_id,
-                                   const std::vector<double>& camera_params,
-                                   const std::vector<double>& non_svp_params,
-                                   const double x, const double y,
-                                   Eigen::Vector3d* ray_ori,
-                                   Eigen::Vector3d* ray_dir);
+inline void CameraNonSvpModelImageToWorld(
+    const int model_id, const int non_svp_model_id,
+    const std::vector<double>& camera_params,
+    const std::vector<double>& non_svp_params, const double x, const double y,
+    Eigen::Vector3d* ray_ori, Eigen::Vector3d* ray_dir);
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////

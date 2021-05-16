@@ -43,6 +43,10 @@ int main(int argc, char** argv) {
   PrintHeading1("Test bed");
 
   Camera camera;
-  camera.SetModelIdFromName("OPENCV");
+  camera.InitializeWithName("SIMPLE_PINHOLE", 1000, 1000, 1000);
+
+  std::cout << camera.ParamsToString() << "\n";
+
+  std::cout << "is a svp camera? " << camera.IsNonSvpCamera() << "\n";
 
 }

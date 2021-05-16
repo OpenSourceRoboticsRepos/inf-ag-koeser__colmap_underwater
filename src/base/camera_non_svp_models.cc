@@ -83,11 +83,11 @@ static const std::unordered_map<std::string, int>
 static const std::unordered_map<int, std::string>
     CAMERA_NON_SVP_MODEL_ID_TO_NAME = InitializeCameraNonSvpModelIdToName();
 
-bool ExistCameraNonSvpModelWithName(const std::string& non_svp_model_name) {
+bool ExistsCameraNonSvpModelWithName(const std::string& non_svp_model_name) {
   return CAMERA_NON_SVP_MODEL_NAME_TO_ID.count(non_svp_model_name) > 0;
 }
 
-bool ExistCameraNonSvpModelWithId(const int non_svp_model_id) {
+bool ExistsCameraNonSvpModelWithId(const int non_svp_model_id) {
   return CAMERA_NON_SVP_MODEL_ID_TO_NAME.count(non_svp_model_id) > 0;
 }
 

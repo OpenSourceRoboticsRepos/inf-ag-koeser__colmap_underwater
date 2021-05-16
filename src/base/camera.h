@@ -59,6 +59,12 @@ class Camera {
   void SetModelId(const int model_id);
   void SetModelIdFromName(const std::string& model_name);
 
+  // Access the non-SVP camera model.
+  inline int NonSvpModelId() const;
+  std::string NonSvpModelName() const;
+  void SetNonSvpModelId(const int non_svp_model_id);
+  void SetNonSvpModelIdFromName(const std::string& non_svp_model_name);
+
   // Access dimensions of the camera sensor.
   inline size_t Width() const;
   inline size_t Height() const;
@@ -96,6 +102,7 @@ class Camera {
 
   // Get human-readable information about the parameter vector ordering.
   std::string ParamsInfo() const;
+  std::string NonSvpParamsInfo() const;
 
   // Access the raw parameter vector.
   inline size_t NumParams() const;
@@ -119,6 +126,9 @@ class Camera {
 
   // Check whether camera is already undistorted
   bool IsUndistorted() const;
+
+  // Check whether the camera is a Non-Single-View-Point camera
+  bool IsNonSvpCamera() const;
 
   // Check whether camera has bogus parameters.
   bool HasBogusParams(const double min_focal_length_ratio,
@@ -189,6 +199,8 @@ camera_t Camera::CameraId() const { return camera_id_; }
 void Camera::SetCameraId(const camera_t camera_id) { camera_id_ = camera_id; }
 
 int Camera::ModelId() const { return model_id_; }
+
+int Camera::NonSvpModelId() const {return non_svp_model_id_; }
 
 size_t Camera::Width() const { return width_; }
 

@@ -45,9 +45,14 @@ Camera::Camera()
       model_id_(kInvalidCameraModelId),
       width_(0),
       height_(0),
-      prior_focal_length_(false) {}
+      prior_focal_length_(false),
+      non_svp_model_id_(kInvalidCameraNonSvpModelId) {}
 
 std::string Camera::ModelName() const { return CameraModelIdToName(model_id_); }
+
+std::string Camera::NonSvpModelName() const {
+  return CameraNonSvpModelIdToName(non_svp_model_id_);
+}
 
 void Camera::SetModelId(const int model_id) {
   CHECK(ExistsCameraModelWithId(model_id));
@@ -59,6 +64,18 @@ void Camera::SetModelIdFromName(const std::string& model_name) {
   CHECK(ExistsCameraModelWithName(model_name));
   model_id_ = CameraModelNameToId(model_name);
   params_.resize(CameraModelNumParams(model_id_), 0);
+}
+
+void Camera::SetNonSvpModelId(const int non_svp_model_id) {
+  CHECK(ExistsCameraNonSvpModelWithId(non_svp_model_id));
+  non_svp_model_id_ = non_svp_model_id;
+  non_svp_params_.resize(CameraNonSvpModelNumParams(non_svp_model_id_), 0);
+}
+
+void Camera::SetNonSvpModelIdFromName(const std::string& non_svp_model_name) {
+  CHECK(ExistsCameraNonSvpModelWithName(non_svp_model_name));
+  non_svp_model_id_ = CameraNonSvpModelNameToId(non_svp_model_name);
+  non_svp_params_.resize(CameraNonSvpModelNumParams(non_svp_model_id_), 0);
 }
 
 const std::vector<size_t>& Camera::FocalLengthIdxs() const {
@@ -96,6 +113,10 @@ Eigen::Matrix3d Camera::CalibrationMatrix() const {
 
 std::string Camera::ParamsInfo() const {
   return CameraModelParamsInfo(model_id_);
+}
+
+std::string Camera::NonSvpParamsInfo() const {
+  return CameraNonSvpModelParamsInfo(non_svp_model_id_);
 }
 
 double Camera::MeanFocalLength() const {
@@ -199,6 +220,10 @@ bool Camera::IsUndistorted() const {
     }
   }
   return true;
+}
+
+bool Camera::IsNonSvpCamera() const {
+  return !(non_svp_model_id_ == kInvalidCameraNonSvpModelId);
 }
 
 void Camera::InitializeWithId(const int model_id, const double focal_length,
