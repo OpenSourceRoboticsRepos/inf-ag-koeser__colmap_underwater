@@ -29,10 +29,8 @@
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
-#include "base/camera_models.h"
-#include "base/ray3d.h"
+#include "base/camera.h"
 #include "util/logging.h"
-#include "util/math.h"
 #include "util/misc.h"
 
 #include <mutex>
@@ -43,4 +41,8 @@ using namespace colmap;
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
+
+  Camera camera;
+  camera.SetModelIdFromName("OPENCV");
+
 }

@@ -34,6 +34,7 @@
 #include <iomanip>
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "util/logging.h"
 #include "util/misc.h"
 
@@ -273,6 +274,14 @@ void Camera::Rescale(const size_t width, const size_t height) {
     LOG(FATAL)
         << "Camera model must either have 1 or 2 focal length parameters.";
   }
+}
+
+Ray3D Camera::ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const {
+  Ray3D ray;
+  CameraNonSvpModelImageToWorld(model_id_, non_svp_model_id_, params_,
+                                non_svp_params_, image_point[0], image_point[1],
+                                &ray.ori, &ray.dir);
+  return ray;
 }
 
 }  // namespace colmap

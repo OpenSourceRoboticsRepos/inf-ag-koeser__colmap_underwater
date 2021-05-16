@@ -33,6 +33,7 @@
 #define COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
 
 #include <cfloat>
+#include <iostream>
 #include <string>
 #include <vector>
 
@@ -40,6 +41,8 @@
 #include <Eigen/Dense>
 
 #include <ceres/ceres.h>
+
+#include "base/camera_models.h"
 
 namespace colmap {
 // This file defines several different non-single-view-point camera models and
@@ -75,7 +78,7 @@ static const int kInvalidCameraNonSvpModelId = -1;
 
 #ifndef CAMERA_NON_SVP_MODEL_CASES
 #define CAMERA_NON_SVP_MODEL_CASES \
-  // CAMERA_NON_SVP_MODEL_CASE(DoubleLayerSphericalRefractiveInterface)
+  CAMERA_NON_SVP_MODEL_CASE(DoubleLayerSphericalRefractiveInterface)
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_SWITCH_CASES
@@ -147,6 +150,13 @@ size_t CameraNonSvpModelNumParams(const int non_svp_model_id);
 bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
                                    const std::vector<double>& params);
 
+void CameraNonSvpModelImageToWorld(const int model_id,
+                                   const int non_svp_model_id,
+                                   const std::vector<double>& camera_params,
+                                   const std::vector<double>& non_svp_params,
+                                   const double x, const double y,
+                                   Eigen::Vector3d* ray_ori,
+                                   Eigen::Vector3d* ray_dir);
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
@@ -167,7 +177,38 @@ DoubleLayerSphericalRefractiveInterface::InitializeNonSvpModelParamsInfo() {
 template <typename CameraModel, typename T>
 void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
     const T* non_svp_params, const T* camera_params, const T x, const T y,
-    Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir) {}
+    Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir) {
+  std::cout << "calling DoubleLayerSphericalRefractiveInterface::ImageToWorld()"
+            << "\n";
+  std::cout << "CameraModelName: " << CameraModel::model_name << "\n";
+}
+
+////////////////////////////////////////////////////////////////////////////////
+
+void CameraNonSvpModelImageToWorld(const int model_id,
+                                   const int non_svp_model_id,
+                                   const std::vector<double>& camera_params,
+                                   const std::vector<double>& non_svp_params,
+                                   const double x, const double y,
+                                   Eigen::Vector3d* ray_ori,
+                                   Eigen::Vector3d* ray_dir) {
+  if (non_svp_model_id == 0) {
+    // non-SVP case 0
+    switch (model_id) {
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    DoubleLayerSphericalRefractiveInterface::ImageToWorld<CameraModel>(       \
+        non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+  } else {
+    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
+  }
+}
 
 }  // namespace colmap
 

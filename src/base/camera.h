@@ -34,7 +34,10 @@
 
 #include <vector>
 
+#include "base/ray3d.h"
+
 #include "util/types.h"
+
 
 namespace colmap {
 
@@ -139,6 +142,9 @@ class Camera {
   // Project point from world / infinity to image plane.
   Eigen::Vector2d WorldToImage(const Eigen::Vector2d& world_point) const;
 
+  // Project point in image plane to world ray using non-SVP camera model
+  Ray3D ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const;
+
   // Rescale camera dimensions and accordingly the focal length and
   // and the principal point.
   void Rescale(const double scale);
@@ -164,6 +170,14 @@ class Camera {
   // Whether there is a safe prior for the focal length,
   // e.g. manually provided or extracted from EXIF
   bool prior_focal_length_;
+
+  // The identifier of the non-SVP camera model.
+  // If the camera non-SVP model is not specified or the camera is SVP camera
+  // the identifier is `kInvalidCameraNonSvpModelId`
+  int non_svp_model_id_;
+
+  // Non-SVP camera model parameters
+  std::vector<double> non_svp_params_;
 };
 
 ////////////////////////////////////////////////////////////////////////////////

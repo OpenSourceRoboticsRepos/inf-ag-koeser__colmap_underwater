@@ -65,3 +65,5 @@ BOOST_AUTO_TEST_CASE(TestDefault) {
   BOOST_CHECK_EQUAL(ray3D2.At(0.3)[1], point[1]);
   BOOST_CHECK_EQUAL(ray3D2.At(0.3)[2], point[2]);
 }
+
+

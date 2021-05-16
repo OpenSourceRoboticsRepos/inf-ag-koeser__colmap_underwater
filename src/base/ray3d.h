@@ -78,6 +78,17 @@ inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const Eigen::Matrix<T, 3, 1>& center,
                                  const T r, T* dmin, T* dmax);
 
+// Compute the intersection of a 3D sphere with a 3D ray
+//
+// @return: whether the ray intersect the plane
+//
+// note that the ray direction and the plane normal are assumed to be normalized
+template <typename T>
+inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
+                                 const Eigen::Matrix<T, 3, 1>& ray_dir,
+                                 const Eigen::Matrix<T, 3, 1>& normal,
+                                 const T dist, T* d);
+
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
@@ -118,6 +129,19 @@ inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
     *dmax = (-b + ceres::sqrt(root)) / (T(2.0) * a);
     return 2;
   }
+}
+
+template <typename T>
+inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
+                                 const Eigen::Matrix<T, 3, 1>& ray_dir,
+                                 const Eigen::Matrix<T, 3, 1>& normal,
+                                 const T dist, T* d) {
+  const Eigen::Matrix<T, 3, 1> p0 = dist * normal;
+  const T denom = ray_dir.dot(normal);
+  if (ceres::abs(normal) < T(1e-6)) return false;
+
+  *d = (p0 - ray_dir).dot(normal) / denom;
+  return true;
 }
 
 }  // namespace colmap
