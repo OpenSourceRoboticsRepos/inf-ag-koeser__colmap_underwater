@@ -326,4 +326,13 @@ Ray3D Camera::ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const {
   return ray;
 }
 
+Eigen::Vector2d Camera::WorldToImageNonSvp(
+    const Eigen::Vector3d& world_point) const {
+  Eigen::Vector2d image_point;
+  CameraNonSvpModelWorldToImage(model_id_, non_svp_model_id_, params_,
+                                non_svp_params_, world_point, &image_point(0),
+                                &image_point(1));
+  return image_point;
+}
+
 }  // namespace colmap

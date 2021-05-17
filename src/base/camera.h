@@ -172,6 +172,9 @@ class Camera {
   // Project point in image plane to world ray using Non-Single-View-Point camera model
   Ray3D ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const;
 
+  // Project point from world / infinity to image plane using Non-Single-View-Point camera model
+  Eigen::Vector2d WorldToImageNonSvp(const Eigen::Vector3d& world_point) const;
+
   // Rescale camera dimensions and accordingly the focal length and
   // and the principal point.
   void Rescale(const double scale);

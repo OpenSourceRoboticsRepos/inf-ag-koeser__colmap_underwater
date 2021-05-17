@@ -43,7 +43,7 @@ void TestNonSvpImageToWorld() {
                                     0.000, 0.000, 0.000, 0.000};
   camera.SetParams(camera_params);
 
-  std::vector<double> non_svp_params{0.00, 0.00, 0.0, 0.05,
+  std::vector<double> non_svp_params{1.00, 10.00, .0, 0.05,
                                      0.007, 1.0,   1.5,  1.33};
   camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
   camera.SetNonSvpParams(non_svp_params);

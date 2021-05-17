@@ -32,6 +32,8 @@
 #ifndef COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
 #define COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
 
+#include <iostream>
+
 #include <cfloat>
 #include <string>
 #include <vector>
@@ -73,7 +75,12 @@ static const int kInvalidCameraNonSvpModelId = -1;
   template <typename CameraModel, typename T>                                \
   static void ImageToWorld(                                                  \
       const T* non_svp_params, const T* camera_params, const T x, const T y, \
-      Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir);
+      Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir);     \
+                                                                             \
+  template <typename CameraModel, typename T>                                \
+  static void WorldToImage(const T* non_svp_params, const T* camera_params,  \
+                           const Eigen::Matrix<T, 3, 1>& world_point, T* x,  \
+                           T* y);
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_CASES
@@ -150,11 +157,41 @@ size_t CameraNonSvpModelNumParams(const int non_svp_model_id);
 bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
                                    const std::vector<double>& params);
 
+// Transform image coordinates to 3D ray in camera coordinate system using
+// Non-SVP camera model.
+//
+// This is the inverse of `CameraNonSvpModelWorldToImage`.
+//
+// @param model_id              Unique identifier of camera model.
+// @param non_svp_model_id      Unique identifier of non-SVP camera model
+// @param camera_params         Array of camera parameters.
+// @param non_svp_params        Array of non-SVP model parameters.
+// @param x, y                  Image coordinates in pixels.
+// @param ray_ori, ray_dir      Output ray in camera system as origin and unit
+// direction.
 inline void CameraNonSvpModelImageToWorld(
     const int model_id, const int non_svp_model_id,
     const std::vector<double>& camera_params,
     const std::vector<double>& non_svp_params, const double x, const double y,
     Eigen::Vector3d* ray_ori, Eigen::Vector3d* ray_dir);
+
+// Transform world coordinates in camera coordinate system to image coordinates.
+//
+// This is the inverse of `CameraNonSvpModelImageToWorld`.
+//
+// @param model_id              Unique model_id of camera model as defined in
+//                              `CAMERA_MODEL_NAME_TO_CODE`.
+// @param non_svp_model_id      Unique identifier of non-SVP camera model
+// @param camera_params         Array of camera parameters.
+// @param non_svp_params        Array of non-SVP model parameters.
+// @param world_point           Coordinates in camera system as (x, y, z).
+// @param x, y                  Output image coordinates in pixels.
+inline void CameraNonSvpModelWorldToImage(
+    const int model_id, const int non_svp_model_id,
+    const std::vector<double>& camera_params,
+    const std::vector<double>& non_svp_params,
+    const Eigen::Vector3d& world_point, double* x, double* y);
+
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
@@ -213,6 +250,15 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
   return;
 }
 
+template <typename CameraModel, typename T>
+void DoubleLayerSphericalRefractiveInterface::WorldToImage(
+    const T* non_svp_params, const T* camera_params,
+    const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y) {
+  std::cout
+      << "Calling DoubleLayerSphericalRefractiveInterface::WorldToImage()\n"
+      << " , current CameraModel: " << CameraModel::model_name << "\n";
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 
 void CameraNonSvpModelImageToWorld(const int model_id,
@@ -229,6 +275,30 @@ void CameraNonSvpModelImageToWorld(const int model_id,
   case CameraModel::kModelId:                                                 \
     DoubleLayerSphericalRefractiveInterface::ImageToWorld<CameraModel>(       \
         non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+  } else {
+    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
+  }
+}
+
+void CameraNonSvpModelWorldToImage(const int model_id,
+                                   const int non_svp_model_id,
+                                   const std::vector<double>& camera_params,
+                                   const std::vector<double>& non_svp_params,
+                                   const Eigen::Vector3d& world_point,
+                                   double* x, double* y) {
+  if (non_svp_model_id == 0) {
+    // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
+    switch (model_id) {
+#define CAMERA_MODEL_CASE(CameraModel)                                   \
+  case CameraModel::kModelId:                                            \
+    DoubleLayerSphericalRefractiveInterface::WorldToImage<CameraModel>(  \
+        non_svp_params.data(), camera_params.data(), world_point, x, y); \
     break;
 
       CAMERA_MODEL_SWITCH_CASES
