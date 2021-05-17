@@ -116,6 +116,7 @@ class Camera {
   // Access the raw non-SVP parameter vector.
   inline size_t NumNonSvpParams() const;
   inline const std::vector<double>& NonSvpParams() const;
+  inline std::vector<double>& NonSvpParams();
   inline double NonSvpParams(const size_t idx) const;
   inline double& NonSvpParams(const size_t idx);
   inline const double* NonSvpParamsData() const;
@@ -253,6 +254,8 @@ size_t Camera::NumNonSvpParams() const { return non_svp_params_.size(); }
 const std::vector<double>& Camera::NonSvpParams() const {
   return non_svp_params_;
 }
+
+inline std::vector<double>& Camera::NonSvpParams() { return non_svp_params_; }
 
 double Camera::NonSvpParams(const size_t idx) const {
   return non_svp_params_[idx];
