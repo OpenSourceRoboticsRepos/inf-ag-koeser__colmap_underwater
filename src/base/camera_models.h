@@ -553,20 +553,20 @@ void BaseCameraModel<CameraModel>::IterativeUndistortion(const T* params, T* u,
   const T kMaxStepNorm = T(1e-10);
   const T kRelStepSize = T(1e-6);
 
-  Eigen::Matrix<T,2,2> J;
-  const Eigen::Matrix<T,2,1> x0(*u, *v);
-  Eigen::Matrix<T,2,1> x(*u, *v);
-  Eigen::Matrix<T,2,1> dx;
-  Eigen::Matrix<T,2,1> dx_0b;
-  Eigen::Matrix<T,2,1> dx_0f;
-  Eigen::Matrix<T,2,1> dx_1b;
-  Eigen::Matrix<T,2,1> dx_1f;
+  Eigen::Matrix<T, 2, 2> J;
+  const Eigen::Matrix<T, 2, 1> x0(*u, *v);
+  Eigen::Matrix<T, 2, 1> x(*u, *v);
+  Eigen::Matrix<T, 2, 1> dx;
+  Eigen::Matrix<T, 2, 1> dx_0b;
+  Eigen::Matrix<T, 2, 1> dx_0f;
+  Eigen::Matrix<T, 2, 1> dx_1b;
+  Eigen::Matrix<T, 2, 1> dx_1f;
 
   for (size_t i = 0; i < kNumIterations; ++i) {
-    const T step0 = std::max(T(std::numeric_limits<double>::epsilon()),
-                                  ceres::abs(kRelStepSize * x(0)));
-    const T step1 = std::max(T(std::numeric_limits<double>::epsilon()),
-                                  ceres::abs(kRelStepSize * x(1)));
+    const T step0 = std::max(std::numeric_limits<T>::epsilon(),
+                             ceres::abs(kRelStepSize * x(0)));
+    const T step1 = std::max(std::numeric_limits<T>::epsilon(),
+                             ceres::abs(kRelStepSize * x(1)));
     CameraModel::Distortion(params, x(0), x(1), &dx(0), &dx(1));
     CameraModel::Distortion(params, x(0) - step0, x(1), &dx_0b(0), &dx_0b(1));
     CameraModel::Distortion(params, x(0) + step0, x(1), &dx_0f(0), &dx_0f(1));
@@ -576,7 +576,7 @@ void BaseCameraModel<CameraModel>::IterativeUndistortion(const T* params, T* u,
     J(0, 1) = (dx_1f(0) - dx_1b(0)) / (T(2.0) * step1);
     J(1, 0) = (dx_0f(1) - dx_0b(1)) / (T(2.0) * step0);
     J(1, 1) = T(1.0) + (dx_1f(1) - dx_1b(1)) / (T(2.0) * step1);
-    const Eigen::Vector2d step_x = J.inverse() * (x + dx - x0);
+    const Eigen::Matrix<T,2,1> step_x = J.inverse() * (x + dx - x0);
     x -= step_x;
     if (step_x.squaredNorm() < kMaxStepNorm) {
       break;

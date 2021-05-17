@@ -80,7 +80,12 @@ static const int kInvalidCameraNonSvpModelId = -1;
   template <typename CameraModel, typename T>                                \
   static void WorldToImage(const T* non_svp_params, const T* camera_params,  \
                            const Eigen::Matrix<T, 3, 1>& world_point, T* x,  \
-                           T* y);
+                           T* y);                                            \
+                                                                             \
+  template <typename CameraModel, typename T>                                \
+  static void ImageToWorldPoint(                                             \
+      const T* non_svp_params, const T* camera_params, const T x, const T y, \
+      const T depth, Eigen::Matrix<T, 3, 1>* world_point);
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_CASES
@@ -104,8 +109,10 @@ static const int kInvalidCameraNonSvpModelId = -1;
 // defined in the BaseCameraModel.
 template <typename CameraNonSvpModel>
 struct BaseCameraNonSvpModel {
-  template <typename T>
-  static inline void SomeTestFunction();
+  template <typename CameraModel, typename T>
+  static inline void IterativeProjection(
+      const T* non_svp_params, const T* camera_params,
+      const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y);
 };
 
 // double layer dome port camera model
@@ -175,6 +182,23 @@ inline void CameraNonSvpModelImageToWorld(
     const std::vector<double>& non_svp_params, const double x, const double y,
     Eigen::Vector3d* ray_ori, Eigen::Vector3d* ray_dir);
 
+// Transform image coordinates to 3D point in camera coordinate system using
+// Non-SVP camera model given depth value.
+//
+// @param model_id              Unique identifier of camera model.
+// @param non_svp_model_id      Unique identifier of non-SVP camera model
+// @param camera_params         Array of camera parameters.
+// @param non_svp_params        Array of non-SVP model parameters.
+// @param x, y                  Image coordinates in pixels.
+// @param depth                  depth: distance from 3D point to the camera
+// @param world_point           Output 3D point in camera system
+// direction.
+inline void CameraNonSvpModelImageToWorldPoint(
+    const int model_id, const int non_svp_model_id,
+    const std::vector<double>& camera_params,
+    const std::vector<double>& non_svp_params, const double x, const double y,
+    const double depth, Eigen::Vector3d* world_point);
+
 // Transform world coordinates in camera coordinate system to image coordinates.
 //
 // This is the inverse of `CameraNonSvpModelImageToWorld`.
@@ -198,9 +222,54 @@ inline void CameraNonSvpModelWorldToImage(
 
 ////////////////////////////////////////////////////////////////////////////////
 // BaseCameraNonSvpModel
+
 template <typename CameraNonSvpModel>
-template <typename T>
-void BaseCameraNonSvpModel<CameraNonSvpModel>::SomeTestFunction() {}
+template <typename CameraModel, typename T>
+void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
+    const T* non_svp_params, const T* camera_params,
+    const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y) {
+  // Parameters for Newton iteration using numerical differentiation with
+  // central differences, 100 iterations should be enough even for complex
+  // camera models with higher order terms.
+  const T depth = world_point.norm();
+  const size_t kNumIterations = 100;
+  const T kMaxStepNorm = T(1e-10);
+
+  Eigen::Matrix<T, 3, 2> J;
+  const Eigen::Matrix<T, 2, 1> X0(*x, *y);
+  Eigen::Matrix<T, 2, 1> X(*x, *y);
+  Eigen::Matrix<T, 3, 1> err;
+  Eigen::Matrix<T, 3, 1> dx_0b;
+  Eigen::Matrix<T, 3, 1> dx_0f;
+  Eigen::Matrix<T, 3, 1> dx_1b;
+  Eigen::Matrix<T, 3, 1> dx_1f;
+
+  for (size_t i = 0; i < kNumIterations; ++i) {
+    Eigen::Matrix<T, 2, 2> H = Eigen::Matrix<T, 2, 2>::Zero();
+    Eigen::Matrix<T, 2, 1> b = Eigen::Matrix<T, 2, 1>::Zero();
+    const T step = std::numeric_limits<T>::epsilon();
+    CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
+        non_svp_params, camera_params, X(0), X(1), depth, &err);
+    err = world_point - err;
+    CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
+        non_svp_params, camera_params, X(0) - step, X(1), depth, &dx_0b);
+    CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
+        non_svp_params, camera_params, X(0) + step, X(1), depth, &dx_0f);
+    CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
+        non_svp_params, camera_params, X(0), X(1) - step, depth, &dx_1b);
+    CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
+        non_svp_params, camera_params, X(0), X(1) + step, depth, &dx_1f);
+    J.col(0) = (dx_0f - dx_0b) / (T(2.0) * step);
+    J.col(1) = (dx_1f - dx_1b) / (T(2.0) * step);
+    H += J.transpose() * J;
+    b += J.transpose() * err;
+    const Eigen::Matrix<T, 2, 1> step_x = H.ldlt().solve(b);
+    X -= step_x;
+    if (step_x.squaredNorm() < kMaxStepNorm) break;
+  }
+  *x = X(0);
+  *y = X(1);
+}
 
 ////////////////////////////////////////////////////////////////////////////////
 // DoubleLayerSphericalRefractiveInterface
@@ -251,12 +320,61 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
 }
 
 template <typename CameraModel, typename T>
+void DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint(
+    const T* non_svp_params, const T* camera_params, const T x, const T y,
+    const T depth, Eigen::Matrix<T, 3, 1>* world_point) {
+  Eigen::Matrix<T, 3, 1> ray_ori, ray_dir;
+  ImageToWorld<CameraModel, T>(non_svp_params, camera_params, x, y, &ray_ori,
+                               &ray_dir);
+  T lambd1 = -(ray_ori.dot(ray_dir) +
+               sqrt(-ray_ori[0] * ray_ori[0] * ray_dir[1] * ray_dir[1] -
+                    ray_ori[0] * ray_ori[0] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[1] * ray_dir[1] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[1] * ray_ori[1] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[0] * ray_dir[0] * depth * depth -
+                    ray_ori[1] * ray_ori[1] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[1] * ray_dir[1] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[1] * ray_dir[1] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[1] * ray_dir[1] * depth * depth +
+                    ray_dir[2] * ray_dir[2] * depth * depth)) /
+             (ray_dir.dot(ray_dir));
+
+  T lambd2 = -(ray_ori.dot(ray_dir) -
+               sqrt(-ray_ori[0] * ray_ori[0] * ray_dir[1] * ray_dir[1] -
+                    ray_ori[0] * ray_ori[0] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[1] * ray_dir[1] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[1] * ray_ori[1] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[0] * ray_dir[0] * depth * depth -
+                    ray_ori[1] * ray_ori[1] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[1] * ray_dir[1] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[1] * ray_dir[1] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[1] * ray_dir[1] * depth * depth +
+                    ray_dir[2] * ray_dir[2] * depth * depth)) /
+             (ray_dir.dot(ray_dir));
+
+  T lambd;
+  if (lambd1 >= T(0)) {
+    lambd = lambd1;
+  } else {
+    lambd = lambd2;
+  }
+
+  *world_point = ray_ori + lambd * ray_dir;
+}
+
+template <typename CameraModel, typename T>
 void DoubleLayerSphericalRefractiveInterface::WorldToImage(
     const T* non_svp_params, const T* camera_params,
     const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y) {
   const T u = world_point(0) / world_point(2);
   const T v = world_point(1) / world_point(2);
   CameraModel::WorldToImage(camera_params, u, v, x, y);
+  IterativeProjection<CameraModel, T>(non_svp_params, camera_params,
+                                      world_point, x, y);
   return;
 }
 
@@ -276,6 +394,30 @@ void CameraNonSvpModelImageToWorld(const int model_id,
   case CameraModel::kModelId:                                                 \
     DoubleLayerSphericalRefractiveInterface::ImageToWorld<CameraModel>(       \
         non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+  } else {
+    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
+  }
+}
+
+void CameraNonSvpModelImageToWorldPoint(
+    const int model_id, const int non_svp_model_id,
+    const std::vector<double>& camera_params,
+    const std::vector<double>& non_svp_params, const double x, const double y,
+    const double depth, Eigen::Vector3d* world_point) {
+  if (non_svp_model_id == 0) {
+    // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
+    switch (model_id) {
+#define CAMERA_MODEL_CASE(CameraModel)                                       \
+  case CameraModel::kModelId:                                                \
+    DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint<CameraModel>( \
+        non_svp_params.data(), camera_params.data(), x, y, depth,            \
+        world_point);                                                        \
     break;
 
       CAMERA_MODEL_SWITCH_CASES

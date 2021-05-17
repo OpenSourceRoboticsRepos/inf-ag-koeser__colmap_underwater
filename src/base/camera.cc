@@ -321,9 +321,18 @@ void Camera::Rescale(const size_t width, const size_t height) {
 Ray3D Camera::ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const {
   Ray3D ray;
   CameraNonSvpModelImageToWorld(model_id_, non_svp_model_id_, params_,
-                                non_svp_params_, image_point[0], image_point[1],
+                                non_svp_params_, image_point(0), image_point(1),
                                 &ray.ori, &ray.dir);
   return ray;
+}
+
+Eigen::Vector3d Camera::ImageToWorldPointNonSvp(
+    const Eigen::Vector2d& image_point, const double depth) const {
+  Eigen::Vector3d world_point;
+  CameraNonSvpModelImageToWorldPoint(model_id_, non_svp_model_id_, params_,
+                                     non_svp_params_, image_point(0),
+                                     image_point(1), depth, &world_point);
+  return world_point;
 }
 
 Eigen::Vector2d Camera::WorldToImageNonSvp(
