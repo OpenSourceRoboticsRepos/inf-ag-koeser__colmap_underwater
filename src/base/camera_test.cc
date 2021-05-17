@@ -292,6 +292,18 @@ BOOST_AUTO_TEST_CASE(TestIsUndistorted) {
   BOOST_CHECK(!camera.IsUndistorted());
 }
 
+BOOST_AUTO_TEST_CASE(TestIsCameraNonSingleViewPoint) {
+  Camera camera;
+  camera.InitializeWithId(SimplePinholeCameraModel::model_id, 1.0, 1, 1);
+  BOOST_CHECK_EQUAL(camera.IsCameraNonSingleViewPoint(), false);
+  std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
+                                     0.007, 1.0,   1.52, 1.33};
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+
+  BOOST_CHECK_EQUAL(camera.IsCameraNonSingleViewPoint(), true);
+}
+
 BOOST_AUTO_TEST_CASE(TestHasBogusParams) {
   Camera camera;
   BOOST_CHECK_THROW(camera.HasBogusParams(0.0, 0.0, 0.0), std::domain_error);
