@@ -113,7 +113,6 @@ inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const Eigen::Matrix<T, 3, 1>& ray_dir,
                                  const Eigen::Matrix<T, 3, 1>& center,
                                  const T r, T* dmin, T* dmax) {
-  const T epsilon = std::numeric_limits<T>::epsilon();
   const Eigen::Matrix<T, 3, 1> diff = center - ray_ori;
   const T t0 = diff.dot(ray_dir);
   const T d_squared = diff.dot(diff) - t0 * t0;

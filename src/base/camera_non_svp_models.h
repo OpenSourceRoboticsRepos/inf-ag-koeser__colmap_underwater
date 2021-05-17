@@ -234,7 +234,7 @@ void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
   const T depth = world_point.norm();
   const size_t kNumIterations = 100;
   const T kMaxStepNorm = T(1e-10);
-  const T step = T(1e-7);
+  const T kRelStepSize = T(1e-7);
 
   Eigen::Matrix<T, 3, 2> J;
   const Eigen::Matrix<T, 2, 1> X0(*x, *y);
@@ -246,27 +246,29 @@ void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
   Eigen::Matrix<T, 3, 1> dx_1f;
 
   for (size_t i = 0; i < kNumIterations; ++i) {
-    Eigen::Matrix<T, 2, 2> H = Eigen::Matrix<T, 2, 2>::Zero();
-    Eigen::Matrix<T, 2, 1> b = Eigen::Matrix<T, 2, 1>::Zero();
+    const T step0 = std::max(std::numeric_limits<T>::epsilon(),
+                             ceres::abs(kRelStepSize * X(0)));
+    const T step1 = std::max(std::numeric_limits<T>::epsilon(),
+                             ceres::abs(kRelStepSize * X(1)));
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, X(0), X(1), depth, &err);
     err = world_point - err;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0) - step, X(1), depth, &dx_0b);
-    dx_0b = world_point - dx_0b;
+        non_svp_params, camera_params, X(0) - step0, X(1), depth, &dx_0b);
+
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0) + step, X(1), depth, &dx_0f);
-    dx_0f = world_point - dx_0f;
+        non_svp_params, camera_params, X(0) + step0, X(1), depth, &dx_0f);
+
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0), X(1) - step, depth, &dx_1b);
-    dx_1b = world_point - dx_1b;
+        non_svp_params, camera_params, X(0), X(1) - step1, depth, &dx_1b);
+
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0), X(1) + step, depth, &dx_1f);
-    dx_1f = world_point - dx_1f;
-    J.col(0) = (dx_0f - dx_0b) / (T(2.0) * step);
-    J.col(1) = (dx_1f - dx_1b) / (T(2.0) * step);
-    H += J.transpose() * J;
-    b += T(-1.0) * J.transpose() * err;
+        non_svp_params, camera_params, X(0), X(1) + step1, depth, &dx_1f);
+
+    J.col(0) = (dx_0b - dx_0f) / (T(2.0) * step0);
+    J.col(1) = (dx_1b - dx_1f) / (T(2.0) * step1);
+    Eigen::Matrix<T, 2, 2> H = J.transpose() * J;
+    Eigen::Matrix<T, 2, 1> b = T(-1.0) * J.transpose() * err;
     const Eigen::Matrix<T, 2, 1> step_x = H.ldlt().solve(b);
     X += step_x;
     if (step_x.squaredNorm() < kMaxStepNorm) break;

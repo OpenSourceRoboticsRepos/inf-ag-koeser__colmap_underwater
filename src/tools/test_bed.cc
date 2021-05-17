@@ -47,7 +47,7 @@ void TestNonSvpImageToWorld() {
   camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
   camera.SetNonSvpParams(non_svp_params);
 
-  Eigen::Vector2d image_point(622.333, 373.34523);
+  Eigen::Vector2d image_point(0.001, 0.001);
   Ray3D ray = camera.ImageToWorldNonSvp(image_point);
   std::cout << ray.ori.transpose() << " , " << ray.dir.transpose() << "\n";
 
@@ -59,6 +59,7 @@ void TestNonSvpImageToWorld() {
   std::cout << "image point:      " << image_point.transpose() << "\n";
   std::cout << "image projection: " << image_proj.transpose() << "\n";
 
+  std::cout << "print epsilon: " << std::numeric_limits<double>::epsilon() << "\n";
 
 }
 
