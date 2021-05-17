@@ -119,9 +119,13 @@ inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
   const T d_squared = diff.dot(diff) - t0 * t0;
   if (d_squared > r * r) return false;
   T t1 = sqrt(r * r - d_squared);
-  if (t0 < t1 + epsilon) t1 = T(-1.0) * t1;
-  *dmin = t0 - t1;
-  *dmax = t0 + t1;
+  if (t0 > t1 + epsilon){
+    *dmin = t0 - t1;
+    *dmax = t0 + t1;
+  }else{
+    *dmin = t0 + t1;
+    *dmax = t0 - t1;
+  }
   return 2;
 }
 

@@ -42,6 +42,7 @@
 #include <ceres/ceres.h>
 
 #include "base/camera_models.h"
+#include "base/ray3d.h"
 
 namespace colmap {
 // This file defines several different non-single-view-point camera models and
@@ -177,6 +178,39 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
     Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir) {
   CameraModel::ImageToWorld(camera_params, x, y, &(*ray_dir)(0),
                             &(*ray_dir)(1));
+  (*ray_dir).normalize();
+  const Eigen::Matrix<T, 3, 1> sphere_center(
+      non_svp_params[0], non_svp_params[1], non_svp_params[2]);
+  const T int_radius = non_svp_params[3];
+  const T int_thick = non_svp_params[4];
+  const T na = non_svp_params[5];
+  const T ng = non_svp_params[6];
+  const T nw = non_svp_params[7];
+
+  T dmin, dmax;
+  int num_intersects = RaySphereIntersection(*ray_ori, *ray_dir, sphere_center,
+                                             int_radius, &dmin, &dmax);
+
+  // no intersection with sphereical refraction interface
+  if (num_intersects == 0) return;
+  *ray_ori += dmax * *ray_dir;
+
+  Eigen::Matrix<T, 3, 1> normal = sphere_center - *ray_ori;
+  normal.normalize();
+
+  ComputeRefraction(normal, na, ng, ray_dir);
+
+  if (int_thick > std::numeric_limits<T>::epsilon()) {
+    // if it is a thick spherical refraction layer
+    num_intersects =
+        RaySphereIntersection(*ray_ori, *ray_dir, sphere_center,
+                              T(int_radius + int_thick), &dmin, &dmax);
+    *ray_ori += dmax * *ray_dir;
+    normal = sphere_center - *ray_ori;
+    normal.normalize();
+    ComputeRefraction(normal, ng, nw, ray_dir);
+  }
+  return;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
