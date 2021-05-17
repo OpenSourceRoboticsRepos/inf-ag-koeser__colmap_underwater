@@ -138,9 +138,9 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const T dist, T* d) {
   const Eigen::Matrix<T, 3, 1> p0 = dist * normal;
   const T denom = ray_dir.dot(normal);
-  if (ceres::abs(normal) < T(1e-6)) return false;
+  if (ceres::abs(denom) < T(1e-6)) return false;
 
-  *d = (p0 - ray_dir).dot(normal) / denom;
+  *d = (p0 - ray_ori).dot(normal) / denom;
   return true;
 }
 

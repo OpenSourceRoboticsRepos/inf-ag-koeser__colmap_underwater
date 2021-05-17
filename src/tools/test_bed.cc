@@ -28,26 +28,67 @@
 // POSSIBILITY OF SUCH DAMAGE.
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
-
-#include "base/camera.h"
-#include "util/logging.h"
-#include "util/misc.h"
-
+#include <iostream>
 #include <mutex>
 #include <thread>
 
+#include "base/camera.h"
+#include "util/logging.h"
+#include "util/math.h"
+#include "util/misc.h"
+#include "util/random.h"
+
 using namespace colmap;
+
+void TestComputeRefraction() {
+  size_t num_tests = 1000;
+  for (size_t tt = 0; tt < num_tests; tt++) {
+    // random n1 and n2
+    double n1 = RandomReal(0.5, 2.0);
+    double n2 = RandomReal(0.5, 2.0);
+    std::cout << "n1: " << n1 << " , n2: " << n2 << "\n";
+
+    Eigen::Vector3d normal(0.0, 0.0, -1.0);
+    Eigen::Vector3d v(0.0, 0.0, 1.0);
+    // cricle angle calculation
+    double angle_max = 80.0;
+    if (n1 > n2) {
+      double critical_angle = RadToDeg(std::asin(n2 / n1));
+      angle_max = critical_angle;
+    }
+
+    double angle = RandomReal(-angle_max, angle_max);
+    Eigen::Matrix3d R =
+        Eigen::AngleAxisd(DegToRad(angle), Eigen::Vector3d(0.0, 1.0, 0.0))
+            .toRotationMatrix();
+    v = R * v;
+    double theta1 = std::acos(v.dot(-1.0 * normal));
+    ComputeRefraction(normal, n1, n2, &v);
+
+    double theta2 = std::acos(v.dot(normal));
+    double left = sin(theta1) * n1;
+    double right = sin(theta2) * n2;
+
+    std::cout << "left: " << left << " , right: " << right << "\n";
+  }
+}
+
+void TestRayPlaneIntersectionNaive() {
+  Eigen::Vector3d ori(0.0, 0.0, 0.0);
+  Eigen::Vector3d dir(0.0, 0.0, 1.0);
+  Eigen::Vector3d normal(0.0, 0.0, 1.0);
+  double distance = 3.0;
+  double d;
+  bool is_intersect = RayPlaneIntersection(ori, dir, normal, distance, &d);
+  Eigen::Vector3d point = ori + d * dir;
+  
+  std::cout << "is_intersect: " << is_intersect << "\n";
+  std::cout << "distance: " << d << "\n";
+  std::cout << point.transpose() << "\n";
+}
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-
-  Camera camera;
-  camera.InitializeWithName("SIMPLE_PINHOLE", 1000, 1000, 1000);
-  camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
-
-  std::cout << camera.ParamsToString() << "\n";
-
-  std::string ans = camera.IsCameraNonSingleViewPoint() ? "Yes" : "No";
-  std::cout << "is a Non-SVP camera? " << ans << "\n";
+  TestRayPlaneIntersectionNaive();
 }
