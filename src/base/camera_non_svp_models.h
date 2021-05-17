@@ -33,7 +33,6 @@
 #define COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
 
 #include <cfloat>
-#include <iostream>
 #include <string>
 #include <vector>
 
@@ -176,9 +175,8 @@ template <typename CameraModel, typename T>
 void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
     const T* non_svp_params, const T* camera_params, const T x, const T y,
     Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir) {
-  std::cout << "calling DoubleLayerSphericalRefractiveInterface::ImageToWorld()"
-            << "\n";
-  std::cout << "CameraModelName: " << CameraModel::model_name << "\n";
+  CameraModel::ImageToWorld(camera_params, x, y, &(*ray_dir)(0),
+                            &(*ray_dir)(1));
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -191,7 +189,7 @@ void CameraNonSvpModelImageToWorld(const int model_id,
                                    Eigen::Vector3d* ray_ori,
                                    Eigen::Vector3d* ray_dir) {
   if (non_svp_model_id == 0) {
-    // non-SVP case 0
+    // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
     switch (model_id) {
 #define CAMERA_MODEL_CASE(CameraModel)                                        \
   case CameraModel::kModelId:                                                 \
