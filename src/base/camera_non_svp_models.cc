@@ -120,7 +120,7 @@ std::string CameraNonSvpModelParamsInfo(const int non_svp_model_id) {
 
 #undef CAMERA_NON_SVP_MODEL_CASE
   }
-  return "Camera Non-SVP model does not exist";
+  return "Camera Non-Single-View-Point model does not exist";
 }
 
 size_t CameraNonSvpModelNumParams(const int non_svp_model_id) {

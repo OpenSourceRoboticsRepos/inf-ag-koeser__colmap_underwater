@@ -34,6 +34,7 @@
 
 #include "base/camera.h"
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 
 using namespace colmap;
 
@@ -41,16 +42,24 @@ BOOST_AUTO_TEST_CASE(TestEmpty) {
   Camera camera;
   BOOST_CHECK_EQUAL(camera.CameraId(), kInvalidCameraId);
   BOOST_CHECK_EQUAL(camera.ModelId(), kInvalidCameraModelId);
+  BOOST_CHECK_EQUAL(camera.NonSvpModelId(), kInvalidCameraNonSvpModelId);
   BOOST_CHECK_EQUAL(camera.ModelName(), "");
+  BOOST_CHECK_EQUAL(camera.NonSvpModelName(), "");
   BOOST_CHECK_EQUAL(camera.Width(), 0);
   BOOST_CHECK_EQUAL(camera.Height(), 0);
   BOOST_CHECK_EQUAL(camera.HasPriorFocalLength(), false);
+  BOOST_CHECK_EQUAL(camera.IsCameraNonSingleViewPoint(), false);
   BOOST_CHECK_THROW(camera.FocalLengthIdxs(), std::domain_error);
   BOOST_CHECK_THROW(camera.ParamsInfo(), std::domain_error);
+  BOOST_CHECK_THROW(camera.NonSvpParamsInfo(), std::domain_error);
   BOOST_CHECK_EQUAL(camera.ParamsToString(), "");
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsToString(), "");
   BOOST_CHECK_EQUAL(camera.NumParams(), 0);
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(), 0);
   BOOST_CHECK_EQUAL(camera.Params().size(), 0);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams().size(), 0);
   BOOST_CHECK_EQUAL(camera.ParamsData(), camera.Params().data());
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsData(), camera.NonSvpParams().data());
 }
 
 BOOST_AUTO_TEST_CASE(TestCameraId) {
