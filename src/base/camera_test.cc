@@ -85,6 +85,21 @@ BOOST_AUTO_TEST_CASE(TestModelId) {
   BOOST_CHECK_EQUAL(camera.NumParams(), SimpleRadialCameraModel::num_params);
 }
 
+BOOST_AUTO_TEST_CASE(TestNonSvpModelId) {
+  Camera camera;
+  BOOST_CHECK_EQUAL(camera.NonSvpModelId(), kInvalidCameraNonSvpModelId);
+  BOOST_CHECK_EQUAL(camera.NonSvpModelName(), "");
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+  BOOST_CHECK_EQUAL(
+      camera.NonSvpModelId(),
+      static_cast<int>(
+          DoubleLayerSphericalRefractiveInterface::non_svp_model_id));
+  BOOST_CHECK_EQUAL(camera.NonSvpModelName(), "THICK_SPHERICAL_REFRACTION");
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(),
+                    DoubleLayerSphericalRefractiveInterface::num_params);
+}
+
 BOOST_AUTO_TEST_CASE(TestWidthHeight) {
   Camera camera;
   BOOST_CHECK_EQUAL(camera.Width(), 0);
@@ -163,6 +178,13 @@ BOOST_AUTO_TEST_CASE(TestParamsInfo) {
   BOOST_CHECK_EQUAL(camera.ParamsInfo(), "f, cx, cy, k");
 }
 
+BOOST_AUTO_TEST_CASE(TestNonSvpParamsInfo) {
+  Camera camera;
+  BOOST_CHECK_THROW(camera.NonSvpParamsInfo(), std::domain_error);
+  camera.SetNonSvpModelId(DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsInfo(), "Cx, Cy, Cz, int_radius, int_thick, na, ng, nw");
+}
+
 BOOST_AUTO_TEST_CASE(TestParams) {
   Camera camera;
   BOOST_CHECK_EQUAL(camera.NumParams(), 0);
@@ -210,7 +232,7 @@ BOOST_AUTO_TEST_CASE(TestVerifyParams) {
   BOOST_CHECK_EQUAL(camera.VerifyParams(), false);
 }
 
-BOOST_AUTO_TEST_CASE(TestIsUndistorted) { 
+BOOST_AUTO_TEST_CASE(TestIsUndistorted) {
   Camera camera;
   camera.InitializeWithId(SimplePinholeCameraModel::model_id, 1.0, 1, 1);
   BOOST_CHECK(camera.IsUndistorted());
@@ -228,7 +250,8 @@ BOOST_AUTO_TEST_CASE(TestIsUndistorted) {
   BOOST_CHECK(!camera.IsUndistorted());
   camera.InitializeWithId(FullOpenCVCameraModel::model_id, 1.0, 1, 1);
   BOOST_CHECK(camera.IsUndistorted());
-  camera.SetParams({1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001});
+  camera.SetParams(
+      {1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001});
   BOOST_CHECK(!camera.IsUndistorted());
 }
 
