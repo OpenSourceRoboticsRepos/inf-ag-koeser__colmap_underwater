@@ -254,9 +254,10 @@ template <typename CameraModel, typename T>
 void DoubleLayerSphericalRefractiveInterface::WorldToImage(
     const T* non_svp_params, const T* camera_params,
     const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y) {
-  std::cout
-      << "Calling DoubleLayerSphericalRefractiveInterface::WorldToImage()\n"
-      << " , current CameraModel: " << CameraModel::model_name << "\n";
+  const T u = world_point(0) / world_point(2);
+  const T v = world_point(1) / world_point(2);
+  CameraModel::WorldToImage(camera_params, u, v, x, y);
+  return;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

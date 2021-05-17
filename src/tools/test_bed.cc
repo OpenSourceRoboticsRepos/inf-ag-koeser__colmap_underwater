@@ -43,7 +43,7 @@ void TestNonSvpImageToWorld() {
                                     0.000, 0.000, 0.000, 0.000};
   camera.SetParams(camera_params);
 
-  std::vector<double> non_svp_params{1.00, 10.00, .0, 0.05,
+  std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
                                      0.007, 1.0,   1.5,  1.33};
   camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
   camera.SetNonSvpParams(non_svp_params);
@@ -51,6 +51,14 @@ void TestNonSvpImageToWorld() {
   Eigen::Vector2d image_point(640.0, 500.0);
   Ray3D ray = camera.ImageToWorldNonSvp(image_point);
   std::cout << ray.ori.transpose() << " , " << ray.dir.transpose() << "\n";
+
+  Eigen::Vector3d world_point(0.0, 0.0, 2.0);
+  Eigen::Vector2d image_proj = camera.WorldToImageNonSvp(world_point);
+
+  std::cout << "image point:      " << image_point.transpose() << "\n";
+  std::cout << "image projection: " << image_proj.transpose() << "\n";
+
+
 }
 
 void TestRaySphereIntersection() {
