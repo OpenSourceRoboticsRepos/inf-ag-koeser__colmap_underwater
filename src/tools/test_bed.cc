@@ -74,12 +74,14 @@ void TestComputeRefraction() {
 }
 
 void TestRayPlaneIntersectionNaive() {
-  Eigen::Vector3d ori(0.0, 0.0, 0.0);
-  Eigen::Vector3d dir(0.0, 0.0, 1.0);
-  Eigen::Vector3d normal(0.0, 0.0, 1.0);
-  double distance = 3.0;
+  Eigen::Vector3d ori(0.6, 2.3, -0.9);
+  Eigen::Vector3d dir(0.7, 0.4, 0.3);
+  Eigen::Vector3d normal(1.0, -2.3, -0.7);
+  normal = -1.0 * normal;
+  Eigen::Vector3d p0(3.2, 4.8, -6.3);
+  double distance = (ori - p0).norm();
   double d;
-  bool is_intersect = RayPlaneIntersection(ori, dir, normal, distance, &d);
+  bool is_intersect = RayPlaneIntersection(ori, dir.normalized(), normal.normalized(), distance, &d);
   Eigen::Vector3d point = ori + d * dir;
   
   std::cout << "is_intersect: " << is_intersect << "\n";

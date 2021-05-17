@@ -106,29 +106,23 @@ inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
   return;
 }
 
+// Implementation from
+// https://github.com/g-truc/glm/blob/master/glm/gtx/intersect.inl
 template <typename T>
 inline int RaySphereIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const Eigen::Matrix<T, 3, 1>& ray_dir,
                                  const Eigen::Matrix<T, 3, 1>& center,
                                  const T r, T* dmin, T* dmax) {
-  const T a = T(1.0);  // a = l.dot(l);
-  const Eigen::Matrix<T, 3, 1> o_c = ray_ori - center;
-
-  const T b = T(2.0) * (ray_dir.dot(o_c));
-  const T c = o_c.dot(o_c) - r * r;
-  const T root = b * b - T(4.0) * a * c;
-  if (root < 0.0) {
-    // no solution, the ray does not intersect with the sphere
-    return 0;
-  } else if (root == 0.0) {
-    // only 1 solution exists
-    *dmin = *dmax = (-b) / (T(2.0) * a);
-    return 1;
-  } else {
-    *dmin = (-b - ceres::sqrt(root)) / (T(2.0) * a);
-    *dmax = (-b + ceres::sqrt(root)) / (T(2.0) * a);
-    return 2;
-  }
+  const T epsilon = std::numeric_limits<T>::epsilon();
+  const Eigen::Matrix<T, 3, 1> diff = center - ray_ori;
+  const T t0 = diff.dot(ray_dir);
+  const T d_squared = diff.dot(diff) - t0 * t0;
+  if (d_squared > r * r) return false;
+  T t1 = sqrt(r * r - d_squared);
+  if (t0 < t1 + epsilon) t1 = T(-1.0) * t1;
+  *dmin = t0 - t1;
+  *dmax = t0 + t1;
+  return 2;
 }
 
 template <typename T>
@@ -138,7 +132,7 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const T dist, T* d) {
   const Eigen::Matrix<T, 3, 1> p0 = dist * normal;
   const T denom = ray_dir.dot(normal);
-  if (ceres::abs(denom) < T(1e-6)) return false;
+  if (ceres::abs(denom) < std::numeric_limits<T>::epsilon()) return false;
 
   *d = (p0 - ray_ori).dot(normal) / denom;
   return true;
