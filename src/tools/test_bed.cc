@@ -38,9 +38,8 @@ using namespace colmap;
 
 void TestNonSvpImageToWorld() {
   Camera camera;
-  camera.SetModelIdFromName("OPENCV");
-  std::vector<double> camera_params{960.0, 960.0, 640,   500,
-                                    0.000, 0.000, 0.000, 0.000};
+  camera.SetModelIdFromName("PINHOLE");
+  std::vector<double> camera_params{960.0, 960.0, 500,   500};
   camera.SetParams(camera_params);
 
   std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
@@ -48,13 +47,15 @@ void TestNonSvpImageToWorld() {
   camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
   camera.SetNonSvpParams(non_svp_params);
 
-  Eigen::Vector2d image_point(640.0, 513.0);
+  Eigen::Vector2d image_point(513.0, 513.0);
   Ray3D ray = camera.ImageToWorldNonSvp(image_point);
   std::cout << ray.ori.transpose() << " , " << ray.dir.transpose() << "\n";
 
-  Eigen::Vector3d world_point = ray.At(2.5);
+  Eigen::Vector3d world_point = camera.ImageToWorldPointNonSvp(image_point, 2.0);
+  
   Eigen::Vector2d image_proj = camera.WorldToImageNonSvp(world_point);
 
+  std::cout << "world point:      " << world_point.transpose() << "\n";
   std::cout << "image point:      " << image_point.transpose() << "\n";
   std::cout << "image projection: " << image_proj.transpose() << "\n";
 
@@ -64,8 +65,8 @@ void TestNonSvpImageToWorld() {
 void TestRaySphereIntersection() {
   Ray3D ray;
   ray.dir = Eigen::Vector3d(0.0, 0.0, 1.0);
-  Eigen::Vector3d center(0.0, 0.0, -2.0);
-  double r = 1.0;
+  Eigen::Vector3d center(0.0, 0.0, 3.0);
+  double r = 5.0;
   double dmin, dmax;
   int num = RaySphereIntersection(ray.ori, ray.dir, center, r, &dmin, &dmax);
 

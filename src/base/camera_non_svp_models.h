@@ -232,8 +232,9 @@ void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
   // central differences, 100 iterations should be enough even for complex
   // camera models with higher order terms.
   const T depth = world_point.norm();
-  const size_t kNumIterations = 100;
+  const size_t kNumIterations = 1000;
   const T kMaxStepNorm = T(1e-10);
+  const T kRelStepSize = T(1e-6);
 
   Eigen::Matrix<T, 3, 2> J;
   const Eigen::Matrix<T, 2, 1> X0(*x, *y);
@@ -247,20 +248,23 @@ void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
   for (size_t i = 0; i < kNumIterations; ++i) {
     Eigen::Matrix<T, 2, 2> H = Eigen::Matrix<T, 2, 2>::Zero();
     Eigen::Matrix<T, 2, 1> b = Eigen::Matrix<T, 2, 1>::Zero();
-    const T step = std::numeric_limits<T>::epsilon();
+    const T step0 = std::max(std::numeric_limits<T>::epsilon(),
+                             ceres::abs(kRelStepSize * X(0)));
+    const T step1 = std::max(std::numeric_limits<T>::epsilon(),
+                             ceres::abs(kRelStepSize * X(1)));
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, X(0), X(1), depth, &err);
     err = world_point - err;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0) - step, X(1), depth, &dx_0b);
+        non_svp_params, camera_params, X(0) - step0, X(1), depth, &dx_0b);
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0) + step, X(1), depth, &dx_0f);
+        non_svp_params, camera_params, X(0) + step0, X(1), depth, &dx_0f);
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0), X(1) - step, depth, &dx_1b);
+        non_svp_params, camera_params, X(0), X(1) - step1, depth, &dx_1b);
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, X(0), X(1) + step, depth, &dx_1f);
-    J.col(0) = (dx_0f - dx_0b) / (T(2.0) * step);
-    J.col(1) = (dx_1f - dx_1b) / (T(2.0) * step);
+        non_svp_params, camera_params, X(0), X(1) + step1, depth, &dx_1f);
+    J.col(0) = (dx_0f - dx_0b) / (T(2.0) * step0);
+    J.col(1) = (dx_1f - dx_1b) / (T(2.0) * step1);
     H += J.transpose() * J;
     b += J.transpose() * err;
     const Eigen::Matrix<T, 2, 1> step_x = H.ldlt().solve(b);
@@ -323,7 +327,10 @@ template <typename CameraModel, typename T>
 void DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint(
     const T* non_svp_params, const T* camera_params, const T x, const T y,
     const T depth, Eigen::Matrix<T, 3, 1>* world_point) {
-  Eigen::Matrix<T, 3, 1> ray_ori, ray_dir;
+  Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
+
+  Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
+  ray_dir(2) = 1.0;
   ImageToWorld<CameraModel, T>(non_svp_params, camera_params, x, y, &ray_ori,
                                &ray_dir);
   T lambd1 = -(ray_ori.dot(ray_dir) +
