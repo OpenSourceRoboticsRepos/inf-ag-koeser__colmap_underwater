@@ -30,6 +30,7 @@
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
 #define TEST_NAME "base/camera_non_svp_models"
+#include "util/random.h"
 #include "util/testing.h"
 
 #include "base/camera_non_svp_models.h"
@@ -54,7 +55,7 @@ void TestWorldToImageToWorld(const std::vector<double>& non_svp_params,
       non_svp_params.data(), camera_params.data(), x, y, depth, &world_point1);
   CameraNonSvpModelImageToWorldPoint(
       CameraModel::model_id, CameraNonSvpModel::non_svp_model_id, camera_params,
-      non_svp_params, xx, yy, &world_point2);
+      non_svp_params, xx, yy, depth, &world_point2);
   BOOST_CHECK_EQUAL(world_point1(0), world_point2(0));
   BOOST_CHECK_EQUAL(world_point1(1), world_point2(1));
   BOOST_CHECK_EQUAL(world_point1(2), world_point2(2));
@@ -87,4 +88,86 @@ void TestImageToWorldToImage(const std::vector<double>& non_svp_params,
       non_svp_params.data(), camera_params.data(), world_point1, &x, &y);
   BOOST_CHECK_LT(std::abs(x - x0), 1e-6);
   BOOST_CHECK_LT(std::abs(y - y0), 1e-6);
+}
+
+template <typename CameraNonSvpModel, typename CameraModel>
+void TestModel(const std::vector<double>& non_svp_params,
+               const std::vector<double>& camera_params) {
+  BOOST_CHECK(CameraNonSvpModelVerifyParams(CameraNonSvpModel::non_svp_model_id,
+                                            non_svp_params));
+
+  BOOST_CHECK_EQUAL(
+      CameraNonSvpModelParamsInfo(CameraNonSvpModel::non_svp_model_id),
+      CameraNonSvpModel::params_info);
+  BOOST_CHECK_EQUAL(
+      CameraNonSvpModelNumParams(CameraNonSvpModel::non_svp_model_id),
+      CameraNonSvpModel::num_params);
+
+  BOOST_CHECK(
+      ExistsCameraNonSvpModelWithName(CameraNonSvpModel::non_svp_model_name));
+  BOOST_CHECK(!ExistsCameraNonSvpModelWithName(
+      CameraNonSvpModel::non_svp_model_name + "FOO"));
+
+  BOOST_CHECK(
+      ExistsCameraNonSvpModelWithId(CameraNonSvpModel::non_svp_model_id));
+  BOOST_CHECK(!ExistsCameraNonSvpModelWithId(
+      CameraNonSvpModel::non_svp_model_id + 123456789));
+
+  BOOST_CHECK_EQUAL(
+      CameraNonSvpModelNameToId(CameraNonSvpModel::non_svp_model_name),
+      CameraNonSvpModel::non_svp_model_id);
+  BOOST_CHECK_EQUAL(
+      CameraNonSvpModelIdToName(CameraNonSvpModel::non_svp_model_id),
+      CameraNonSvpModel::non_svp_model_name);
+
+  for (double x = -0.5; x <= 0.5; x += 0.1) {
+    for (double y = -0.5; y <= 0.5; y += 0.1) {
+      for (double z = 0.5; z <= 1.5; z += 0.1) {
+        Eigen::Vector3d world_point(x, y, z);
+        TestWorldToImageToWorld<CameraNonSvpModel, CameraModel>(
+            non_svp_params, camera_params, world_point);
+      }
+    }
+  }
+
+  for (double x = 0.5; x < 1280; x += 9.9) {
+    for (double y = 0.5; y < 1000; y += 9.9) {
+      const double depth = RandomReal(0.5, 1.5);
+      TestImageToWorldToImage<CameraNonSvpModel, CameraModel>(
+          non_svp_params, camera_params, x, y, depth);
+    }
+  }
+}
+
+BOOST_AUTO_TEST_CASE(TestDoubleLayerSphericalRefractiveInterfaceCase1) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  std::vector<double> non_svp_params = {
+      0.00042007, 0.00366894, 0.0283927, 0.05, 0.007, 1.003, 1.473, 1.333};
+  TestModel<DoubleLayerSphericalRefractiveInterface, OpenCVCameraModel>(
+      non_svp_params, camera_params);
+}
+
+BOOST_AUTO_TEST_CASE(TestDoubleLayerSphericalRefractiveInterfaceCase2) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  std::vector<double> non_svp_params = {
+      0.0342007, 0.0366894, 0.0083927, 0.1, 0.007, 1.003, 1.523, 1.333};
+  TestModel<DoubleLayerSphericalRefractiveInterface, OpenCVCameraModel>(
+      non_svp_params, camera_params);
+}
+
+BOOST_AUTO_TEST_CASE(TestDoubleLayerSphericalRefractiveInterfaceCase3) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  std::vector<double> non_svp_params = {
+      0.0, 0.0, 0.0, 0.1, 0.007, 1.003, 1.523, 1.333};
+  TestModel<DoubleLayerSphericalRefractiveInterface, OpenCVCameraModel>(
+      non_svp_params, camera_params);
 }
