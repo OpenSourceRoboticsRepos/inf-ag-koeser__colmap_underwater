@@ -140,9 +140,11 @@ size_t CameraNonSvpModelNumParams(const int non_svp_model_id) {
 bool CameraNonSvpModelVerifyParams(const int non_svp_model_id,
                                    const std::vector<double>& params) {
   switch (non_svp_model_id) {
-#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)       \
-  case CameraNonSvpModel::kNonSvpModelId:                  \
-    return params.size() == CameraNonSvpModel::num_params; \
+#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)      \
+  case CameraNonSvpModel::kNonSvpModelId:                 \
+    if (params.size() == CameraNonSvpModel::num_params) { \
+      return true;                                        \
+    }                                                     \
     break;
 
     CAMERA_NON_SVP_MODEL_SWITCH_CASES

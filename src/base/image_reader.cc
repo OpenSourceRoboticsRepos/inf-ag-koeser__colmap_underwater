@@ -90,10 +90,11 @@ ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
       CHECK(prev_camera_.SetParamsFromString(options_.camera_params));
       prev_camera_.SetPriorFocalLength(true);
     }
-    if(options_.camera_non_svp_model != "NONE") {
+    if (options_.camera_non_svp_model != "NONE") {
       prev_camera_.SetNonSvpModelIdFromName(options_.camera_non_svp_model);
-      if(!options_.camera_non_svp_params.empty()) {
-        CHECK(prev_camera_.SetNonSvpParamsFromString(options_.camera_non_svp_params));
+      if (!options_.camera_non_svp_params.empty()) {
+        CHECK(prev_camera_.SetNonSvpParamsFromString(
+            options_.camera_non_svp_params));
       }
     }
   }
@@ -245,8 +246,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       if (!prev_camera_.VerifyParams()) {
         return Status::CAMERA_PARAM_ERROR;
       }
-      if(options_.camera_non_svp_model != "NONE"){
-        if(!prev_camera_.VerifyNonSvpParams()){
+      if (options_.camera_non_svp_model != "NONE") {
+        if (!prev_camera_.VerifyNonSvpParams()) {
           return Status::CAMERA_PARAM_ERROR;
         }
       }
