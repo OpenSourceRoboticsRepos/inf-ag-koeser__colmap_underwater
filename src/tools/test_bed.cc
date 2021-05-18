@@ -67,7 +67,7 @@ void TestRaySphereIntersection() {
   Ray3D ray;
   ray.dir = Eigen::Vector3d(0.0, 0.0, 1.0);
   Eigen::Vector3d center(0.0, 0.0, 3.0);
-  double r = 5.0;
+  double r = 1.0;
   double dmin, dmax;
   int num = RaySphereIntersection(ray.ori, ray.dir, center, r, &dmin, &dmax);
 
@@ -84,8 +84,8 @@ void Test(const Eigen::Vector3d& vec){
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-  TestNonSvpImageToWorld();
+  //TestNonSvpImageToWorld();
 
-  //TestRaySphereIntersection();
+  TestRaySphereIntersection();
 
 }

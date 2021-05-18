@@ -32,8 +32,6 @@
 #ifndef COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
 #define COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
 
-#include <iostream>
-
 #include <cfloat>
 #include <string>
 #include <vector>
@@ -47,9 +45,41 @@
 #include "base/ray3d.h"
 
 namespace colmap {
-// This file defines several different non-single-view-point camera models and
-// arbitrary new non-single-view-point camera models can added by the following
-// steps:
+
+// This file defines several different Non-Single-View-Point (non-SVP) camera models 
+// and arbitrary new non-SVP camera models can be added by the following steps:
+//
+//  1. Add a new struct in this file which implements all the necessary methods.
+//  2. Define an unique non_svp_model_name and non_svp_model_id for the camera model.
+//  3. Add camera model to `CAMERA_NON_SVP_MODEL_CASES` macro in this file.
+//  4. Add new template specialization of test case for camera model to
+//     `camera_non_svp_models_test.cc`.
+//
+// A camera model can have three different types of camera parameters: focal
+// length, principal point, extra parameters (distortion parameters). The
+// parameter array is split into different groups, so that we can enable or
+// disable the refinement of the individual groups during bundle adjustment. It
+// is up to the camera model to access the parameters correctly (it is free to
+// do so in an arbitrary manner) - the parameters are not accessed from outside.
+//
+// A camera model must have the following methods:
+//
+//  - `WorldToImage`: transform 3D world point in camera coordinates frame to image
+//    coordinates (the inverse of `ImageToWorld`). Assumes that the world
+//    coordinates are given as (x, y, z).
+//  - `ImageToWorld`: transform image coordinates to 3D ray in camera coordinates frame
+// (the inverse of `WorldToImage`). Produces the ray as ray origin and ray unit direction
+//
+//  - `ImageToWorldPoint`: transform image coordinates to 3D world point given depth value
+// of this pixel position. Produces the 3D world point in the camera coordinate frame (x, y, z).
+//
+// Whenever you specify the camera parameters in a list, they must appear
+// exactly in the order as they are accessed in the defined model struct.
+//
+// The camera models follow the convention that the upper left image corner has
+// the coordinate (0, 0), the lower right corner (width, height), i.e. that
+// the upper left pixel center has coordinate (0.5, 0.5) and the lower right
+// pixel center has the coordinate (width - 0.5, height - 0.5).
 
 static const int kInvalidCameraNonSvpModelId = -1;
 
@@ -115,7 +145,8 @@ struct BaseCameraNonSvpModel {
       const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y);
 };
 
-// double layer dome port camera model
+// double layer dome port camera model (thick dome port camera system)
+// see: https://link.springer.com/chapter/10.1007/978-3-030-33676-9_6
 //
 // Parameter list is expected in the following order:
 //
