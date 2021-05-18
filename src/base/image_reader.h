@@ -63,6 +63,9 @@ struct ImageReaderOptions {
   // Name of the camera model.
   std::string camera_model = "SIMPLE_RADIAL";
 
+  // Name of the Non-Single-View-Point camera model.
+  std::string camera_non_svp_model = "NONE";
+
   // Whether to use the same camera for all images.
   bool single_camera = false;
 
@@ -79,6 +82,11 @@ struct ImageReaderOptions {
   // Manual specification of camera parameters. If empty, camera parameters
   // will be extracted from EXIF, i.e. principal point and focal length.
   std::string camera_params = "";
+
+  // Manual specification of Non-Single-View-Point camera parameters.
+  // If empty then the camera is a Single-View-Point camera.
+  // will be extracted from EXIF, i.e. principal point and focal length.
+  std::string camera_non_svp_params = "";
 
   // If camera parameters are not specified manually and the image does not
   // have focal length EXIF information, the focal length is set to the

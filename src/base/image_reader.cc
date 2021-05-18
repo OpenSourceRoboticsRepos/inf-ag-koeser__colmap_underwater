@@ -32,6 +32,7 @@
 #include "base/image_reader.h"
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "util/misc.h"
 
 namespace colmap {
@@ -43,6 +44,15 @@ bool ImageReaderOptions::Check() const {
   if (!camera_params.empty()) {
     CHECK_OPTION(
         CameraModelVerifyParams(model_id, CSVToVector<double>(camera_params)));
+  }
+  if (camera_non_svp_model != "NONE") {
+    CHECK_OPTION(ExistsCameraNonSvpModelWithName(camera_non_svp_model));
+    const int non_svp_model_id =
+        CameraNonSvpModelNameToId(camera_non_svp_model);
+    if (!camera_non_svp_params.empty()) {
+      CHECK_OPTION(CameraNonSvpModelVerifyParams(
+          non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
+    }
   }
   return true;
 }
@@ -79,6 +89,12 @@ ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
     if (!options_.camera_params.empty()) {
       CHECK(prev_camera_.SetParamsFromString(options_.camera_params));
       prev_camera_.SetPriorFocalLength(true);
+    }
+    if(options_.camera_non_svp_model != "NONE") {
+      prev_camera_.SetNonSvpModelIdFromName(options_.camera_non_svp_model);
+      if(!options_.camera_non_svp_params.empty()) {
+        CHECK(prev_camera_.SetNonSvpParamsFromString(options_.camera_non_svp_params));
+      }
     }
   }
 }
@@ -228,6 +244,11 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 
       if (!prev_camera_.VerifyParams()) {
         return Status::CAMERA_PARAM_ERROR;
+      }
+      if(options_.camera_non_svp_model != "NONE"){
+        if(!prev_camera_.VerifyNonSvpParams()){
+          return Status::CAMERA_PARAM_ERROR;
+        }
       }
 
       prev_camera_.SetCameraId(database_->WriteCamera(prev_camera_));

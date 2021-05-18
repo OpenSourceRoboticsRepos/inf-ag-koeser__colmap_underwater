@@ -236,6 +236,8 @@ void OptionManager::AddExtractionOptions() {
                               &image_reader->mask_path);
   AddAndRegisterDefaultOption("ImageReader.camera_model",
                               &image_reader->camera_model);
+  AddAndRegisterDefaultOption("ImageReader.camera_non_svp_model",
+                              &image_reader->camera_non_svp_model);
   AddAndRegisterDefaultOption("ImageReader.single_camera",
                               &image_reader->single_camera);
   AddAndRegisterDefaultOption("ImageReader.single_camera_per_folder",
@@ -246,6 +248,8 @@ void OptionManager::AddExtractionOptions() {
                               &image_reader->existing_camera_id);
   AddAndRegisterDefaultOption("ImageReader.camera_params",
                               &image_reader->camera_params);
+  AddAndRegisterDefaultOption("ImageReader.camera_non_svp_params",
+                              &image_reader->camera_non_svp_params);
   AddAndRegisterDefaultOption("ImageReader.default_focal_length_factor",
                               &image_reader->default_focal_length_factor);
   AddAndRegisterDefaultOption("ImageReader.camera_mask_path",

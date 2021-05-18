@@ -32,6 +32,7 @@
 #include "exe/feature.h"
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "base/image_reader.h"
 #include "exe/gui.h"
 #include "feature/extraction.h"
@@ -61,6 +62,29 @@ bool VerifyCameraParams(const std::string& camera_model,
   return true;
 }
 
+bool VerifyCameraNonSvpParams(const std::string& camera_non_svp_model,
+                              const std::string& non_svp_params) {
+  if (!ExistsCameraNonSvpModelWithName(camera_non_svp_model)) {
+    std::cerr << "ERROR: Non-Single-View-Point model does not exist"
+              << std::endl;
+    return false;
+  }
+
+  const std::vector<double> camera_non_svp_params =
+      CSVToVector<double>(non_svp_params);
+  const int camera_non_svp_model_id =
+      CameraNonSvpModelNameToId(camera_non_svp_model);
+
+  if (camera_non_svp_params.size() > 0 &&
+      !CameraNonSvpModelVerifyParams(camera_non_svp_model_id,
+                                     camera_non_svp_params)) {
+    std::cerr << "ERROR: Invalid camera Non-Single-View-Point parameters"
+              << std::endl;
+    return false;
+  }
+  return true;
+}
+
 bool VerifySiftGPUParams(const bool use_gpu) {
 #if !defined(CUDA_ENABLED) && !defined(OPENGL_ENABLED)
   if (use_gpu) {
@@ -79,13 +103,13 @@ bool VerifySiftGPUParams(const bool use_gpu) {
 // each setting with the flags
 //
 // -----------------------------------------------------------------------------------
-// |            |                         ImageReaderOptions                         |
-// | CameraMode | single_camera | single_camera_per_folder | single_camera_per_image |
+// |            |                         ImageReaderOptions | | CameraMode |
+// single_camera | single_camera_per_folder | single_camera_per_image |
 // |------------|---------------|--------------------------|-------------------------|
-// | AUTO       | false         | false                    | false                   |
-// | SINGLE     | true          | false                    | false                   |
-// | PER_FOLDER | false         | true                     | false                   |
-// | PER_IMAGE  | false         | false                    | true                    |
+// | AUTO       | false         | false                    | false | | SINGLE |
+// true          | false                    | false                   | |
+// PER_FOLDER | false         | true                     | false | | PER_IMAGE
+// | false         | false                    | true                    |
 // -----------------------------------------------------------------------------------
 //
 // Note: When using AUTO mode a camera model will be uniquely identified by the
@@ -169,6 +193,17 @@ int RunFeatureExtractor(int argc, char** argv) {
   if (!VerifyCameraParams(reader_options.camera_model,
                           reader_options.camera_params)) {
     return EXIT_FAILURE;
+  }
+
+  if (reader_options.camera_non_svp_model != "NONE") {
+    if (!ExistsCameraNonSvpModelWithName(reader_options.camera_non_svp_model)) {
+      std::cerr << "ERROR: Non-Single-View-Point model does not exist"
+                << std::endl;
+    }
+    if (!VerifyCameraNonSvpParams(reader_options.camera_non_svp_model,
+                                  reader_options.camera_non_svp_params)) {
+      return EXIT_FAILURE;
+    }
   }
 
   if (!VerifySiftGPUParams(options.sift_extraction->use_gpu)) {
