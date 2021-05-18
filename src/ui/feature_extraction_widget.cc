@@ -32,6 +32,7 @@
 #include "ui/feature_extraction_widget.h"
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "feature/extraction.h"
 #include "ui/options_widget.h"
 #include "ui/qt_utils.h"
@@ -174,8 +175,10 @@ FeatureExtractionWidget::FeatureExtractionWidget(QWidget* parent,
 
 QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   camera_model_ids_.clear();
+  camera_non_svp_model_ids_.clear();
 
   camera_model_cb_ = new QComboBox(this);
+  camera_non_svp_model_cb_ = new QComboBox(this);
 
 #define CAMERA_MODEL_CASE(CameraModel)                                     \
   camera_model_cb_->addItem(                                               \
@@ -186,6 +189,18 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
 
 #undef CAMERA_MODEL_CASE
 
+  camera_non_svp_model_cb_->addItem(QString::fromStdString("NONE"));
+  camera_non_svp_model_ids_.push_back(kInvalidCameraNonSvpModelId);
+#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)                    \
+  camera_non_svp_model_cb_->addItem(QString::fromStdString(             \
+      CameraNonSvpModelIdToName(CameraNonSvpModel::non_svp_model_id))); \
+  camera_non_svp_model_ids_.push_back(                                  \
+      static_cast<int>(CameraNonSvpModel::non_svp_model_id));
+
+  CAMERA_NON_SVP_MODEL_CASES
+
+#undef CAMERA_NON_SVP_MODEL_CASE
+
   camera_params_exif_rb_ = new QRadioButton(tr("Parameters from EXIF"), this);
   camera_params_exif_rb_->setChecked(true);
 
@@ -195,6 +210,7 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   QPalette pal = QPalette(camera_params_info_->palette());
   pal.setColor(QPalette::WindowText, QColor(130, 130, 130));
   camera_params_info_->setPalette(pal);
+
 
   camera_params_text_ = new QLineEdit(this);
   camera_params_text_->setEnabled(false);
@@ -215,6 +231,7 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   vbox->addWidget(camera_params_exif_rb_);
   vbox->addWidget(camera_params_custom_rb_);
   vbox->addWidget(camera_params_text_);
+  vbox->addWidget(camera_non_svp_model_cb_);
   vbox->addStretch(1);
 
   box->setLayout(vbox);
