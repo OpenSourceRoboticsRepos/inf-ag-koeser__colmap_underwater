@@ -32,6 +32,7 @@
 #include "ui/database_management_widget.h"
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 
 namespace colmap {
 
@@ -275,7 +276,7 @@ CameraTab::CameraTab(QWidget* parent, Database* database)
   grid->addWidget(set_model_button, 0, 2, Qt::AlignRight);
 
   table_widget_ = new QTableWidget(this);
-  table_widget_->setColumnCount(6);
+  table_widget_->setColumnCount(8);
 
   QStringList table_header;
   table_header << "camera_id"
@@ -283,7 +284,9 @@ CameraTab::CameraTab(QWidget* parent, Database* database)
                << "width"
                << "height"
                << "params"
-               << "prior_focal_length";
+               << "prior_focal_length"
+               << "non_svp_model"
+               << "non_svp_params";
   table_widget_->setHorizontalHeaderLabels(table_header);
 
   table_widget_->setShowGrid(true);
@@ -341,6 +344,21 @@ void CameraTab::Reload() {
     table_widget_->setItem(
         i, 5,
         new QTableWidgetItem(QString::number(camera.HasPriorFocalLength())));
+    const int non_svp_model_id = camera.NonSvpModelId();
+    std::string non_svp_model_name = "";
+    if (non_svp_model_id != kInvalidCameraNonSvpModelId) {
+      non_svp_model_name = camera.NonSvpModelName();
+    } else {
+      non_svp_model_name = "NONE";
+    }
+    QTableWidgetItem* non_svp_model_item =
+        new QTableWidgetItem(QString::fromStdString(non_svp_model_name));
+    non_svp_model_item->setFlags(Qt::ItemIsSelectable);
+    table_widget_->setItem(i, 6, non_svp_model_item);
+
+    table_widget_->setItem(i, 7,
+                           new QTableWidgetItem(QString::fromStdString(
+                               VectorToCSV(camera.NonSvpParams()))));
   }
   table_widget_->resizeColumnsToContents();
 
