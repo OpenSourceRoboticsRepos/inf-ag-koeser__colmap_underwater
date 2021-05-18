@@ -47,12 +47,12 @@ bool ImageReaderOptions::Check() const {
   }
   if (camera_non_svp_model != "NONE") {
     CHECK_OPTION(ExistsCameraNonSvpModelWithName(camera_non_svp_model));
+    CHECK_OPTION(!camera_non_svp_params.empty());
     const int non_svp_model_id =
         CameraNonSvpModelNameToId(camera_non_svp_model);
-    if (!camera_non_svp_params.empty()) {
-      CHECK_OPTION(CameraNonSvpModelVerifyParams(
-          non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
-    }
+
+    CHECK_OPTION(CameraNonSvpModelVerifyParams(
+        non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
   }
   return true;
 }
