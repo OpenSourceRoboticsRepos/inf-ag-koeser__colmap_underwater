@@ -128,7 +128,7 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const Eigen::Matrix<T, 3, 1>& ray_dir,
                                  const Eigen::Matrix<T, 3, 1>& normal,
                                  const T dist, T* d) {
-  const Eigen::Matrix<T, 3, 1> p0 = dist * normal;
+  const Eigen::Matrix<T, 3, 1> p0 = T(-1.0) * dist * normal;
   const T denom = ray_dir.dot(normal);
   if (ceres::abs(denom) < std::numeric_limits<T>::epsilon()) return false;
 

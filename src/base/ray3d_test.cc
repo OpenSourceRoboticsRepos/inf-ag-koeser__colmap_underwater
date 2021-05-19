@@ -123,7 +123,7 @@ BOOST_AUTO_TEST_CASE(TestRaySphereIntersectionNaive) {
 BOOST_AUTO_TEST_CASE(TestRayPlaneIntersectionNaive) {
   Eigen::Vector3d ori(0.0, 0.0, 0.0);
   Eigen::Vector3d dir(0.0, 0.0, 1.0);
-  Eigen::Vector3d normal(0.0, 0.0, 1.0);
+  Eigen::Vector3d normal(0.0, 0.0, -1.0);
   double distance = 1.0;
   double d;
   bool is_intersect = RayPlaneIntersection(ori, dir, normal, distance, &d);

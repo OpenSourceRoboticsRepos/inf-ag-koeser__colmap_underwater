@@ -155,8 +155,8 @@ BOOST_AUTO_TEST_CASE(TestDoubleLayerSphericalRefractiveInterfaceCase2) {
       870.3055459345984,     869.8407608478258,    648.0598537201613,
       514.4855082312688,     -0.113777498894935,   0.083360259956171,
       0.0004585327547922456, 0.0001801356854219933};
-  std::vector<double> non_svp_params = {
-      0.0342007, 0.0366894, 0.0083927, 0.1, 0.007, 1.003, 1.523, 1.333};
+  std::vector<double> non_svp_params = {0.0342007, 0.0366894, 0.0083927, 0.1,
+                                        0.007,     1.003,     1.523,     1.333};
   TestModel<DoubleLayerSphericalRefractiveInterface, OpenCVCameraModel>(
       non_svp_params, camera_params);
 }
@@ -166,8 +166,50 @@ BOOST_AUTO_TEST_CASE(TestDoubleLayerSphericalRefractiveInterfaceCase3) {
       870.3055459345984,     869.8407608478258,    648.0598537201613,
       514.4855082312688,     -0.113777498894935,   0.083360259956171,
       0.0004585327547922456, 0.0001801356854219933};
-  std::vector<double> non_svp_params = {
-      0.0, 0.0, 0.0, 0.1, 0.007, 1.003, 1.523, 1.333};
+  std::vector<double> non_svp_params = {0.0,   0.0,   0.0,   0.1,
+                                        0.007, 1.003, 1.523, 1.333};
   TestModel<DoubleLayerSphericalRefractiveInterface, OpenCVCameraModel>(
+      non_svp_params, camera_params);
+}
+
+BOOST_AUTO_TEST_CASE(DoubleLayerPlanarRefractiveInterfaceCase1) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  Eigen::Vector3d int_normal(RandomReal(-0.1, 0.1), RandomReal(-0.1, 0.1),
+                             RandomReal(-0.9, -1.1));
+  int_normal.normalize();
+
+  std::vector<double> non_svp_params = {
+      int_normal(0), int_normal(1), int_normal(2), 0.05,
+      0.007,         1.003,         1.473,         1.333};
+  TestModel<DoubleLayerPlanarRefractiveInterface, OpenCVCameraModel>(
+      non_svp_params, camera_params);
+}
+
+BOOST_AUTO_TEST_CASE(DoubleLayerPlanarRefractiveInterfaceCase2) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  Eigen::Vector3d int_normal(RandomReal(-0.1, 0.1), RandomReal(-0.1, 0.1),
+                             RandomReal(-0.9, -1.1));
+  int_normal.normalize();
+  std::vector<double> non_svp_params = {
+      int_normal(0), int_normal(1), int_normal(2), 0.1,
+      0.007,         1.003,         1.523,         1.333};
+  TestModel<DoubleLayerPlanarRefractiveInterface, OpenCVCameraModel>(
+      non_svp_params, camera_params);
+}
+
+BOOST_AUTO_TEST_CASE(DoubleLayerPlanarRefractiveInterfaceCase3) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  std::vector<double> non_svp_params = {0.0,   0.0,   -1.0,  0.1,
+                                        0.007, 1.003, 1.523, 1.333};
+  TestModel<DoubleLayerPlanarRefractiveInterface, OpenCVCameraModel>(
       non_svp_params, camera_params);
 }

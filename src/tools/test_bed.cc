@@ -42,12 +42,12 @@ void TestNonSvpImageToWorld() {
   std::vector<double> camera_params{960.0, 960.0, 500,   500};
   camera.SetParams(camera_params);
 
-  std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
+  std::vector<double> non_svp_params{0.001, 0.002, 0.03, 0.05,
                                      0.007, 1.0,   1.5,  1.33};
   camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
   camera.SetNonSvpParams(non_svp_params);
 
-  Eigen::Vector2d image_point(0.001, 0.001);
+  Eigen::Vector2d image_point(0.0001, 0.0004);
   Ray3D ray = camera.ImageToWorldNonSvp(image_point);
   std::cout << ray.ori.transpose() << " , " << ray.dir.transpose() << "\n";
 
@@ -84,8 +84,8 @@ void Test(const Eigen::Vector3d& vec){
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-  //TestNonSvpImageToWorld();
+  TestNonSvpImageToWorld();
 
-  TestRaySphereIntersection();
+  //TestRaySphereIntersection();
 
 }

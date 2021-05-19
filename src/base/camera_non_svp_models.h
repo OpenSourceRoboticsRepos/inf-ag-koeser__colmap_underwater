@@ -46,11 +46,13 @@
 
 namespace colmap {
 
-// This file defines several different Non-Single-View-Point (non-SVP) camera models 
-// and arbitrary new non-SVP camera models can be added by the following steps:
+// This file defines several different Non-Single-View-Point (non-SVP) camera
+// models and arbitrary new non-SVP camera models can be added by the following
+// steps:
 //
 //  1. Add a new struct in this file which implements all the necessary methods.
-//  2. Define an unique non_svp_model_name and non_svp_model_id for the camera model.
+//  2. Define an unique non_svp_model_name and non_svp_model_id for the camera
+//  model.
 //  3. Add camera model to `CAMERA_NON_SVP_MODEL_CASES` macro in this file.
 //  4. Add new template specialization of test case for camera model to
 //     `camera_non_svp_models_test.cc`.
@@ -64,14 +66,19 @@ namespace colmap {
 //
 // A camera model must have the following methods:
 //
-//  - `WorldToImage`: transform 3D world point in camera coordinates frame to image
+//  - `WorldToImage`: transform 3D world point in camera coordinates frame to
+//  image
 //    coordinates (the inverse of `ImageToWorld`). Assumes that the world
 //    coordinates are given as (x, y, z).
-//  - `ImageToWorld`: transform image coordinates to 3D ray in camera coordinates frame
-// (the inverse of `WorldToImage`). Produces the ray as ray origin and ray unit direction
+//  - `ImageToWorld`: transform image coordinates to 3D ray in camera
+//  coordinates frame
+// (the inverse of `WorldToImage`). Produces the ray as ray origin and ray unit
+// direction
 //
-//  - `ImageToWorldPoint`: transform image coordinates to 3D world point given depth value
-// of this pixel position. Produces the 3D world point in the camera coordinate frame (x, y, z).
+//  - `ImageToWorldPoint`: transform image coordinates to 3D world point given
+//  depth value
+// of this pixel position. Produces the 3D world point in the camera coordinate
+// frame (x, y, z).
 //
 // Whenever you specify the camera parameters in a list, they must appear
 // exactly in the order as they are accessed in the defined model struct.
@@ -119,8 +126,9 @@ static const int kInvalidCameraNonSvpModelId = -1;
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_CASES
-#define CAMERA_NON_SVP_MODEL_CASES \
-  CAMERA_NON_SVP_MODEL_CASE(DoubleLayerSphericalRefractiveInterface)
+#define CAMERA_NON_SVP_MODEL_CASES                                   \
+  CAMERA_NON_SVP_MODEL_CASE(DoubleLayerSphericalRefractiveInterface) \
+  CAMERA_NON_SVP_MODEL_CASE(DoubleLayerPlanarRefractiveInterface)
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_SWITCH_CASES
@@ -145,17 +153,32 @@ struct BaseCameraNonSvpModel {
       const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y);
 };
 
-// double layer dome port camera model (thick dome port camera system)
-// see: https://link.springer.com/chapter/10.1007/978-3-030-33676-9_6
+// DoubleLayerSphericalRefractiveInterface (thick dome port camera system).
 //
 // Parameter list is expected in the following order:
 //
 // Cx, Cy, Cz, int_radius, int_thick, na, ng, nw (Cx, Cy, Cz is the spherical
 // center in the local camera coordinate system)
 //
+// see: https://link.springer.com/chapter/10.1007/978-3-030-33676-9_6
 struct DoubleLayerSphericalRefractiveInterface
     : public BaseCameraNonSvpModel<DoubleLayerSphericalRefractiveInterface> {
   CAMERA_NON_SVP_MODEL_DEFINITIONS(0, "THICK_SPHERICAL_REFRACTION", 8)
+};
+
+// DoubleLayerPlanarRefractiveInterface (thick flat port camera system).
+//
+// Parameter list is expected in the following order:
+//
+// Nx, Ny, Nz, int_dist, int_thick, na, ng, nw (Nx, Ny, Nz is the planar
+// interface normal in the local camera coordinate system)
+//
+// Note that (Nx, Ny, Nz) must be unit vector
+//
+// see: https://link.springer.com/chapter/10.1007/978-3-642-33715-4_61
+struct DoubleLayerPlanarRefractiveInterface
+    : public BaseCameraNonSvpModel<DoubleLayerPlanarRefractiveInterface> {
+  CAMERA_NON_SVP_MODEL_DEFINITIONS(1, "THICK_PLANAR_REFRACTION", 8)
 };
 
 // Check whether non-single-view-point camera with given name or identifier
@@ -266,6 +289,7 @@ void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
   const size_t kNumIterations = 100;
   const T kMaxStepNorm = T(1e-10);
   const T kRelStepSize = T(1e-7);
+  const T kAbsStepSize = T(1e-6);
 
   Eigen::Matrix<T, 3, 2> J;
   const Eigen::Matrix<T, 2, 1> X0(*x, *y);
@@ -277,10 +301,8 @@ void BaseCameraNonSvpModel<CameraNonSvpModel>::IterativeProjection(
   Eigen::Matrix<T, 3, 1> dx_1f;
 
   for (size_t i = 0; i < kNumIterations; ++i) {
-    const T step0 = std::max(std::numeric_limits<T>::epsilon(),
-                             ceres::abs(kRelStepSize * X(0)));
-    const T step1 = std::max(std::numeric_limits<T>::epsilon(),
-                             ceres::abs(kRelStepSize * X(1)));
+    const T step0 = std::max(kAbsStepSize, ceres::abs(kRelStepSize * X(0)));
+    const T step1 = std::max(kAbsStepSize, ceres::abs(kRelStepSize * X(1)));
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, X(0), X(1), depth, &err);
     err = world_point - err;
@@ -343,16 +365,14 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
 
   ComputeRefraction(normal, na, ng, ray_dir);
 
-  if (int_thick > std::numeric_limits<T>::epsilon()) {
-    // if it is a thick spherical refraction layer
-    num_intersects =
-        RaySphereIntersection(*ray_ori, *ray_dir, sphere_center,
-                              T(int_radius + int_thick), &dmin, &dmax);
-    *ray_ori += dmax * *ray_dir;
-    normal = sphere_center - *ray_ori;
-    normal.normalize();
-    ComputeRefraction(normal, ng, nw, ray_dir);
-  }
+  num_intersects =
+      RaySphereIntersection(*ray_ori, *ray_dir, sphere_center,
+                            T(int_radius + int_thick), &dmin, &dmax);
+  *ray_ori += dmax * *ray_dir;
+  normal = sphere_center - *ray_ori;
+  normal.normalize();
+  ComputeRefraction(normal, ng, nw, ray_dir);
+
   return;
 }
 
@@ -419,6 +439,109 @@ void DoubleLayerSphericalRefractiveInterface::WorldToImage(
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// DoubleLayerPlanarRefractiveInterface
+std::string
+DoubleLayerPlanarRefractiveInterface::InitializeNonSvpModelParamsInfo() {
+  return "Nx, Ny, Nz, int_dist, int_thick, na, ng, nw (Note that [Nx, Ny, Nz] "
+         "must be unit vector)";
+}
+
+template <typename CameraModel, typename T>
+void DoubleLayerPlanarRefractiveInterface::ImageToWorld(
+    const T* non_svp_params, const T* camera_params, const T x, const T y,
+    Eigen::Matrix<T, 3, 1>* ray_ori, Eigen::Matrix<T, 3, 1>* ray_dir) {
+  CameraModel::ImageToWorld(camera_params, x, y, &(*ray_dir)(0),
+                            &(*ray_dir)(1));
+  (*ray_dir).normalize();
+  const Eigen::Matrix<T, 3, 1> int_normal(non_svp_params[0], non_svp_params[1],
+                                          non_svp_params[2]);
+  const T int_dist = non_svp_params[3];
+  const T int_thick = non_svp_params[4];
+  const T na = non_svp_params[5];
+  const T ng = non_svp_params[6];
+  const T nw = non_svp_params[7];
+
+  T d;
+  bool is_intersect =
+      RayPlaneIntersection(*ray_ori, *ray_dir, int_normal, int_dist, &d);
+
+  // The back-projected ray has no intersection with the planar interface,
+  // continue
+  if (!is_intersect) return;
+  *ray_ori += d * *ray_dir;
+
+  ComputeRefraction(int_normal, na, ng, ray_dir);
+
+  is_intersect = RayPlaneIntersection(*ray_ori, *ray_dir, int_normal,
+                                      T(int_dist + int_thick), &d);
+  *ray_ori += d * *ray_dir;
+  ComputeRefraction(int_normal, ng, nw, ray_dir);
+  return;
+}
+
+template <typename CameraModel, typename T>
+void DoubleLayerPlanarRefractiveInterface::ImageToWorldPoint(
+    const T* non_svp_params, const T* camera_params, const T x, const T y,
+    const T depth, Eigen::Matrix<T, 3, 1>* world_point) {
+  Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
+
+  Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
+  ray_dir(2) = 1.0;
+  ImageToWorld<CameraModel, T>(non_svp_params, camera_params, x, y, &ray_ori,
+                               &ray_dir);
+  T lambd1 = -(ray_ori.dot(ray_dir) +
+               sqrt(-ray_ori[0] * ray_ori[0] * ray_dir[1] * ray_dir[1] -
+                    ray_ori[0] * ray_ori[0] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[1] * ray_dir[1] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[1] * ray_ori[1] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[0] * ray_dir[0] * depth * depth -
+                    ray_ori[1] * ray_ori[1] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[1] * ray_dir[1] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[1] * ray_dir[1] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[1] * ray_dir[1] * depth * depth +
+                    ray_dir[2] * ray_dir[2] * depth * depth)) /
+             (ray_dir.dot(ray_dir));
+
+  T lambd2 = -(ray_ori.dot(ray_dir) -
+               sqrt(-ray_ori[0] * ray_ori[0] * ray_dir[1] * ray_dir[1] -
+                    ray_ori[0] * ray_ori[0] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[1] * ray_dir[1] +
+                    T(2) * ray_ori[0] * ray_dir[0] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[1] * ray_ori[1] -
+                    ray_dir[0] * ray_dir[0] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[0] * ray_dir[0] * depth * depth -
+                    ray_ori[1] * ray_ori[1] * ray_dir[2] * ray_dir[2] +
+                    T(2) * ray_ori[1] * ray_dir[1] * ray_ori[2] * ray_dir[2] -
+                    ray_dir[1] * ray_dir[1] * ray_ori[2] * ray_ori[2] +
+                    ray_dir[1] * ray_dir[1] * depth * depth +
+                    ray_dir[2] * ray_dir[2] * depth * depth)) /
+             (ray_dir.dot(ray_dir));
+
+  T lambd;
+  if (lambd1 >= T(0)) {
+    lambd = lambd1;
+  } else {
+    lambd = lambd2;
+  }
+
+  *world_point = ray_ori + lambd * ray_dir;
+}
+
+template <typename CameraModel, typename T>
+void DoubleLayerPlanarRefractiveInterface::WorldToImage(
+    const T* non_svp_params, const T* camera_params,
+    const Eigen::Matrix<T, 3, 1>& world_point, T* x, T* y) {
+  const T u = world_point(0) / world_point(2);
+  const T v = world_point(1) / world_point(2);
+  CameraModel::WorldToImage(camera_params, u, v, x, y);
+  IterativeProjection<CameraModel, T>(non_svp_params, camera_params,
+                                      world_point, x, y);
+  return;
+}
+
+////////////////////////////////////////////////////////////////////////////////
 
 void CameraNonSvpModelImageToWorld(const int model_id,
                                    const int non_svp_model_id,
@@ -433,6 +556,19 @@ void CameraNonSvpModelImageToWorld(const int model_id,
 #define CAMERA_MODEL_CASE(CameraModel)                                        \
   case CameraModel::kModelId:                                                 \
     DoubleLayerSphericalRefractiveInterface::ImageToWorld<CameraModel>(       \
+        non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+  } else if (non_svp_model_id == 1) {
+    // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
+    switch (model_id) {
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    DoubleLayerPlanarRefractiveInterface::ImageToWorld<CameraModel>(          \
         non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
     break;
 
@@ -464,6 +600,20 @@ void CameraNonSvpModelImageToWorldPoint(
 
 #undef CAMERA_MODEL_CASE
     }
+  } else if (non_svp_model_id == 1) {
+    // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
+    switch (model_id) {
+#define CAMERA_MODEL_CASE(CameraModel)                                    \
+  case CameraModel::kModelId:                                             \
+    DoubleLayerPlanarRefractiveInterface::ImageToWorldPoint<CameraModel>( \
+        non_svp_params.data(), camera_params.data(), x, y, depth,         \
+        world_point);                                                     \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
   } else {
     CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
   }
@@ -481,6 +631,19 @@ void CameraNonSvpModelWorldToImage(const int model_id,
 #define CAMERA_MODEL_CASE(CameraModel)                                   \
   case CameraModel::kModelId:                                            \
     DoubleLayerSphericalRefractiveInterface::WorldToImage<CameraModel>(  \
+        non_svp_params.data(), camera_params.data(), world_point, x, y); \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+  } else if (non_svp_model_id == 1) {
+    // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
+    switch (model_id) {
+#define CAMERA_MODEL_CASE(CameraModel)                                   \
+  case CameraModel::kModelId:                                            \
+    DoubleLayerPlanarRefractiveInterface::WorldToImage<CameraModel>(     \
         non_svp_params.data(), camera_params.data(), world_point, x, y); \
     break;
 
