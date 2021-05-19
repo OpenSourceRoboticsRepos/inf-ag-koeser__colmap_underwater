@@ -52,8 +52,10 @@ class FeatureExtractionWidget : public QWidget {
   void WriteOptions();
 
   QGroupBox* CreateCameraModelBox();
+  QGroupBox* CreateCameraNonSvpModelbox();
 
   void SelectCameraModel(const int code);
+  void SelectCameraNonSvpModel(const int code);
   void Extract();
 
   QWidget* parent_;
