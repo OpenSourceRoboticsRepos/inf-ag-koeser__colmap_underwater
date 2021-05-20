@@ -63,6 +63,7 @@ option(OPENGL_ENABLED "Whether to enable OpenGL, if available" ON)
 option(TESTS_ENABLED "Whether to build test binaries" OFF)
 option(PROFILING_ENABLED "Whether to enable google-perftools linker flags" OFF)
 option(CGAL_ENABLED "Whether to enable the CGAL library" ON)
+option(GDAL_ENABLED "Whether to enable the GDAL library" OFF)
 option(BOOST_STATIC "Whether to enable static boost library linker flags" ON)
 set(CUDA_ARCHS "Auto" CACHE STRING "List of CUDA architectures for which to \
 generate code, e.g., Auto, All, Maxwell, Pascal, ...")
@@ -139,6 +140,16 @@ if(CGAL_FOUND)
     message(STATUS "  Libraries : ${CGAL_LIBRARY}")
 endif()
 
+if(GDAL_ENABLED)
+    find_package(GDAL QUIET)
+    if(GDAL_FOUND)
+        message(STATUS "Found GDAL")
+        message(STATUS "  Includes: ${GDAL_INCLUDE_DIR}")
+        message(STATUS "  Libraries: ${GDAL_LIBRARIES}")
+    else()
+        set(GDAL_ENABLED OFF)
+    endif()
+endif()
 
 ################################################################################
 # Compiler specific configuration
@@ -272,6 +283,13 @@ if(Qt5_FOUND)
     set(CMAKE_AUTORCC ON)
 endif()
 
+if(GDAL_ENABLED AND GDAL_FOUND)
+    message(STATUS "Enabling GDAL support")
+    add_definitions("-DGDAL_ENABLED")
+else()
+    message(STATUS "Disabling GDAL support")
+endif()
+
 ################################################################################
 # Add sources
 ################################################################################
@@ -316,6 +334,11 @@ if(CGAL_FOUND)
     list(APPEND COLMAP_INCLUDE_DIRS ${CGAL_INCLUDE_DIRS} ${GMP_INCLUDE_DIR})
     list(APPEND COLMAP_EXTERNAL_LIBRARIES ${CGAL_LIBRARY} ${GMP_LIBRARIES})
     list(APPEND COLMAP_LINK_DIRS ${CGAL_LIBRARIES_DIR})
+endif()
+
+if(GDAL_ENABLED AND GDAL_FOUND)
+    list(APPEND COLMAP_INCLUDE_DIRS ${GDAL_INCLUDE_DIR})
+    list(APPEND COLMAP_EXTERNAL_LIBRARIES ${GDAL_LIBRARIES})
 endif()
 
 if(UNIX)

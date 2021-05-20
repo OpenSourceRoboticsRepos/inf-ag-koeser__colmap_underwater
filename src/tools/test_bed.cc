@@ -34,6 +34,10 @@
 #include "util/logging.h"
 #include "util/misc.h"
 
+#ifdef GDAL_ENABLED
+#include <util/geo_conversion.h>
+#endif
+
 using namespace colmap;
 
 void TestNonSvpImageToWorld() {

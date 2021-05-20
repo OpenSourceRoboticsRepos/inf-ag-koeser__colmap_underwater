@@ -658,4 +658,4 @@ void CameraNonSvpModelWorldToImage(const int model_id,
 
 }  // namespace colmap
 
-#endif
+#endif  // COLMAP_SRC_BASE_CAMERA_NON_SVP_MODELS_H_
