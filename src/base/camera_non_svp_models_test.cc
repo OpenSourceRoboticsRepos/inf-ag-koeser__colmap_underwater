@@ -130,9 +130,9 @@ void TestModel(const std::vector<double>& non_svp_params,
     }
   }
 
-  for (double x = 0.5; x < 1280; x += 9.9) {
-    for (double y = 0.5; y < 1000; y += 9.9) {
-      const double depth = RandomReal(0.5, 1.5);
+  for (double x = 0.0; x < 1280; x += 9.9) {
+    for (double y = 0.0; y < 1000; y += 9.9) {
+      const double depth = RandomReal(0.2, 10.0);
       TestImageToWorldToImage<CameraNonSvpModel, CameraModel>(
           non_svp_params, camera_params, x, y, depth);
     }
