@@ -35,6 +35,8 @@
 #include <Eigen/Core>
 #include <gdal/ogr_spatialref.h>
 
+#include "util/logging.h"
+
 #define AVERAGE_EARTH_RADIUS_M 6371000.0
 
 namespace colmap {
@@ -67,6 +69,20 @@ class GeoConversion {
   /** @brief delete all conversion objects */
   ~GeoConversion();
 
+  /** @brief return object's utm zone or -1 if this has not been set */
+  inline int GetUTMZone() const;
+
+  /** @brief return object's utm zone or -1 if this has not been set */
+  inline int IsUTMNorth() const;
+
+  /** @brief set (another) utm zone, only needed when utm coordinates are needed
+   * for i/o */
+  void SetUTMZone(int zone, bool is_north = true);
+
+  /** @brief compute UTM zone (zones are 6 degrees wide longitude stripes) for
+   * longitude in degree */
+  inline int ComputeUTMZone(const double& longitude_degree) const;
+
   /** @brief compute "shortest walking distance" in m from (lat1;lon1) to
    * (lat2;lon2) on assumed spherical earth surface with radius 6371km
    *
@@ -82,21 +98,8 @@ class GeoConversion {
 
   /** @brief helper method: convert arc seconds to decimal degrees, e.g. 64° 15'
    * 36" to 64.26° */
-  double ArcToDecimal(const double& degrees, const double& minutes,
-                      const double& seconds = 0.0) const {
-    return ((seconds / 60.0 + minutes) / 60.0) + degrees;
-  }
-
-  /** @brief convert GPS coordinates into an earth-centric, Cartesian coordinate
-   * system ("meters from center") implementation from openscenegraph */
-  Eigen::Vector3d WGS84ToCartesianOSG(const double& latitude_degree,
-                                      const double& longitude_degree,
-                                      const double& height_m = 0.0) const;
-
-  /** @brief convert earth-centric, Cartesian coordinates into
-   * latitude/longitude implementation from openscenegraph */
-  Eigen::Vector3d CartesianToWGS84OSG(
-      const Eigen::Vector3d& xyz_earthcentric) const;
+  inline double ArcToDecimal(const double& degrees, const double& minutes,
+                             const double& seconds = 0.0) const;
 
   /** @brief convert GPS coordinates into an earth-centric, Cartesian coordinate
    * system ("meters from center") */
@@ -104,12 +107,19 @@ class GeoConversion {
                                    const double& longitude_degree,
                                    const double& height = 0.0) const;
 
+  /** @brief convert earth-centric, Cartesian coordinates into
+   * latitude/longitude */
+  Eigen::Vector3d CartesianToWGS84(const Eigen::Vector3d& euc) const;
+
   /** @brief for a given GPS position, return north and gravity as a cartesian
    * 3-vector
    *
    * For now, assume earth as sphere, maybe later use appropriate function from
    * GDAL
    * @return 0=ok, >0 warning: north undefined for poles */
+  /**
+   * @todo: there is outer product that I haven't found any reference in Eigen
+   */
   int GetCartesianNorthAndGravityVectors(const double& latitude_degree,
                                          const double& longitude_degree,
                                          Eigen::Vector3d& north,
@@ -145,33 +155,8 @@ class GeoConversion {
                                   double& heading_degree, double& pitch_degree,
                                   double& roll_degree) const;
 
-  /** @brief convert earth-centric, Cartesian coordinates into
-   * latitude/longitude */
-  Eigen::Vector3d CartesianToWGS84(const Eigen::Vector3d& euc) const;
-
   /** @ brief get depth value (m below sea level) of cartesian 3d point */
   double GetDepth(const Eigen::Vector3d& cartesian) const;
-
-  /** @brief set (another) utm zone, only needed when utm coordinates are needed
-   * for i/o */
-  void SetUTMZone(int zone, bool is_north = true) {
-    // OMVASSERT(zone <= 60);
-    utm_zone_ = zone;
-    is_north_ = is_north;
-    ComputeUTMTransformations();
-  }
-
-  /** @brief return object's utm zone or -1 if this has not been set */
-  int GetUTMZone() const { return utm_zone_; }
-
-  /** @brief return object's utm zone or -1 if this has not been set */
-  int IsUTMNorth() const { return is_north_; }
-
-  /** @brief compute UTM zone (zones are 6 degrees wide longitude stripes) for
-   * longitude in degree */
-  int ComputeUTMZone(const double& longitude_degree) const {
-    return int((longitude_degree + 180.0) / 6.0) + 1;
-  }
 
   /** @brief convert from UTM to GPS, must set UTM zone before ! */
   Eigen::Vector3d UTMToWGS84(const double& easting, const double& northing,
@@ -263,6 +248,22 @@ class GeoConversion {
 
 };  // class
 
+////////////////////////////////////////////////////////////////////////////////
+// Implementation
+////////////////////////////////////////////////////////////////////////////////
+
+double GeoConversion::ArcToDecimal(const double& degrees, const double& minutes,
+                                   const double& seconds = 0.0) const {
+  return ((seconds / 60.0 + minutes) / 60.0) + degrees;
+}
+
+int GeoConversion::GetUTMZone() const { return utm_zone_; }
+
+int GeoConversion::IsUTMNorth() const { return is_north_; }
+
+int GeoConversion::ComputeUTMZone(const double& longitude_degree) const {
+  return int((longitude_degree + 180.0) / 6.0) + 1;
+}
 }  // namespace colmap
 
 #endif  // COLMAP_SRC_UTIL_ENDIAN_H
