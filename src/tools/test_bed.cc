@@ -34,32 +34,30 @@
 #include "util/logging.h"
 #include "util/misc.h"
 
-#ifdef GDAL_ENABLED
-#include "util/geo_conversion.h"
-#endif
-
 using namespace colmap;
-
-// Eigen::Matrix3d OuterProduct(const Eigen::Vector3d& v1, const
-// Eigen::Vector3d& v2) {
-//   Eigen::Matrix3d res;
-//   res(0,0) = v1(0) * v2(0); res(0,1) = v1(0) * v2(1);
-//   res(1,0) = v1(1) * v2(0); res(1,1) = v1(1) * v2(1);
-//   res(2,0) = v1(1) * v2(0); res(2,1) = v1(2) * v2(1);
-//   v1.kno
-// }
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  std::vector<double> non_svp_params = {0.0,   0.0,   -1.0,  0.05,
+                                        0.007, 1.003, 1.523, 1.333};
 
-#ifdef GDAL_ENABLED
-  GeoConversion geo(1, true);
+  Camera camera;
+  camera.SetWidth(1280);
+  camera.SetHeight(1024);
+  camera.SetModelIdFromName("OPENCV");
+  camera.SetParams(camera_params);
+  camera.SetNonSvpModelIdFromName("THICK_PLANAR_REFRACTION");
+  camera.SetNonSvpParams(non_svp_params);
 
-  std::cout << geo.GetUTMZone() << std::endl;
-#else
-  std::cerr << "ERROR: GDAL is disabled, you can not do this unless you enable "
-               "it in CMake"
-            << std::endl;
-#endif
+  Camera target_camera = camera.GetClosestSvpCameraModel(5.0, 10.0);
+
+  std::cout << "original camera parameters: \n"
+            << camera.ParamsToString() << std::endl;
+  std::cout << "target camera parameters: \n"
+            << target_camera.ParamsToString() << std::endl;
 }

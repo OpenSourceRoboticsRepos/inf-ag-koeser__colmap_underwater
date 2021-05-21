@@ -323,6 +323,47 @@ class RelativePoseCostFunction {
   const double y2_;
 };
 
+// Cost function for computing a target SVP camera parameters given a non-SVP
+// camera. The target SVP camera parameters should be the best approximation of
+// the non-SVP camera. The residual term is the reprojection error
+template <typename CameraModel>
+class OptimizeTargetSvpCameraCostFunction {
+ public:
+  OptimizeTargetSvpCameraCostFunction(const Eigen::Vector2d& point2D,
+                                      const Eigen::Vector3d& point3D)
+      : observed_x_(point2D(0)),
+        observed_y_(point2D(1)),
+        point3D_x_(point3D(0)),
+        point3D_y_(point3D(1)),
+        point3D_z_(point3D(2)) {}
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
+                                     const Eigen::Vector3d& point3D) {
+    return (new ceres::AutoDiffCostFunction<
+            OptimizeTargetSvpCameraCostFunction<CameraModel>, 2,
+            CameraModel::kNumParams>(
+        new OptimizeTargetSvpCameraCostFunction(point2D, point3D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const camera_params, T* residuals) const {
+    const T point3D[2] = {T(point3D_x_) / T(point3D_z_),
+                          T(point3D_y_) / T(point3D_z_)};
+    T projection[2];
+    CameraModel::WorldToImage(camera_params, point3D[0], point3D[1],
+                              &projection[0], &projection[1]);
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+  const double point3D_x_;
+  const double point3D_y_;
+  const double point3D_z_;
+};
+
 }  // namespace colmap
 
 #endif  // COLMAP_SRC_BASE_COST_FUNCTIONS_H_

@@ -138,13 +138,13 @@ class Camera {
   bool VerifyParams() const;
 
   // Check whether non-SVP parameters are valid, i.e. the parameter vector
-  // has the correct dimensions that match the specified non-SVP camera model
+  // has the correct dimensions that match the specified non-SVP camera model.
   bool VerifyNonSvpParams() const;
 
   // Check whether camera is already undistorted
   bool IsUndistorted() const;
 
-  // Check whether the camera is a Non-Single-View-Point camera
+  // Check whether the camera is a Non-Single-View-Point camera.
   bool IsCameraNonSingleViewPoint() const;
 
   // Check whether camera has bogus parameters.
@@ -169,19 +169,30 @@ class Camera {
   // Project point from world / infinity to image plane.
   Eigen::Vector2d WorldToImage(const Eigen::Vector2d& world_point) const;
 
-  // Project point in image plane to world ray using Non-Single-View-Point camera model
+  // Project point in image plane to world ray using Non-Single-View-Point
+  // camera model.
   Ray3D ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const;
 
-  // Project point in image plane to world point using Non-Single-View-Point camera model
-  Eigen::Vector3d ImageToWorldPointNonSvp(const Eigen::Vector2d& image_point, const double depth) const;
+  // Project point in image plane to world point using Non-Single-View-Point
+  // camera model.
+  Eigen::Vector3d ImageToWorldPointNonSvp(const Eigen::Vector2d& image_point,
+                                          const double depth) const;
 
-  // Project point from world / infinity to image plane using Non-Single-View-Point camera model
+  // Project point from world / infinity to image plane using
+  // Non-Single-View-Point camera model.
   Eigen::Vector2d WorldToImageNonSvp(const Eigen::Vector3d& world_point) const;
 
   // Rescale camera dimensions and accordingly the focal length and
   // and the principal point.
   void Rescale(const double scale);
   void Rescale(const size_t width, const size_t height);
+
+  // If this is non-SVP camera, then compute the closest SVP camera model out of
+  // it
+  // @param working_distance        approximate distance from the target scene
+  // to the camera
+  Camera GetClosestSvpCameraModel(const double min_working_distance,
+                                  const double max_working_distance) const;
 
  private:
   // The unique identifier of the camera. If the identifier is not specified
