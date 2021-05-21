@@ -33,14 +33,15 @@
 #include "base/camera.h"
 #include "util/logging.h"
 #include "util/misc.h"
+
 #ifdef GDAL_ENABLED
 #include "util/geo_conversion.h"
 #endif
 
-
 using namespace colmap;
 
-// Eigen::Matrix3d OuterProduct(const Eigen::Vector3d& v1, const Eigen::Vector3d& v2) {
+// Eigen::Matrix3d OuterProduct(const Eigen::Vector3d& v1, const
+// Eigen::Vector3d& v2) {
 //   Eigen::Matrix3d res;
 //   res(0,0) = v1(0) * v2(0); res(0,1) = v1(0) * v2(1);
 //   res(1,0) = v1(1) * v2(0); res(1,1) = v1(1) * v2(1);
@@ -51,11 +52,14 @@ using namespace colmap;
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-  int a = 2;
-  CHECK(a == 1) << "a is not 1";
 
-  //GeoConversion geo(1, true);
+#ifdef GDAL_ENABLED
+  GeoConversion geo(1, true);
 
-
-
+  std::cout << geo.GetUTMZone() << std::endl;
+#else
+  std::cerr << "ERROR: GDAL is disabled, you can not do this unless you enable "
+               "it in CMake"
+            << std::endl;
+#endif
 }

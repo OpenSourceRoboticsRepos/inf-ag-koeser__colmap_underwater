@@ -220,7 +220,7 @@ class GeoConversion {
   /** @brief parses the string in utmzonestring, e.g. "16S", and returns zone in
    * utmzone and true in north (if north) or false (south)
    *  @return 0 on success, other value indicate parse error
-   *  @param utmzonestring [d]d[S|N] where d is a digit and S and N are capital
+   *  @param utm_zone_string [d]d[S|N] where d is a digit and S and N are capital
    * letter. If letter is ommitted, north is assumed */
   static int ParseUTMZone(const std::string& utm_zone_string, int& utm_zone,
                           bool& north);

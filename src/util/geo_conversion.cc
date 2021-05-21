@@ -36,7 +36,7 @@
 
 namespace colmap {
 
-GeoConversion::GeoConversion(int utm_zone = -1, bool is_north = true) {
+GeoConversion::GeoConversion(int utm_zone, bool is_north) {
   OGRErr ogrerror = WGS84_.SetWellKnownGeogCS("WGS84");
   CHECK(ogrerror == OGRERR_NONE);
 
@@ -98,7 +98,7 @@ void GeoConversion::ComputeUTMTransformations() {
   CHECK(pUTM_to_GPS_ != nullptr);
 }
 
-void GeoConversion::SetUTMZone(int zone, bool is_north = true) {
+void GeoConversion::SetUTMZone(int zone, bool is_north) {
   // OMVASSERT(zone <= 60);
   utm_zone_ = zone;
   is_north_ = is_north;
@@ -120,9 +120,9 @@ double GeoConversion::ApproximateGeodesicDistanceOnSphere(
   return angle * AVERAGE_EARTH_RADIUS_M;
 }
 
-Eigen::Vector3d GeoConversion::WGS84ToCartesian(
-    const double& latitude_degree, const double& longitude_degree,
-    const double& height = 0.0) const {
+Eigen::Vector3d GeoConversion::WGS84ToCartesian(const double& latitude_degree,
+                                                const double& longitude_degree,
+                                                const double& height) const {
   // gdal wants degrees, but swapped order !
   Eigen::Vector3d wgs84(longitude_degree, latitude_degree, height);
 
@@ -337,7 +337,7 @@ double GeoConversion::GetDepth(const Eigen::Vector3d& cartesian) const {
 /** @brief convert from UTM to GPS, must set UTM zone before ! */
 Eigen::Vector3d GeoConversion::UTMToWGS84(const double& easting,
                                           const double& northing,
-                                          const double& height = 0.0) const {
+                                          const double& height) const {
   // must know the utm zone, "-1" means uninitialized
   CHECK(utm_zone_ >= 0);
 
@@ -357,7 +357,7 @@ Eigen::Vector3d GeoConversion::UTMToWGS84(const double& easting,
 
 Eigen::Vector3d GeoConversion::WGS84ToUTM(const double& latitude_degree,
                                           const double& longitude_degree,
-                                          const double& height = 0.0) {
+                                          const double& height) {
   if (utm_zone_ < 0) {
     SetUTMZone(ComputeUTMZone(longitude_degree), latitude_degree > 0.0);
     std::cout << "WARN: No utm zone specified, auto-selected as " << utm_zone_
@@ -374,7 +374,7 @@ Eigen::Vector3d GeoConversion::WGS84ToUTM(const double& latitude_degree,
 }
 
 double GeoConversion::OneMeterToDegreesLongitude(
-    const double& latitude_degrees, const double& longitude_degree = -1.0) {
+    const double& latitude_degrees, const double& longitude_degree) {
   CHECK(GetUTMZone() != -1)
       << "UTM zone is unspecified, needed for meter to degree "
          "calculation";
@@ -394,8 +394,7 @@ double GeoConversion::OneMeterToDegreesLongitude(
 }
 
 double GeoConversion::OneMeterToDegreesLatitude(
-    const double& latitude_degrees = 5.0,
-    const double& longitude_degree = -1.0) {
+    const double& latitude_degrees, const double& longitude_degree) {
   CHECK(GetUTMZone() != -1)
       << "UTM zone is unspecified, needed for meter to degree calculation";
   // Three-vectors for GPS/WGS84 are encoded (latitude, longitude,
@@ -417,7 +416,7 @@ double GeoConversion::OneMeterToDegreesLatitude(
 }
 
 double GeoConversion::OneMinuteLongitudeToMeters(
-    const double& latitude_degrees, const double& longitude_degree = -1.0) {
+    const double& latitude_degrees, const double& longitude_degree) {
   CHECK(GetUTMZone() != -1)
       << "UTM zone is unspecified, needed for meter to degree calculation";
   // Three-vectors for GPS/WGS84 are encoded (latitude, longitude,
@@ -432,8 +431,7 @@ double GeoConversion::OneMinuteLongitudeToMeters(
 }
 
 double GeoConversion::OneMinuteLatitudeToMeters(
-    const double& latitude_degrees = 5.0,
-    const double& longitude_degree = -1.0) {
+    const double& latitude_degrees, const double& longitude_degree) {
   CHECK(GetUTMZone() != -1)
       << "UTM zone is unspecified, needed for meter to degree calculation";
   // Three-vectors for GPS/WGS84 are encoded (latitude, longitude,
