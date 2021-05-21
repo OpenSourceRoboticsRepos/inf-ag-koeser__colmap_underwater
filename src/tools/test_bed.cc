@@ -33,63 +33,29 @@
 #include "base/camera.h"
 #include "util/logging.h"
 #include "util/misc.h"
-
 #ifdef GDAL_ENABLED
-#include <util/geo_conversion.h>
+#include "util/geo_conversion.h"
 #endif
+
 
 using namespace colmap;
 
-void TestNonSvpImageToWorld() {
-  Camera camera;
-  camera.SetModelIdFromName("PINHOLE");
-  std::vector<double> camera_params{960.0, 960.0, 500,   500};
-  camera.SetParams(camera_params);
-
-  std::vector<double> non_svp_params{0.001, 0.002, 0.03, 0.05,
-                                     0.007, 1.0,   1.5,  1.33};
-  camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
-  camera.SetNonSvpParams(non_svp_params);
-
-  Eigen::Vector2d image_point(0.0001, 0.0004);
-  Ray3D ray = camera.ImageToWorldNonSvp(image_point);
-  std::cout << ray.ori.transpose() << " , " << ray.dir.transpose() << "\n";
-
-  Eigen::Vector3d world_point = camera.ImageToWorldPointNonSvp(image_point, 2.0);
-  
-  Eigen::Vector2d image_proj = camera.WorldToImageNonSvp(world_point);
-
-  std::cout << "world point:      " << world_point.transpose() << "\n";
-  std::cout << "image point:      " << image_point.transpose() << "\n";
-  std::cout << "image projection: " << image_proj.transpose() << "\n";
-
-  std::cout << "print epsilon: " << std::numeric_limits<double>::epsilon() << "\n";
-
-}
-
-void TestRaySphereIntersection() {
-  Ray3D ray;
-  ray.dir = Eigen::Vector3d(0.0, 0.0, 1.0);
-  Eigen::Vector3d center(0.0, 0.0, 3.0);
-  double r = 1.0;
-  double dmin, dmax;
-  int num = RaySphereIntersection(ray.ori, ray.dir, center, r, &dmin, &dmax);
-
-  std::cout << "dmin: " << dmin << " , point: " << ray.At(dmin).transpose()
-            << "\n";
-  std::cout << "dmax: " << dmax << " , point: " << ray.At(dmax).transpose()
-            << "\n";
-}
-
-void Test(const Eigen::Vector3d& vec){
-  std::cout << vec << "\n";
-}
+// Eigen::Matrix3d OuterProduct(const Eigen::Vector3d& v1, const Eigen::Vector3d& v2) {
+//   Eigen::Matrix3d res;
+//   res(0,0) = v1(0) * v2(0); res(0,1) = v1(0) * v2(1);
+//   res(1,0) = v1(1) * v2(0); res(1,1) = v1(1) * v2(1);
+//   res(2,0) = v1(1) * v2(0); res(2,1) = v1(2) * v2(1);
+//   v1.kno
+// }
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-  TestNonSvpImageToWorld();
+  int a = 2;
+  CHECK(a == 1) << "a is not 1";
 
-  //TestRaySphereIntersection();
+  //GeoConversion geo(1, true);
+
+
 
 }

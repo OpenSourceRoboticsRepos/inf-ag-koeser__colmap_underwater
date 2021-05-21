@@ -33,6 +33,7 @@
 #define COLMAP_SRC_UTIL_GEO_CONVERSION_H_
 
 #include <Eigen/Core>
+#include <Eigen/Dense>
 #include <gdal/ogr_spatialref.h>
 
 #include "util/logging.h"
@@ -117,9 +118,6 @@ class GeoConversion {
    * For now, assume earth as sphere, maybe later use appropriate function from
    * GDAL
    * @return 0=ok, >0 warning: north undefined for poles */
-  /**
-   * @todo: there is outer product that I haven't found any reference in Eigen
-   */
   int GetCartesianNorthAndGravityVectors(const double& latitude_degree,
                                          const double& longitude_degree,
                                          Eigen::Vector3d& north,
@@ -139,23 +137,23 @@ class GeoConversion {
                               const double& roll_degree,
                               Eigen::Matrix3d& orientation) const;
 
-  /**@brief for given heading, pitch, roll values compute a pose that transforms
-   * a world direction in UTM (easting; northing; up)  into a local direction in
-   * ROV coordinates
+  /** @brief for given heading, pitch, roll values compute a pose that
+   * transforms a world direction in UTM (easting; northing; up)  into a local
+   * direction in ROV coordinates
    * @attention angles are in degree
    */
   int GetUTMOrientation(const double& yaw_degree, const double& pitch_degree,
                         const double& roll_degree,
                         Eigen::Matrix3d& orientation) const;
 
-  /**@brief given an RMatrix R that describes the orientation of an ROV in the
+  /** @brief given an RMatrix R that describes the orientation of an ROV in the
      UTM frame, compute its heading, pitch and roll
-     @attention angles are in degree */
+      @attention angles are in degree */
   int GetAnglesFromUTMOrientation(const Eigen::Matrix3d& R,
                                   double& heading_degree, double& pitch_degree,
                                   double& roll_degree) const;
 
-  /** @ brief get depth value (m below sea level) of cartesian 3d point */
+  /** @brief get depth value (m below sea level) of cartesian 3d point */
   double GetDepth(const Eigen::Vector3d& cartesian) const;
 
   /** @brief convert from UTM to GPS, must set UTM zone before ! */
@@ -253,7 +251,7 @@ class GeoConversion {
 ////////////////////////////////////////////////////////////////////////////////
 
 double GeoConversion::ArcToDecimal(const double& degrees, const double& minutes,
-                                   const double& seconds = 0.0) const {
+                                   const double& seconds) const {
   return ((seconds / 60.0 + minutes) / 60.0) + degrees;
 }
 
