@@ -30,34 +30,33 @@
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 #include <iostream>
 
-#include "base/camera.h"
 #include "util/logging.h"
 #include "util/misc.h"
+
+#include "util/geo_conversion.h"
 
 using namespace colmap;
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
-  std::vector<double> camera_params = {
-      870.3055459345984,     869.8407608478258,    648.0598537201613,
-      514.4855082312688,     -0.113777498894935,   0.083360259956171,
-      0.0004585327547922456, 0.0001801356854219933};
-  std::vector<double> non_svp_params = {0.0,   0.0,   -1.0,  0.05,
-                                        0.007, 1.003, 1.523, 1.333};
+  
+  // test GPS
+  GeoConversion geoconver(32, true);
+  std::vector<Eigen::Vector3d> pos_wgs84; // latitude, longtitude, altitude
+  pos_wgs84.emplace_back(54.465821, 10.202232, 3.482245);
+  pos_wgs84.emplace_back(54.465821, 10.202225, 3.463287);
+  pos_wgs84.emplace_back(54.465822, 10.202219, 3.44893);
+  pos_wgs84.emplace_back(54.465822, 10.202213, 3.470707);
+  pos_wgs84.emplace_back(54.465822, 10.202206, 3.441471);
 
-  Camera camera;
-  camera.SetWidth(1280);
-  camera.SetHeight(1024);
-  camera.SetModelIdFromName("OPENCV");
-  camera.SetParams(camera_params);
-  camera.SetNonSvpModelIdFromName("THICK_PLANAR_REFRACTION");
-  camera.SetNonSvpParams(non_svp_params);
+  std::vector<Eigen::Vector3d> pos_utm;
 
-  Camera target_camera = camera.GetClosestSvpCameraModel(5.0, 10.0);
+  for(Eigen::Vector3d& pos: pos_wgs84){
+    pos_utm.emplace_back(geoconver.WGS84ToUTM(pos(0), pos(1), pos(2)));
+  }
+  for(Eigen::Vector3d& pos: pos_utm){
+    std::cout << "distance: " << (pos - pos_utm[0]).norm() << std::endl;
+  }
 
-  std::cout << "original camera parameters: \n"
-            << camera.ParamsToString() << std::endl;
-  std::cout << "target camera parameters: \n"
-            << target_camera.ParamsToString() << std::endl;
 }
