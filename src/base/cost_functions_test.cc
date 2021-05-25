@@ -33,6 +33,7 @@
 #include "util/testing.h"
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "base/cost_functions.h"
 #include "base/pose.h"
 
@@ -185,4 +186,29 @@ BOOST_AUTO_TEST_CASE(TestRelativePoseCostFunction) {
                                                    Eigen::Vector2d(1, 1));
   BOOST_CHECK(cost_function->Evaluate(parameters, residuals, nullptr));
   BOOST_CHECK_EQUAL(residuals[0], 0.5);
+}
+
+BOOST_AUTO_TEST_CASE(TestOptimizeTargetSvpCameraCostFunction) {
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648.0598537201613,
+      514.4855082312688,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  std::vector<double> non_svp_params = {0.0,   0.0,   0.0,   0.05,
+                                        0.007, 1.003, 1.523, 1.333};
+  const double depth = 1.3;
+  Eigen::Vector2d point2D(540.0, 620.0);
+  Eigen::Vector3d point3D;
+  DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint<OpenCVCameraModel>(
+      non_svp_params.data(), camera_params.data(), point2D(0), point2D(1),
+      depth, &point3D);
+  ceres::CostFunction* cost_function =
+      OptimizeTargetSvpCameraCostFunction<OpenCVCameraModel>::Create(point2D,
+                                                                     point3D);
+
+  double residuals[2];
+  double* camera_params_data = camera_params.data();
+  const double* parameters[1] = {camera_params_data};
+  BOOST_CHECK(cost_function->Evaluate(parameters, residuals, nullptr ));
+  BOOST_CHECK_EQUAL(residuals[0], 0.0);
+  BOOST_CHECK_EQUAL(residuals[1], 0.0);
 }
