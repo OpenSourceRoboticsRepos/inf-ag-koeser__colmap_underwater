@@ -366,4 +366,55 @@ class OptimizeTargetSvpCameraCostFunction {
 
 }  // namespace colmap
 
+// Standard bundle adjustment cost function for
+// Non-Single-View-Point cameras using back-projected 3D error function
+// Variables include camera poses and calibration and point parameters
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraCostFunctionBackProjection {
+ public:
+  explicit BundleAdjustmentNonSvpCameraCostFunctionBackProjection(
+      const Eigen::Vector2d& point2D)
+      : observed_x_(point2D(0)), observed_y_(point2D(1)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraCostFunctionBackProjection<
+                CameraNonSvpModel, CameraModel>,
+            3, 4, 3, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraCostFunctionBackProjection(point2D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* qvec, const T* tvec, const T* const point3D,
+                  const T* const camera_params, const T* const non_svp_params,
+                  T* residuals) const {
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += tvec[0];
+    point3D_camera[1] += tvec[1];
+    point3D_camera[2] += tvec[2];
+
+    // Compute depth of the 3D point to the camera center
+    const T depth = ceres::sqrt(point3D_camera[0] * point3D_camera[0] +
+                                point3D_camera[1] * point3D_camera[1] +
+                                point3D_camera[2] * point3D_camera[2]);
+
+    // compute back-projected 3D point given depth
+    Eigen::Matrix<T, 3, 1> back_projection;
+    CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
+        non_svp_params, camera_params, T(observed_x_), T(observed_y_),
+        &back_projection);
+
+    residuals[0] = back_projection[0] - point3D_camera[0];
+    residuals[1] = back_projection[1] - point3D_camera[1];
+    residuals[2] = back_projection[2] - point3D_camera[2];
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+};
+
 #endif  // COLMAP_SRC_BASE_COST_FUNCTIONS_H_
