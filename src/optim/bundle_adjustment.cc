@@ -493,6 +493,10 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         } else {
           CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
         }
+
+        problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                                   tvec_data, point3D.XYZ().data(),
+                                   camera_params_data, non_svp_params_data);
       }
     }
   }
