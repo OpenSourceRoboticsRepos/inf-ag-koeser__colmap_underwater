@@ -351,6 +351,10 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
   Image& image = reconstruction->Image(image_id);
   Camera& camera = reconstruction->Camera(image.CameraId());
 
+  if(options_.enable_non_svp_camera_model){
+    CHECK(!camera.IsCameraNonSingleViewPoint()) << "Camera is Single-View-Point";
+  }
+
   // CostFunction assumes unit quaternions.
   image.NormalizeQvec();
 
