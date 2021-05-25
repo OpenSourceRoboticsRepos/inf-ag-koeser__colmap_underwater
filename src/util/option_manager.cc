@@ -469,6 +469,8 @@ void OptionManager::AddBundleAdjustmentOptions() {
                               &bundle_adjustment->refine_extra_params);
   AddAndRegisterDefaultOption("BundleAdjustment.refine_extrinsics",
                               &bundle_adjustment->refine_extrinsics);
+  AddAndRegisterDefaultOption("BundleAdjustment.enable_non_svp_camera_model",
+                              &bundle_adjustment->enable_non_svp_camera_model);
 }
 
 void OptionManager::AddMapperOptions() {
