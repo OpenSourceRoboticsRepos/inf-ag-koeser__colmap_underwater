@@ -404,7 +404,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionBackProjection {
     // compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, T(observed_x_), T(observed_y_),
+        non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
         &back_projection);
 
     residuals[0] = back_projection[0] - point3D_camera[0];
@@ -469,7 +469,7 @@ class BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection {
     // compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, T(observed_x_), T(observed_y_),
+        non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
         &back_projection);
 
     residuals[0] = back_projection[0] - point3D_camera[0];
@@ -537,7 +537,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionBackProjection {
     // compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
-        non_svp_params, camera_params, T(observed_x_), T(observed_y_),
+        non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
         &back_projection);
 
     residuals[0] = back_projection[0] - point3D_camera[0];
