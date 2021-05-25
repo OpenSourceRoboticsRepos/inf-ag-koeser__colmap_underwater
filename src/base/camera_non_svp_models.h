@@ -383,7 +383,7 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint(
   Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
 
   Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
-  ray_dir(2) = 1.0;
+  ray_dir(2) = T(1.0);
   ImageToWorld<CameraModel, T>(non_svp_params, camera_params, x, y, &ray_ori,
                                &ray_dir);
   T lambd1 = -(ray_ori.dot(ray_dir) +
@@ -486,7 +486,7 @@ void DoubleLayerPlanarRefractiveInterface::ImageToWorldPoint(
   Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
 
   Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
-  ray_dir(2) = 1.0;
+  ray_dir(2) = T(1.0);
   ImageToWorld<CameraModel, T>(non_svp_params, camera_params, x, y, &ray_ori,
                                &ray_dir);
   T lambd1 = -(ray_ori.dot(ray_dir) +
