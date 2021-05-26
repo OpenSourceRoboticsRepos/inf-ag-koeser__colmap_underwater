@@ -30,33 +30,67 @@
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 #include <iostream>
 
+#include "base/camera.h"
 #include "util/logging.h"
 #include "util/misc.h"
-
-#include "util/geo_conversion.h"
+#include "util/random.h"
 
 using namespace colmap;
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
+
+  std::vector<double> camera_params = {
+      870.3055459345984,     869.8407608478258,    648,
+      514,     -0.113777498894935,   0.083360259956171,
+      0.0004585327547922456, 0.0001801356854219933};
+  // std::vector<double> camera_params = {870, 870, 640, 520, 0.0, 0.0, 0.0,
+  // 0.0};
+  std::vector<double> non_svp_params = {
+      0.0, 0.003, 0.001, 0.05, 0.007, 1.003, 1.473, 1.333};
+
+  Camera camera;
+  camera.SetModelIdFromName("OPENCV");
+  camera.SetParams(camera_params);
+  camera.SetNonSvpModelIdFromName("THICK_SPHERICAL_REFRACTION");
+  camera.SetNonSvpParams(non_svp_params);
+  Eigen::Vector2d image_point(648, 514);
+
+  const double depth = 0.0;
+  Eigen::Vector3d world_point =
+      camera.ImageToWorldPointNonSvp(image_point, depth);
+
+  Eigen::Vector2d image_proj = camera.WorldToImageNonSvp(world_point);
+  std::cout << "world point: " << world_point.transpose() << "\n";
+  std::cout << "image point: " << image_proj.transpose() << "\n";
   
-  // test GPS
-  GeoConversion geoconver(32, true);
-  std::vector<Eigen::Vector3d> pos_wgs84; // latitude, longtitude, altitude
-  pos_wgs84.emplace_back(54.465821, 10.202232, 3.482245);
-  pos_wgs84.emplace_back(54.465821, 10.202225, 3.463287);
-  pos_wgs84.emplace_back(54.465822, 10.202219, 3.44893);
-  pos_wgs84.emplace_back(54.465822, 10.202213, 3.470707);
-  pos_wgs84.emplace_back(54.465822, 10.202206, 3.441471);
+  // for (double x = -0.5; x <= 0.5; x += 0.1) {
+  //   for (double y = -0.5; y <= 0.5; y += 0.1) {
+  //     for (double z = 0.01; z <= 0.04; z += 0.1) {
+  //       Eigen::Vector3d world_point(x, y, z);
+  //       const double depth = world_point.norm();
+  //       Eigen::Vector2d image_proj = camera.WorldToImageNonSvp(world_point);
 
-  std::vector<Eigen::Vector3d> pos_utm;
+  //       Eigen::Vector3d world_point2 =
+  //           camera.ImageToWorldPointNonSvp(image_proj, depth);
 
-  for(Eigen::Vector3d& pos: pos_wgs84){
-    pos_utm.emplace_back(geoconver.WGS84ToUTM(pos(0), pos(1), pos(2)));
-  }
-  for(Eigen::Vector3d& pos: pos_utm){
-    std::cout << "distance: " << (pos - pos_utm[0]).norm() << std::endl;
-  }
+  //       CHECK_LT(std::abs(world_point(0) - world_point2(0)), 1e-6);
+  //       CHECK_LT(std::abs(world_point(1) - world_point2(1)), 1e-6);
+  //       CHECK_LT(std::abs(world_point(2) - world_point2(2)), 1e-6);
+  //     }
+  //   }
+  // }
 
+  // for (double x = 0.0; x < 1280; x += 9.9) {
+  //   for (double y = 0.0; y < 1000; y += 9.9) {
+  //     const double depth = RandomReal(0.01, 0.04);
+  //     Eigen::Vector2d image_point(x, y);
+  //     Eigen::Vector3d world_point =
+  //         camera.ImageToWorldPointNonSvp(image_point, depth);
+  //     Eigen::Vector2d image_proj = camera.WorldToImageNonSvp(world_point);
+  //     CHECK_LT(std::abs(image_point(0) - image_proj(0)), 1e-6);
+  //     CHECK_LT(std::abs(image_point(1) - image_proj(1)), 1e-6);
+  //   }
+  // }
 }
