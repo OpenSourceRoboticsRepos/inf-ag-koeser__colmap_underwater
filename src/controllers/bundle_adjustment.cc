@@ -93,9 +93,7 @@ void BundleAdjustmentController::Run() {
     ba_config.AddImage(image_id);
   }
   ba_config.SetConstantPose(reg_image_ids[0]);
-  if (!ba_options.enable_non_svp_camera_model) {
-    ba_config.SetConstantTvec(reg_image_ids[1], {0});
-  }
+  ba_config.SetConstantTvec(reg_image_ids[1], {0});
 
   // Run bundle adjustment.
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
