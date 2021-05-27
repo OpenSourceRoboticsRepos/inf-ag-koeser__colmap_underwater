@@ -425,12 +425,12 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         if (camera.NonSvpModelId() == 0) {
           // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
           switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                      \
-  case CameraModel::kModelId:                                               \
-    cost_function =                                                         \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
-            DoubleLayerSphericalRefractiveInterface,                        \
-            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY()); \
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    cost_function =                                                           \
+        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
+            DoubleLayerSphericalRefractiveInterface,                          \
+            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY());   \
     break;
 
             CAMERA_MODEL_SWITCH_CASES
@@ -440,12 +440,12 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         } else if (camera.NonSvpModelId() == 1) {
           // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
           switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                      \
-  case CameraModel::kModelId:                                               \
-    cost_function =                                                         \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
-            DoubleLayerPlanarRefractiveInterface,                           \
-            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY()); \
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    cost_function =                                                           \
+        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
+            DoubleLayerPlanarRefractiveInterface,                             \
+            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY());   \
     break;
 
             CAMERA_MODEL_SWITCH_CASES
@@ -465,11 +465,11 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         if (camera.NonSvpModelId() == 0) {
           // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
           switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                      \
-  case CameraModel::kModelId:                                               \
-    cost_function = BundleAdjustmentNonSvpCameraCostFunctionBackProjection< \
-        DoubleLayerSphericalRefractiveInterface,                            \
-        CameraModel>::Create(point2D.XY());                                 \
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    cost_function = BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance< \
+        DoubleLayerSphericalRefractiveInterface,                              \
+        CameraModel>::Create(point2D.XY());                                   \
     break;
 
             CAMERA_MODEL_SWITCH_CASES
@@ -481,7 +481,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
           switch (camera.ModelId()) {
 #define CAMERA_MODEL_CASE(CameraModel)                                         \
   case CameraModel::kModelId:                                                  \
-    cost_function = BundleAdjustmentNonSvpCameraCostFunctionBackProjection<    \
+    cost_function = BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance<  \
         DoubleLayerPlanarRefractiveInterface, CameraModel>::Create(point2D     \
                                                                        .XY()); \
     break;
