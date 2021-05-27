@@ -94,10 +94,9 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
 // implementation see:
 // https://en.wikipedia.org/wiki/Distance_from_a_point_to_a_line
 template <typename T>
-inline void PointToRayDistance(const Eigen::Matrix<T, 3, 1>& point,
+inline T PointToRayDistance(const Eigen::Matrix<T, 3, 1>& point,
                                const Eigen::Matrix<T, 3, 1>& ray_ori,
-                               const Eigen::Matrix<T, 3, 1>& ray_dir,
-                               T* distance);
+                               const Eigen::Matrix<T, 3, 1>& ray_dir);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
@@ -147,12 +146,12 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
 }
 
 template <typename T>
-void PointToRayDistance(const Eigen::Matrix<T, 3, 1>& point,
-                        const Eigen::Matrix<T, 3, 1>& ray_ori,
-                        const Eigen::Matrix<T, 3, 1>& ray_dir, T* distance) {
+inline T PointToRayDistance(const Eigen::Matrix<T, 3, 1>& point,
+                               const Eigen::Matrix<T, 3, 1>& ray_ori,
+                               const Eigen::Matrix<T, 3, 1>& ray_dir) {
   const T t = (point - ray_ori).dot(ray_dir);
   Eigen::Matrix<T, 3, 1> point_closest = ray_ori + t * ray_dir;
-  *distance = (point_closest - point).norm();
+  return (point_closest - point).norm();
 }
 
 }  // namespace colmap

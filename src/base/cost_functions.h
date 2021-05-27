@@ -37,7 +37,7 @@
 #include <ceres/ceres.h>
 #include <ceres/rotation.h>
 
-#include "base/camera_non_svp_models.h"
+#include "base/ray3d.h"
 
 namespace colmap {
 
@@ -367,8 +367,6 @@ class OptimizeTargetSvpCameraCostFunction {
   const double point3D_z_;
 };
 
-}  // namespace colmap
-
 // Standard bundle adjustment cost function for
 // Non-Single-View-Point cameras using back-projected 3D error function
 // Variables include camera poses and calibration and point parameters
@@ -461,9 +459,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
     // compute point-ray distance
     const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
                                        point3D_camera[2]);
-    T distance;
-    PointToRayDistance(point, ray_ori, ray_dir, &distance);
-    residuals[0] = distance;
+    residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
 
     return true;
   }
@@ -596,11 +592,9 @@ class BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance {
         &ray_dir);
 
     // compute point-ray distance
-    const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
-                                       point3D_camera[2]);
-    T distance;
-    PointToRayDistance<T>(point, ray_ori, ray_dir, &distance);
-    residuals[0] = distance;
+    Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
+                                 point3D_camera[2]);
+    residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
 
     return true;
   }
@@ -730,9 +724,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
     // compute point-ray distance
     const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
                                        point3D_camera[2]);
-    T distance;
-    PointToRayDistance(point, ray_ori, ray_dir, &distance);
-    residuals[0] = distance;
+    residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
 
     return true;
   }
@@ -744,5 +736,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
   const double point3D_y_;
   const double point3D_z_;
 };
+
+}  // namespace colmap
 
 #endif  // COLMAP_SRC_BASE_COST_FUNCTIONS_H_
