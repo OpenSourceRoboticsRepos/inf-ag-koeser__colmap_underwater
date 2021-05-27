@@ -133,3 +133,19 @@ BOOST_AUTO_TEST_CASE(TestRayPlaneIntersectionNaive) {
   BOOST_CHECK_EQUAL(point(1), 0.0);
   BOOST_CHECK_EQUAL(point(2), 1.0);
 }
+
+BOOST_AUTO_TEST_CASE(TestPointToRayDistanceNaive) {
+  Eigen::Vector3d ori(0.0, 0.0, 0.0);
+  Eigen::Vector3d dir(0.0, 0.0, 1.0);
+  Eigen::Vector3d point1(0.0, 0.0, 2.0);
+  Eigen::Vector3d point2(0.0, 1.5, -3.5);
+  Eigen::Vector3d point3(4.2, 0.0, 3.7);
+
+  const double d1 = PointToRayDistance(point1, ori, dir);
+  const double d2 = PointToRayDistance(point2, ori, dir);
+  const double d3 = PointToRayDistance(point3, ori, dir);
+
+  BOOST_CHECK_EQUAL(d1, 0.0);
+  BOOST_CHECK_EQUAL(d2, 1.5);
+  BOOST_CHECK_EQUAL(d3, 4.2);
+}
