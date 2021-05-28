@@ -191,6 +191,7 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   IncrementalMapper::Options options = mapper;
   options.abs_pose_refine_focal_length = ba_refine_focal_length;
   options.abs_pose_refine_extra_params = ba_refine_extra_params;
+
   options.min_focal_length_ratio = min_focal_length_ratio;
   options.max_focal_length_ratio = max_focal_length_ratio;
   options.max_extra_param = max_extra_param;
@@ -226,6 +227,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.refine_focal_length = ba_refine_focal_length;
   options.refine_principal_point = ba_refine_principal_point;
   options.refine_extra_params = ba_refine_extra_params;
+  options.enable_non_svp_camera_model = ba_enable_non_svp_camera_model;
   options.min_num_residuals_for_multi_threading =
       ba_min_num_residuals_for_multi_threading;
   options.loss_function_scale = 1.0;
@@ -251,6 +253,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.refine_focal_length = ba_refine_focal_length;
   options.refine_principal_point = ba_refine_principal_point;
   options.refine_extra_params = ba_refine_extra_params;
+  options.enable_non_svp_camera_model = ba_enable_non_svp_camera_model;
   options.min_num_residuals_for_multi_threading =
       ba_min_num_residuals_for_multi_threading;
   options.loss_function_type =

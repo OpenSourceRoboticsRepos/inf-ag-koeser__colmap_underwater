@@ -115,6 +115,8 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                 "refine_principal_point");
   AddOptionBool(&options->mapper->ba_refine_extra_params,
                 "refine_extra_params");
+  AddOptionBool(&options->mapper->ba_enable_non_svp_camera_model,
+                "enable_non_svp_camera_model");
 
   AddSpacer();
 
