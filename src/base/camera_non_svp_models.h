@@ -131,6 +131,54 @@ static const int kInvalidCameraNonSvpModelId = -1;
   CAMERA_NON_SVP_MODEL_CASE(DoubleLayerPlanarRefractiveInterface)
 #endif
 
+#ifndef CAMERA_COMBINATION_MODEL_CASES
+#define CAMERA_COMBINATION_MODEL_CASES                                   \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                SimplePinholeCameraModel)                \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                PinholeCameraModel)                      \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                SimpleRadialCameraModel)                 \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                SimpleRadialFisheyeCameraModel)          \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                RadialCameraModel)                       \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                RadialFisheyeCameraModel)                \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                OpenCVCameraModel)                       \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                OpenCVFisheyeCameraModel)                \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                FullOpenCVCameraModel)                   \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                FOVCameraModel)                          \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                ThinPrismFisheyeCameraModel)             \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                SimplePinholeCameraModel)                \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                PinholeCameraModel)                      \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                SimpleRadialCameraModel)                 \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                SimpleRadialFisheyeCameraModel)          \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                RadialCameraModel)                       \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                RadialFisheyeCameraModel)                \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                OpenCVCameraModel)                       \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                OpenCVFisheyeCameraModel)                \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                FullOpenCVCameraModel)                   \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                FOVCameraModel)                          \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                ThinPrismFisheyeCameraModel)
+#endif
+
 #ifndef CAMERA_NON_SVP_MODEL_SWITCH_CASES
 #define CAMERA_NON_SVP_MODEL_SWITCH_CASES         \
   CAMERA_NON_SVP_MODEL_CASES                      \
@@ -141,6 +189,10 @@ static const int kInvalidCameraNonSvpModelId = -1;
 
 #define CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
   throw std::domain_error("Camera Non-SVP model does not exist");
+
+#define CAMERA_COMBINATION_MODEL_DOES_NOT_EXIST_EXCEPTION \
+  throw std::domain_error(                                \
+      "The combination of Camera Non-SVP model and SVP model does not exist");
 
 #ifndef CAMERA_NON_SVP_MODEL_IF_ELSE_CASES
 #define CAMERA_NON_SVP_MODEL_IF_ELSE_CASES        \
