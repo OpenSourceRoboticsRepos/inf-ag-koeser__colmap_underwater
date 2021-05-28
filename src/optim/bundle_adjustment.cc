@@ -421,40 +421,19 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       double* non_svp_params_data = camera.NonSvpParamsData();
 
       if (constant_pose) {
-        // constant pose
-        if (camera.NonSvpModelId() == 0) {
-          // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
-          switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (camera.ModelId() == CameraModel::kModelId &&                            \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
     cost_function =                                                           \
         BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
-            DoubleLayerSphericalRefractiveInterface,                          \
-            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY());   \
-    break;
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
+                                                    image.Tvec(),             \
+                                                    point2D.XY());            \
+  } else
 
-            CAMERA_MODEL_SWITCH_CASES
+        CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_MODEL_CASE
-          }
-        } else if (camera.NonSvpModelId() == 1) {
-          // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
-          switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    cost_function =                                                           \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
-            DoubleLayerPlanarRefractiveInterface,                             \
-            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY());   \
-    break;
-
-            CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-          }
-        } else {
-          CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
-        }
+#undef CAMERA_COMBINATION_MODEL_CASE
 
         problem_->AddResidualBlock(cost_function, loss_function,
                                    point3D.XYZ().data(), camera_params_data,
@@ -462,37 +441,17 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
 
       } else {
         // if not constant pose
-        if (camera.NonSvpModelId() == 0) {
-          // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
-          switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
+
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (camera.ModelId() == CameraModel::kModelId &&                            \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
     cost_function = BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance< \
-        DoubleLayerSphericalRefractiveInterface,                              \
-        CameraModel>::Create(point2D.XY());                                   \
-    break;
+        CameraNonSvpModel, CameraModel>::Create(point2D.XY());                \
+  } else
 
-            CAMERA_MODEL_SWITCH_CASES
+        CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_MODEL_CASE
-          }
-        } else if (camera.NonSvpModelId() == 1) {
-          // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
-          switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                         \
-  case CameraModel::kModelId:                                                  \
-    cost_function = BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance<  \
-        DoubleLayerPlanarRefractiveInterface, CameraModel>::Create(point2D     \
-                                                                       .XY()); \
-    break;
-
-            CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-          }
-        } else {
-          CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
-        }
+#undef CAMERA_COMBINATION_MODEL_CASE
 
         problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
                                    tvec_data, point3D.XYZ().data(),
@@ -575,39 +534,19 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
       // Use non-SVP camera model
       double* non_svp_params_data = camera.NonSvpParamsData();
 
-      if (camera.NonSvpModelId() == 0) {
-        // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
-        switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (camera.ModelId() == CameraModel::kModelId &&                            \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
     cost_function =                                                           \
         BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
-            DoubleLayerSphericalRefractiveInterface,                          \
-            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY());   \
-    break;
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
+                                                    image.Tvec(),             \
+                                                    point2D.XY());            \
+  } else
 
-          CAMERA_MODEL_SWITCH_CASES
+      CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_MODEL_CASE
-        }
-      } else if (camera.NonSvpModelId() == 1) {
-        // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
-        switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    cost_function =                                                           \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
-            DoubleLayerPlanarRefractiveInterface,                             \
-            CameraModel>::Create(image.Qvec(), image.Tvec(), point2D.XY());   \
-    break;
-
-          CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-        }
-      } else {
-        CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
-      }
+#undef CAMERA_COMBINATION_MODEL_CASE
 
       problem_->AddResidualBlock(cost_function, loss_function,
                                  point3D.XYZ().data(), camera.ParamsData(),
