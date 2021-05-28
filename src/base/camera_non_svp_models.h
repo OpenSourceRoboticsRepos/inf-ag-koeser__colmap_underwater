@@ -611,35 +611,16 @@ void CameraNonSvpModelImageToWorld(const int model_id,
                                    const double x, const double y,
                                    Eigen::Vector3d* ray_ori,
                                    Eigen::Vector3d* ray_dir) {
-  if (non_svp_model_id == 0) {
-    // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
-    switch (model_id) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    DoubleLayerSphericalRefractiveInterface::ImageToWorld<CameraModel>(       \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (model_id == CameraModel::kModelId &&                                    \
+      non_svp_model_id == CameraNonSvpModel::kNonSvpModelId) {                \
+    CameraNonSvpModel::ImageToWorld<CameraModel>(                             \
         non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
-    break;
+  } else
 
-      CAMERA_MODEL_SWITCH_CASES
+  CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_MODEL_CASE
-    }
-  } else if (non_svp_model_id == 1) {
-    // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
-    switch (model_id) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    DoubleLayerPlanarRefractiveInterface::ImageToWorld<CameraModel>(          \
-        non_svp_params.data(), camera_params.data(), x, y, ray_ori, ray_dir); \
-    break;
-
-      CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-    }
-  } else {
-    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
-  }
+#undef CAMERA_COMBINATION_MODEL_CASE
 }
 
 void CameraNonSvpModelImageToWorldPoint(
@@ -647,37 +628,17 @@ void CameraNonSvpModelImageToWorldPoint(
     const std::vector<double>& camera_params,
     const std::vector<double>& non_svp_params, const double x, const double y,
     const double depth, Eigen::Vector3d* world_point) {
-  if (non_svp_model_id == 0) {
-    // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
-    switch (model_id) {
-#define CAMERA_MODEL_CASE(CameraModel)                                       \
-  case CameraModel::kModelId:                                                \
-    DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint<CameraModel>( \
-        non_svp_params.data(), camera_params.data(), x, y, depth,            \
-        world_point);                                                        \
-    break;
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)          \
+  if (model_id == CameraModel::kModelId &&                                     \
+      non_svp_model_id == CameraNonSvpModel::kNonSvpModelId) {                 \
+    CameraNonSvpModel::ImageToWorldPoint<CameraModel>(non_svp_params.data(),   \
+                                                      camera_params.data(), x, \
+                                                      y, depth, world_point);  \
+  } else
 
-      CAMERA_MODEL_SWITCH_CASES
+  CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_MODEL_CASE
-    }
-  } else if (non_svp_model_id == 1) {
-    // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
-    switch (model_id) {
-#define CAMERA_MODEL_CASE(CameraModel)                                    \
-  case CameraModel::kModelId:                                             \
-    DoubleLayerPlanarRefractiveInterface::ImageToWorldPoint<CameraModel>( \
-        non_svp_params.data(), camera_params.data(), x, y, depth,         \
-        world_point);                                                     \
-    break;
-
-      CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-    }
-  } else {
-    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
-  }
+#undef CAMERA_COMBINATION_MODEL_CASE
 }
 
 void CameraNonSvpModelWorldToImage(const int model_id,
@@ -686,35 +647,17 @@ void CameraNonSvpModelWorldToImage(const int model_id,
                                    const std::vector<double>& non_svp_params,
                                    const Eigen::Vector3d& world_point,
                                    double* x, double* y) {
-  if (non_svp_model_id == 0) {
-    // non-SVP case 0: DoubleLayerSphericalRefractiveInterface
-    switch (model_id) {
-#define CAMERA_MODEL_CASE(CameraModel)                                   \
-  case CameraModel::kModelId:                                            \
-    DoubleLayerSphericalRefractiveInterface::WorldToImage<CameraModel>(  \
+                                     
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)    \
+  if (model_id == CameraModel::kModelId &&                               \
+      non_svp_model_id == CameraNonSvpModel::kNonSvpModelId) {           \
+    CameraNonSvpModel::WorldToImage<CameraModel>(                        \
         non_svp_params.data(), camera_params.data(), world_point, x, y); \
-    break;
+  } else
 
-      CAMERA_MODEL_SWITCH_CASES
+  CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_MODEL_CASE
-    }
-  } else if (non_svp_model_id == 1) {
-    // non-SVP case 1: DoubleLayerPlanarRefractiveInterface
-    switch (model_id) {
-#define CAMERA_MODEL_CASE(CameraModel)                                   \
-  case CameraModel::kModelId:                                            \
-    DoubleLayerPlanarRefractiveInterface::WorldToImage<CameraModel>(     \
-        non_svp_params.data(), camera_params.data(), world_point, x, y); \
-    break;
-
-      CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-    }
-  } else {
-    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION
-  }
+#undef CAMERA_COMBINATION_MODEL_CASE
 }
 
 }  // namespace colmap
