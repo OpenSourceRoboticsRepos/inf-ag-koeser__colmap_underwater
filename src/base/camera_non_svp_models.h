@@ -194,12 +194,12 @@ static const int kInvalidCameraNonSvpModelId = -1;
   throw std::domain_error(                                \
       "The combination of Camera Non-SVP model and SVP model does not exist");
 
-#ifndef CAMERA_NON_SVP_MODEL_IF_ELSE_CASES
-#define CAMERA_NON_SVP_MODEL_IF_ELSE_CASES        \
-  CAMERA_NON_SVP_MODEL_CASES                      \
-                                                  \
-  {                                               \
-    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
+#ifndef CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
+#define CAMERA_COMBINATION_MODEL_IF_ELSE_CASES        \
+  CAMERA_COMBINATION_MODEL_CASES                      \
+                                                      \
+  {                                                   \
+    CAMERA_COMBINATION_MODEL_DOES_NOT_EXIST_EXCEPTION \
   }
 #endif
 

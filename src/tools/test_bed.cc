@@ -40,14 +40,17 @@ using namespace colmap;
 
 void TestFunc() {
   int non_svp_model_id = 1;
-#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)                 \
-  if (non_svp_model_id == CameraNonSvpModel::kNonSvpModelId) {       \
-    std::cout << CameraNonSvpModel::non_svp_model_name << std::endl; \
+  int model_id = 0;
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel) \
+  if (non_svp_model_id == CameraNonSvpModel::kNonSvpModelId &&        \
+      model_id == CameraModel::kModelId) {                            \
+    std::cout << CameraNonSvpModel::non_svp_model_name << " , "       \
+              << CameraModel::model_name << std::endl;                \
   } else
 
-  CAMERA_NON_SVP_MODEL_IF_ELSE_CASES
+  CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
 
-#undef CAMERA_NON_SVP_MODEL_CASE
+#undef CAMERA_COMBINATION_MODEL_CASE
 }
 
 #ifndef TEST_MACRO_FUNCTION
@@ -60,5 +63,5 @@ int main(int argc, char** argv) {
 
   TestFunc();
 
-  TEST_MACRO_FUNCTION("Haha",);
+  TEST_MACRO_FUNCTION("Haha", );
 }
