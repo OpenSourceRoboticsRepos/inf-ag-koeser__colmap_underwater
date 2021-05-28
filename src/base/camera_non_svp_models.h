@@ -142,6 +142,15 @@ static const int kInvalidCameraNonSvpModelId = -1;
 #define CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
   throw std::domain_error("Camera Non-SVP model does not exist");
 
+#ifndef CAMERA_NON_SVP_MODEL_IF_ELSE_CASES
+#define CAMERA_NON_SVP_MODEL_IF_ELSE_CASES        \
+  CAMERA_NON_SVP_MODEL_CASES                      \
+                                                  \
+  {                                               \
+    CAMERA_NON_SVP_MODEL_DOES_NOT_EXIST_EXCEPTION \
+  }
+#endif
+
 // The "Curiously Recurring Template Pattern" (CRTP) is used here, so that we
 // can reuse some shared functionality between all camera models -
 // defined in the BaseCameraModel.
