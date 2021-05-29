@@ -612,7 +612,9 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(image_id1);
       if (!options.fix_existing_images ||
           !existing_image_ids_.count(image_id2)) {
-        ba_config.SetConstantTvec(image_id2, {0});
+        if(!ba_options.enable_non_svp_camera_model){
+          ba_config.SetConstantTvec(image_id2, {0});
+        }
       }
     }
 
@@ -700,7 +702,9 @@ bool IncrementalMapper::AdjustGlobalBundle(
   ba_config.SetConstantPose(reg_image_ids[0]);
   if (!options.fix_existing_images ||
       !existing_image_ids_.count(reg_image_ids[1])) {
-    ba_config.SetConstantTvec(reg_image_ids[1], {0});
+    if(!ba_options.enable_non_svp_camera_model){
+      ba_config.SetConstantTvec(reg_image_ids[1], {0});
+    }
   }
 
   // Run bundle adjustment.

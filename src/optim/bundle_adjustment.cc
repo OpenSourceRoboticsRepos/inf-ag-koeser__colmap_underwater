@@ -421,14 +421,14 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       double* non_svp_params_data = camera.NonSvpParamsData();
 
       if (constant_pose) {
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
-  if (camera.ModelId() == CameraModel::kModelId &&                          \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
-    cost_function =                                                         \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
-            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),           \
-                                                    image.Tvec(),           \
-                                                    point2D.XY());          \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (camera.ModelId() == CameraModel::kModelId &&                            \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
+    cost_function =                                                           \
+        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
+                                                    image.Tvec(),             \
+                                                    point2D.XY());            \
   } else
 
         CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -442,11 +442,11 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       } else {
         // if not constant pose
 
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
-  if (camera.ModelId() == CameraModel::kModelId &&                          \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
-    cost_function = BundleAdjustmentNonSvpCameraCostFunctionBackProjection< \
-        CameraNonSvpModel, CameraModel>::Create(point2D.XY());              \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (camera.ModelId() == CameraModel::kModelId &&                            \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
+    cost_function = BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance< \
+        CameraNonSvpModel, CameraModel>::Create(point2D.XY());                \
   } else
 
         CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -534,14 +534,14 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
       // Use non-SVP camera model
       double* non_svp_params_data = camera.NonSvpParamsData();
 
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
-  if (camera.ModelId() == CameraModel::kModelId &&                          \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
-    cost_function =                                                         \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
-            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),           \
-                                                    image.Tvec(),           \
-                                                    point2D.XY());          \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
+  if (camera.ModelId() == CameraModel::kModelId &&                            \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
+    cost_function =                                                           \
+        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
+                                                    image.Tvec(),             \
+                                                    point2D.XY());            \
   } else
 
       CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
