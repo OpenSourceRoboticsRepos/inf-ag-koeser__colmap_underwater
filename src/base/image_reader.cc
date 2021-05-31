@@ -35,6 +35,8 @@
 #include "base/camera_non_svp_models.h"
 #include "util/misc.h"
 
+#include <boost/filesystem/fstream.hpp>
+
 namespace colmap {
 
 bool ImageReaderOptions::Check() const {
@@ -109,6 +111,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   image_index_ += 1;
   CHECK_LE(image_index_, options_.image_list.size());
 
+  bool read_from_csv = true;
+
   const std::string image_path = options_.image_list.at(image_index_ - 1);
 
   DatabaseTransaction database_transaction(database_);
@@ -124,6 +128,14 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
                            image->Name().size() - options_.image_path.size()));
 
   const std::string image_folder = GetParentDir(image->Name());
+
+  const std::string csv_path = StringReplace(image_path, ".jpg", ".csv");
+  boost::filesystem::ifstream fileStream(csv_path);
+  std::string csv;
+  while (getline(fileStream, csv)) {
+  }
+
+  auto csv_values = CSVToVector<std::string>(csv);
 
   //////////////////////////////////////////////////////////////////////////////
   // Check if image already read.
@@ -264,10 +276,17 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     // Extract GPS data.
     //////////////////////////////////////////////////////////////////////////////
 
-    if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
-        !bitmap->ExifLongitude(&image->TvecPrior(1)) ||
-        !bitmap->ExifAltitude(&image->TvecPrior(2))) {
-      image->TvecPrior().setConstant(std::numeric_limits<double>::quiet_NaN());
+
+    if (read_from_csv) {
+      image->TvecPrior(0) = atof(csv_values.at(36).c_str());
+      image->TvecPrior(1) = atof(csv_values.at(35).c_str());
+      image->TvecPrior(2) = atof(csv_values.at(38).c_str());
+    } else {
+      if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
+          !bitmap->ExifLongitude(&image->TvecPrior(1)) ||
+          !bitmap->ExifAltitude(&image->TvecPrior(2))) {
+        image->TvecPrior().setConstant(std::numeric_limits<double>::quiet_NaN());
+      }
     }
   }
 
