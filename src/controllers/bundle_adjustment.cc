@@ -93,7 +93,10 @@ void BundleAdjustmentController::Run() {
     ba_config.AddImage(image_id);
   }
   ba_config.SetConstantPose(reg_image_ids[0]);
-  ba_config.SetConstantTvec(reg_image_ids[1], {0});
+  // If Non-SVP camera model is enabled, do not fix the baseline between the first camera and second camera.
+  if(!ba_options.enable_non_svp_camera_model){
+    ba_config.SetConstantTvec(reg_image_ids[1], {0});
+  }
   
   // Run bundle adjustment.
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
