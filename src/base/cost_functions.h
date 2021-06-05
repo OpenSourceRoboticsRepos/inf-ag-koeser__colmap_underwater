@@ -737,6 +737,50 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
   const double point3D_z_;
 };
 
+// Cost function for SfM camera center to GPS pose center minimization
+class PoseCenterConstraintCostFunction {
+ public:
+  PoseCenterConstraintCostFunction(const Eigen::Vector3d& pose_center,
+                                   const Eigen::Vector3d& weight)
+      : pose_center_x_(pose_center(0)),
+        pose_center_y_(pose_center(1)),
+        pose_center_z_(pose_center(2)),
+        weight_x_(weight(0)),
+        weight_y_(weight(1)),
+        weight_z_(weight(2)) {}
+
+  static ceres::CostFunction* Create(
+      const Eigen::Vector3d& pose_center,
+      const Eigen::Vector3d& weight) {
+    return (new ceres::AutoDiffCostFunction<PoseCenterConstraintCostFunction, 3,
+                                            4, 3>(
+        new PoseCenterConstraintCostFunction(pose_center, weight)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec,
+                  const T* const tvec,
+                  T* residuals) const {
+    const T qvec_c2w[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
+    T pose_center[3];
+    ceres::UnitQuaternionRotatePoint(qvec_c2w, tvec, pose_center);
+    pose_center[0] *= T(-1.0);
+    pose_center[1] *= T(-1.0);
+    pose_center[2] *= T(-1.0);
+    residuals[0] = T(weight_x_) * (pose_center[0] - T(pose_center_x_));
+    residuals[1] = T(weight_y_) * (pose_center[1] - T(pose_center_y_));
+    residuals[2] = T(weight_z_) * (pose_center[2] - T(pose_center_z_));
+    return true;
+  }
+
+ private:
+  const double pose_center_x_;
+  const double pose_center_y_;
+  const double pose_center_z_;
+  const double weight_x_;
+  const double weight_y_;
+  const double weight_z_;
+};
 }  // namespace colmap
 
 #endif  // COLMAP_SRC_BASE_COST_FUNCTIONS_H_

@@ -40,4 +40,10 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
+  Eigen::Vector3d weight(1.0, 0.5, 0.7);
+  Eigen::Vector3d a(1.0, 2.0, 0.5);
+
+  std::cout << weight.cwiseProduct(a) << std::endl;
+
+
 }
