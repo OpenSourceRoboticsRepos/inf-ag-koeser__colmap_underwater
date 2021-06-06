@@ -70,7 +70,7 @@ BundleAdjustmentWidget::BundleAdjustmentWidget(MainWindow* main_window,
   AddOptionBool(&options->bundle_adjustment->refine_extrinsics,
                 "refine_extrinsics");
   AddOptionBool(&options->bundle_adjustment->enable_non_svp_camera_model,
-                "enable_non_svp_camera_model");
+                "enable_non_svp_camera_model\n(requires Non-SVP camera model)");
 
   QPushButton* run_button = new QPushButton(tr("Run"), this);
   grid_layout_->addWidget(run_button, grid_layout_->rowCount(), 1);

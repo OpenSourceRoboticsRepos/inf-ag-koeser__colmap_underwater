@@ -70,6 +70,19 @@ ceres::LossFunction* BundleAdjustmentOptions::CreateLossFunction() const {
 
 bool BundleAdjustmentOptions::Check() const {
   CHECK_OPTION_GE(loss_function_scale, 0);
+  if (use_pose_center_prior) {
+    CHECK_OPTION(!pose_center_prior_weight.empty());
+    std::vector<double> prior_weight =
+        CSVToVector<double>(pose_center_prior_weight);
+    CHECK_OPTION_EQ(prior_weight.size(), 3);
+    for (const double& val : prior_weight) {
+      CHECK_OPTION_GE(val, 0.0);
+    }
+#ifndef GDAL_ENABLED
+    CHECK(false) << "GDAL is disabled, can not use pose center prior "
+                    "constraint in bundle adjustment";
+#endif
+  }
   return true;
 }
 

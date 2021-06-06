@@ -77,6 +77,12 @@ struct BundleAdjustmentOptions {
   // Whether to enable Non-SVP camera model if the Non-SVP camera model exists.
   bool enable_non_svp_camera_model = false;
 
+  // Whether to use pose center prior (requires GPS data).
+  bool use_pose_center_prior = false;
+
+  // Pose center prior weight when using pose center prior constraint.
+  std::string pose_center_prior_weight = "";
+
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
 

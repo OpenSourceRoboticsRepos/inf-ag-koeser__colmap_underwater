@@ -296,6 +296,19 @@ bool IncrementalMapperOptions::Check() const {
   CHECK_OPTION_GE(snapshot_images_freq, 0);
   CHECK_OPTION(Mapper().Check());
   CHECK_OPTION(Triangulation().Check());
+  if (ba_use_pose_center_prior) {
+    CHECK_OPTION(!ba_pose_center_prior_weight.empty());
+    std::vector<double> prior_weight =
+        CSVToVector<double>(ba_pose_center_prior_weight);
+    CHECK_OPTION_EQ(prior_weight.size(), 3);
+    for (const double& val : prior_weight) {
+      CHECK_OPTION_GE(val, 0.0);
+    }
+#ifndef GDAL_ENABLED
+    CHECK(false) << "GDAL is disabled, can not use pose center prior "
+                    "constraint in bundle adjustment";
+#endif
+  }
   return true;
 }
 

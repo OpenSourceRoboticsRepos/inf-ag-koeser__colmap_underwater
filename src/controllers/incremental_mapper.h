@@ -139,6 +139,12 @@ struct IncrementalMapperOptions {
   // If reconstruction is provided as input, fix the existing image poses.
   bool fix_existing_images = false;
 
+  // Whether to use pose center prior (requires GPS data).
+  bool ba_use_pose_center_prior = false;
+
+  // Pose center prior weight when using pose center prior constraint.
+  std::string ba_pose_center_prior_weight = "";
+
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;
   BundleAdjustmentOptions LocalBundleAdjustment() const;

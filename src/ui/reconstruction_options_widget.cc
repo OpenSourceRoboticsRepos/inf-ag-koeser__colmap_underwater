@@ -116,7 +116,7 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
   AddOptionBool(&options->mapper->ba_refine_extra_params,
                 "refine_extra_params");
   AddOptionBool(&options->mapper->ba_enable_non_svp_camera_model,
-                "enable_non_svp_camera_model");
+                "enable_non_svp_camera_model\n(requires Non-SVP camera model)");
 
   AddSpacer();
 
@@ -145,6 +145,12 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                1);
   AddOptionDouble(&options->mapper->ba_global_max_refinement_change,
                   "max_refinement_change", 0, 1, 1e-6, 6);
+
+  AddSpacer();
+
+  AddSection("Use pose center prior in Bundle Adjustment (requires GPS and GDAL)");
+  AddOptionBool(&options->mapper->ba_use_pose_center_prior, "use_pose_center_prior");
+  AddOptionText(&options->mapper->ba_pose_center_prior_weight, "pose_center_prior_weight");
 }
 
 MapperFilteringOptionsWidget::MapperFilteringOptionsWidget(
