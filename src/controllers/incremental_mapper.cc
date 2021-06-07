@@ -258,6 +258,8 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
       ba_min_num_residuals_for_multi_threading;
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
+  options.use_pose_center_prior = ba_use_pose_center_prior;
+  options.pose_center_prior_weight = ba_pose_center_prior_weight;
   return options;
 }
 
