@@ -305,8 +305,10 @@ bool IncrementalMapperOptions::Check() const {
       CHECK_OPTION_GE(val, 0.0);
     }
 #ifndef GDAL_ENABLED
-    CHECK(false) << "GDAL is disabled, can not use pose center prior "
-                    "constraint in bundle adjustment";
+    std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
+                 "constraint in bundle adjustment, please enable GDAL in CMake"
+              << std::endl;
+    return false;
 #endif
   }
   return true;

@@ -81,7 +81,7 @@ struct BundleAdjustmentOptions {
   bool use_pose_center_prior = false;
 
   // Pose center prior weight when using pose center prior constraint.
-  std::string pose_center_prior_weight = "";
+  std::string pose_center_prior_weight = "1.0, 1.0, 1.0";
 
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
