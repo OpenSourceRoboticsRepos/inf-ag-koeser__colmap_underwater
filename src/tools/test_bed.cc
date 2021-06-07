@@ -31,37 +31,13 @@
 #include <iostream>
 
 #include "base/camera.h"
-#include "base/camera_non_svp_models.h"
 #include "util/logging.h"
 #include "util/misc.h"
-#include "util/random.h"
 
 using namespace colmap;
 
-void TestFunc() {
-  int non_svp_model_id = 1;
-  int model_id = 0;
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel) \
-  if (non_svp_model_id == CameraNonSvpModel::kNonSvpModelId &&        \
-      model_id == CameraModel::kModelId) {                            \
-    std::cout << CameraNonSvpModel::non_svp_model_name << " , "       \
-              << CameraModel::model_name << std::endl;                \
-  } else
-
-  CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
-
-#undef CAMERA_COMBINATION_MODEL_CASE
-}
-
-#ifndef TEST_MACRO_FUNCTION
-#define TEST_MACRO_FUNCTION(a, b) std::cout << a << std::endl;
-
-#endif
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  TestFunc();
-
-  TEST_MACRO_FUNCTION("Haha", );
 }
