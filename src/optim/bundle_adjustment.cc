@@ -71,13 +71,9 @@ ceres::LossFunction* BundleAdjustmentOptions::CreateLossFunction() const {
 bool BundleAdjustmentOptions::Check() const {
   CHECK_OPTION_GE(loss_function_scale, 0);
   if (use_pose_center_prior) {
-    CHECK_OPTION(!pose_center_prior_weight.empty());
-    std::vector<double> prior_weight =
-        CSVToVector<double>(pose_center_prior_weight);
-    CHECK_OPTION_EQ(prior_weight.size(), 3);
-    for (const double& val : prior_weight) {
-      CHECK_OPTION_GE(val, 0.0);
-    }
+    CHECK_OPTION_GE(pose_center_prior_weight_x, 0.0);
+    CHECK_OPTION_GE(pose_center_prior_weight_y, 0.0);
+    CHECK_OPTION_GE(pose_center_prior_weight_z, 0.0);
 #ifndef GDAL_ENABLED
     std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
                  "constraint in bundle adjustment, please enable GDAL in CMake"
@@ -259,6 +255,14 @@ void BundleAdjustmentConfig::RemoveVariablePoint(const point3D_t point3D_id) {
 
 void BundleAdjustmentConfig::RemoveConstantPoint(const point3D_t point3D_id) {
   constant_point3D_ids_.erase(point3D_id);
+}
+
+void BundleAdjustmentConfig::SetPoseCenterPriorUsageStatus(const bool status) {
+  pose_center_prior_usage_status_ = status;
+}
+
+bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
+  return pose_center_prior_usage_status_;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -473,6 +477,20 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
                                    camera_params_data, non_svp_params_data);
       }
     }
+  }
+
+  /// Add pose center prior constraints to problem. (If pose center prior
+  /// constraint is enabled).
+  if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
+    /// TODO: convert TvecPrior to UTM coordinate system
+    const Eigen::Vector3d pose_center_prior_weight(
+        options_.pose_center_prior_weight_x,
+        options_.pose_center_prior_weight_y,
+        options_.pose_center_prior_weight_z);
+    ceres::CostFunction* cost_function =
+        PoseCenterConstraintCostFunction::Create(image.TvecPrior(),
+                                                 pose_center_prior_weight);
+    problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
   }
 
   if (num_observations > 0) {

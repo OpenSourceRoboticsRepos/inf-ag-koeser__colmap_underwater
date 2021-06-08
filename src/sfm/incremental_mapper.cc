@@ -612,7 +612,7 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(image_id1);
       if (!options.fix_existing_images ||
           !existing_image_ids_.count(image_id2)) {
-        if(!ba_options.enable_non_svp_camera_model){
+        if (!ba_options.enable_non_svp_camera_model) {
           ba_config.SetConstantTvec(image_id2, {0});
         }
       }
@@ -680,6 +680,16 @@ bool IncrementalMapper::AdjustGlobalBundle(
                                        "registered for global "
                                        "bundle-adjustment";
 
+  // pose center prior constraint will only be used when there are more than or
+  // equal to 3 images registered
+  bool pose_center_prior_usage_status =
+      ba_options.use_pose_center_prior && (reg_image_ids.size() > 2);
+
+  if (pose_center_prior_usage_status) {
+    /// TODO: estimate similarity transform between current SFM camera centers
+    /// to GPS pose center priors
+  }
+
   // Avoid degeneracies in bundle adjustment.
   reconstruction_->FilterObservationsWithNegativeDepth();
 
@@ -702,10 +712,12 @@ bool IncrementalMapper::AdjustGlobalBundle(
   ba_config.SetConstantPose(reg_image_ids[0]);
   if (!options.fix_existing_images ||
       !existing_image_ids_.count(reg_image_ids[1])) {
-    if(!ba_options.enable_non_svp_camera_model){
+    if (!ba_options.enable_non_svp_camera_model) {
       ba_config.SetConstantTvec(reg_image_ids[1], {0});
     }
   }
+
+  ba_config.SetPoseCenterPriorUsageStatus(pose_center_prior_usage_status);
 
   // Run bundle adjustment.
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
@@ -715,7 +727,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
 
   // Normalize scene for numerical stability and
   // to avoid large scale changes in viewer.
-  if(!ba_options.enable_non_svp_camera_model){
+  if (!ba_options.enable_non_svp_camera_model) {
     reconstruction_->Normalize();
   }
 

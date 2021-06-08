@@ -551,8 +551,12 @@ void OptionManager::AddMapperOptions() {
   // Use pose center prior in bundle adjustment.
   AddAndRegisterDefaultOption("Mapper.ba_use_pose_center_prior",
                               &mapper->ba_use_pose_center_prior);
-  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight",
-                              &mapper->ba_pose_center_prior_weight);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_x",
+                              &mapper->ba_pose_center_prior_weight_x);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_y",
+                              &mapper->ba_pose_center_prior_weight_y);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_z",
+                              &mapper->ba_pose_center_prior_weight_z);
 
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",

@@ -259,7 +259,9 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
   options.use_pose_center_prior = ba_use_pose_center_prior;
-  options.pose_center_prior_weight = ba_pose_center_prior_weight;
+  options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
+  options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
+  options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
   return options;
 }
 
@@ -299,13 +301,9 @@ bool IncrementalMapperOptions::Check() const {
   CHECK_OPTION(Mapper().Check());
   CHECK_OPTION(Triangulation().Check());
   if (ba_use_pose_center_prior) {
-    CHECK_OPTION(!ba_pose_center_prior_weight.empty());
-    std::vector<double> prior_weight =
-        CSVToVector<double>(ba_pose_center_prior_weight);
-    CHECK_OPTION_EQ(prior_weight.size(), 3);
-    for (const double& val : prior_weight) {
-      CHECK_OPTION_GE(val, 0.0);
-    }
+    CHECK_OPTION_GE(ba_pose_center_prior_weight_x, 0.0);
+    CHECK_OPTION_GE(ba_pose_center_prior_weight_y, 0.0);
+    CHECK_OPTION_GE(ba_pose_center_prior_weight_z, 0.0);
 #ifndef GDAL_ENABLED
     std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
                  "constraint in bundle adjustment, please enable GDAL in CMake"

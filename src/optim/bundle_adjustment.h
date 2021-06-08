@@ -81,8 +81,9 @@ struct BundleAdjustmentOptions {
   bool use_pose_center_prior = false;
 
   // Pose center prior weight when using pose center prior constraint.
-  std::string pose_center_prior_weight = "1.0, 1.0, 1.0";
-
+  double pose_center_prior_weight_x = 1.0;
+  double pose_center_prior_weight_y = 1.0;
+  double pose_center_prior_weight_z = 1.0;
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
 
@@ -160,6 +161,10 @@ class BundleAdjustmentConfig {
   void RemoveVariablePoint(const point3D_t point3D_id);
   void RemoveConstantPoint(const point3D_t point3D_id);
 
+  // Access pose center prior usage status.
+  void SetPoseCenterPriorUsageStatus(const bool status);
+  bool PoseCenterPriorUsageStatus() const;
+
   // Access configuration data.
   const std::unordered_set<image_t>& Images() const;
   const std::unordered_set<point3D_t>& VariablePoints() const;
@@ -173,6 +178,9 @@ class BundleAdjustmentConfig {
   std::unordered_set<point3D_t> constant_point3D_ids_;
   std::unordered_set<image_t> constant_poses_;
   std::unordered_map<image_t, std::vector<int>> constant_tvecs_;
+
+  // Whether to use pose center prior constraint
+  bool pose_center_prior_usage_status_ = false;
 };
 
 // Bundle adjustment based on Ceres-Solver. Enables most flexible configurations
