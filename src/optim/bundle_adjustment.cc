@@ -265,6 +265,15 @@ bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
   return pose_center_prior_usage_status_;
 }
 
+void BundleAdjustmentConfig::SetNonSvpCameraModelUsageStatus(
+    const bool status) {
+  non_svp_camera_model_usage_status_ = status;
+}
+
+bool BundleAdjustmentConfig::NonSvpCameraModelUsageStatus() const {
+  return non_svp_camera_model_usage_status_;
+};
+
 ////////////////////////////////////////////////////////////////////////////////
 // BundleAdjuster
 ////////////////////////////////////////////////////////////////////////////////
@@ -371,7 +380,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
   Image& image = reconstruction->Image(image_id);
   Camera& camera = reconstruction->Camera(image.CameraId());
 
-  if (options_.enable_non_svp_camera_model) {
+  if (config_.NonSvpCameraModelUsageStatus()) {
     CHECK(camera.IsCameraNonSingleViewPoint())
         << "Camera is Single-View-Point, you should disable "
            "non_svp_camera_model! ";
@@ -401,7 +410,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     assert(point3D.Track().Length() > 1);
 
     ceres::CostFunction* cost_function = nullptr;
-    if (!options_.enable_non_svp_camera_model) {
+    if (!config_.NonSvpCameraModelUsageStatus()) {
       if (constant_pose) {
         switch (camera.ModelId()) {
 #define CAMERA_MODEL_CASE(CameraModel)                                 \
