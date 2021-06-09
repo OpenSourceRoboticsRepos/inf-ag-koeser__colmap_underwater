@@ -471,16 +471,6 @@ void OptionManager::AddBundleAdjustmentOptions() {
                               &bundle_adjustment->refine_extrinsics);
   AddAndRegisterDefaultOption("BundleAdjustment.enable_non_svp_camera_model",
                               &bundle_adjustment->enable_non_svp_camera_model);
-
-  // Use pose center prior in bundle adjustment.
-  AddAndRegisterDefaultOption("BundleAdjustment.use_pose_center_prior",
-                              &bundle_adjustment->use_pose_center_prior);
-  AddAndRegisterDefaultOption("BundleAdjustment.pose_center_prior_weight_x",
-                              &bundle_adjustment->pose_center_prior_weight_x);
-  AddAndRegisterDefaultOption("BundleAdjustment.pose_center_prior_weight_y",
-                              &bundle_adjustment->pose_center_prior_weight_y);
-  AddAndRegisterDefaultOption("BundleAdjustment.pose_center_prior_weight_z",
-                              &bundle_adjustment->pose_center_prior_weight_z);
 }
 
 void OptionManager::AddMapperOptions() {
