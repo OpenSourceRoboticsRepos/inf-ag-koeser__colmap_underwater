@@ -29,13 +29,14 @@
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
+#include <boost/filesystem/fstream.hpp>
+
 #include "base/image_reader.h"
 
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
 #include "util/misc.h"
 
-#include <boost/filesystem/fstream.hpp>
 
 namespace colmap {
 
@@ -132,9 +133,11 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   //////////////////////////////////////////////////////////////////////////////
   // Check if there's a csv with the same name as the image.
   //////////////////////////////////////////////////////////////////////////////
-
-  const std::string csv_path = StringReplace(image_path, ".jpg", ".csv");
-  if (csv_path != image_path && boost::filesystem::exists(csv_path)) read_from_csv = true;
+  std::string image_path_stem, ext;
+  SplitFileExtension(image_path, &image_path_stem, &ext);
+  const std::string csv_path = image_path_stem + ".csv";
+  if (csv_path != image_path && boost::filesystem::exists(csv_path))
+    read_from_csv = true;
 
   //////////////////////////////////////////////////////////////////////////////
   // Check if image already read.
@@ -275,15 +278,24 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     // Extract GPS data.
     //////////////////////////////////////////////////////////////////////////////
 
-    if ( read_from_csv) {
+    if (read_from_csv) {
       boost::filesystem::ifstream fileStream(csv_path);
       std::string csv_header, csv;
       getline(fileStream, csv_header);
 
       auto csv_header_values = CSVToVector<std::string>(csv_header);
-      auto iter_long = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "longitude"));
-      auto iter_lat  = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "latitude"));
-      auto iter_alt = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "altitude"));
+      auto iter_long =
+          std::distance(csv_header_values.begin(),
+                        std::find(csv_header_values.begin(),
+                                  csv_header_values.end(), "longitude"));
+      auto iter_lat =
+          std::distance(csv_header_values.begin(),
+                        std::find(csv_header_values.begin(),
+                                  csv_header_values.end(), "latitude"));
+      auto iter_alt =
+          std::distance(csv_header_values.begin(),
+                        std::find(csv_header_values.begin(),
+                                  csv_header_values.end(), "altitude"));
       // TODO check if existent
 
       getline(fileStream, csv);
@@ -297,7 +309,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
           !bitmap->ExifLongitude(&image->TvecPrior(1)) ||
           !bitmap->ExifAltitude(&image->TvecPrior(2))) {
-        image->TvecPrior().setConstant(std::numeric_limits<double>::quiet_NaN());
+        image->TvecPrior().setConstant(
+            std::numeric_limits<double>::quiet_NaN());
       }
     }
   }

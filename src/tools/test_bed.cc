@@ -40,10 +40,13 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  Eigen::Vector3d weight(1.0, 0.5, 0.7);
-  Eigen::Vector3d a(1.0, 2.0, 0.5);
+  std::string path = "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/synthetic_dataset/beach_pinhole_0/images/pose_file_0.png";
 
-  std::cout << weight.cwiseProduct(a) << std::endl;
+  std::string root, ext;
+  SplitFileExtension(path, &root, &ext);
+  
+  std::cout << root << std::endl;
+  std::cout << ext << std::endl;
 
 
 }
