@@ -136,7 +136,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   std::string image_path_stem, ext;
   SplitFileExtension(image_path, &image_path_stem, &ext);
   const std::string csv_path = image_path_stem + ".csv";
-  if (csv_path != image_path && boost::filesystem::exists(csv_path))
+  if (csv_path != image_path && ExistsFile(csv_path))
     read_from_csv = true;
 
   //////////////////////////////////////////////////////////////////////////////

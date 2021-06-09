@@ -72,6 +72,19 @@ BundleAdjustmentWidget::BundleAdjustmentWidget(MainWindow* main_window,
   AddOptionBool(&options->bundle_adjustment->enable_non_svp_camera_model,
                 "enable_non_svp_camera_model\n(requires Non-SVP camera model)");
 
+  AddSpacer();
+
+  AddSection(
+      "Use pose center prior in Bundle Adjustment (requires GPS and GDAL)");
+  AddOptionBool(&options->mapper->ba_use_pose_center_prior,
+                "use_pose_center_prior");
+  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_x,
+                  "pose_center_prior_weight_x");
+  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_y,
+                  "pose_center_prior_weight_y");
+  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_z,
+                  "pose_center_prior_weight_z");
+
   QPushButton* run_button = new QPushButton(tr("Run"), this);
   grid_layout_->addWidget(run_button, grid_layout_->rowCount(), 1);
   connect(run_button, &QPushButton::released, this,
