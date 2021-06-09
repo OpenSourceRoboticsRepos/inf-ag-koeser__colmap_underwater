@@ -612,9 +612,7 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(image_id1);
       if (!options.fix_existing_images ||
           !existing_image_ids_.count(image_id2)) {
-        if (!ba_options.enable_non_svp_camera_model) {
-          ba_config.SetConstantTvec(image_id2, {0});
-        }
+        ba_config.SetConstantTvec(image_id2, {0});
       }
     }
 
@@ -689,8 +687,14 @@ bool IncrementalMapper::AdjustGlobalBundle(
       ba_options.enable_non_svp_camera_model && (reg_image_ids.size() > 2);
 
   if (pose_center_prior_usage_status) {
-    /// TODO: estimate similarity transform between current SFM camera centers
-    /// to GPS pose center priors
+    // Estimate similarity transform between current SFM camera centers
+    // topose center priors and then apply similarity transform.
+    SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
+    Eigen::Vector3d::Zero());
+    bool good = EstimateSimilarityTransformToPoseCenterPriors(&tform);
+    if(good){
+      reconstruction_->Transform(tform);
+    }
   }
 
   // Avoid degeneracies in bundle adjustment.
@@ -823,6 +827,42 @@ const std::unordered_set<point3D_t>& IncrementalMapper::GetModifiedPoints3D() {
 
 void IncrementalMapper::ClearModifiedPoints3D() {
   triangulator_->ClearModifiedPoints3D();
+}
+
+bool IncrementalMapper::EstimateSimilarityTransformToPoseCenterPriors(
+    SimilarityTransform3* tform) {
+  // Collect current registered camera centers
+  std::vector<Eigen::Vector3d> camera_centers;
+  std::vector<Eigen::Vector3d> pose_center_priors;
+  const std::vector<image_t> reg_image_ids = reconstruction_->RegImageIds();
+
+  for (const image_t& image_id : reg_image_ids) {
+    const Image& image = reconstruction_->Image(image_id);
+    if (!image.HasTvecPrior()) continue;
+    Eigen::Vector3d camera_center = image.ProjectionCenter();
+    const Eigen::Vector3d& pose_center_prior = image.TvecPrior();
+    camera_centers.push_back(camera_center);
+    pose_center_priors.push_back(pose_center_prior);
+  }
+
+  const int min_num_inliers = 3;
+  if (pose_center_priors.size() < min_num_inliers) return false;
+
+  // Robustly estimate transformation using RANSAC.
+  RANSACOptions ransac_options;
+  ransac_options.max_error = 10;
+  LORANSAC<SimilarityTransformEstimator<3>, SimilarityTransformEstimator<3>>
+      loransac(ransac_options);
+
+  const auto report = loransac.Estimate(camera_centers, pose_center_priors);
+
+  if (report.support.num_inliers < min_num_inliers) {
+    bool res = tform->Estimate(camera_centers, pose_center_priors);
+    return res;
+  } else {
+    *tform = SimilarityTransform3(report.model);
+    return true;
+  }
 }
 
 std::vector<image_t> IncrementalMapper::FindFirstInitialImage(

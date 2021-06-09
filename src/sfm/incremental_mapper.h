@@ -232,6 +232,11 @@ class IncrementalMapper {
   // Clear the collection of changed 3D points.
   void ClearModifiedPoints3D();
 
+  // Estimate similarity transform from current reconstruction to pose center
+  // priors
+  bool EstimateSimilarityTransformToPoseCenterPriors(
+      SimilarityTransform3* tform);
+
  private:
   // Find seed images for incremental reconstruction. Suitable seed images have
   // a large number of correspondences and have camera calibration priors. The
