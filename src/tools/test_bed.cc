@@ -40,13 +40,10 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  std::string path = "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/synthetic_dataset/beach_pinhole_0/images/pose_file_0.png";
+  Eigen::Vector2d pos1(577921.49, 6036016.45);
+  Eigen::Vector2d pos2(577921.03, 6036016.45);
 
-  std::string root, ext;
-  SplitFileExtension(path, &root, &ext);
-  
-  std::cout << root << std::endl;
-  std::cout << ext << std::endl;
+  double d = (pos1 - pos2).norm();
 
-
+  std::cout << "d : " << d << "\n";
 }
