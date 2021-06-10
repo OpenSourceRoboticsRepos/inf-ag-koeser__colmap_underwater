@@ -604,7 +604,7 @@ void BundleAdjuster::ParameterizeCameras(Reconstruction* reconstruction) {
   for (const camera_t camera_id : camera_ids_) {
     Camera& camera = reconstruction->Camera(camera_id);
 
-    if (options_.enable_non_svp_camera_model) {
+    if (config_.NonSvpCameraModelUsageStatus()) {
       // set Non-SVP camera parameters to constant, we currently don't support
       // optimization of non-SVP params
       problem_->SetParameterBlockConstant(camera.NonSvpParamsData());

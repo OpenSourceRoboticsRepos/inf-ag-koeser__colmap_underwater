@@ -678,11 +678,12 @@ bool IncrementalMapper::AdjustGlobalBundle(
                                        "registered for global "
                                        "bundle-adjustment";
 
-  // pose center prior constraint will only be used when there are more than or
-  // equal to 3 images registered
+  // Pose center prior constraint will only be used when there are at least
+  // 3 registered images.
   bool pose_center_prior_usage_status =
       ba_options.use_pose_center_prior && (reg_image_ids.size() > 2);
 
+  // Non-SVP camera model can only be used when at least 3 registered images.
   bool non_svp_camera_model_usage_status =
       ba_options.enable_non_svp_camera_model && (reg_image_ids.size() > 2);
 
@@ -716,10 +717,10 @@ bool IncrementalMapper::AdjustGlobalBundle(
   }
 
   // Fix 7-DOFs of the bundle adjustment problem.
-  if (!pose_center_prior_usage_status) {
+  if (!pose_center_prior_usage_status && !non_svp_camera_model_usage_status) {
     ba_config.SetConstantPose(reg_image_ids[0]);
   }
-  if (!pose_center_prior_usage_status) {
+  if (!pose_center_prior_usage_status && !non_svp_camera_model_usage_status) {
     if (!options.fix_existing_images ||
         !existing_image_ids_.count(reg_image_ids[1])) {
       ba_config.SetConstantTvec(reg_image_ids[1], {0});
@@ -737,7 +738,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
 
   // Normalize scene for numerical stability and
   // to avoid large scale changes in viewer.
-  if (!pose_center_prior_usage_status) {
+  if (!pose_center_prior_usage_status && !non_svp_camera_model_usage_status) {
     reconstruction_->Normalize();
   }
 
