@@ -732,6 +732,15 @@ double Reconstruction::ComputeMeanReprojectionError() const {
   }
 }
 
+void Reconstruction::ComputeClosestSvpCameras(
+    const double min_working_distance, const double max_working_distance) {
+  cameras_closest_svp_.clear();
+  for(const auto& camera: cameras_){
+    class Camera camera_svp = camera.second.GetClosestSvpCameraModel(min_working_distance, max_working_distance);
+    cameras_closest_svp_.emplace(camera.first, camera_svp);
+  }
+}
+
 void Reconstruction::Read(const std::string& path) {
   if (ExistsFile(JoinPaths(path, "cameras.bin")) &&
       ExistsFile(JoinPaths(path, "images.bin")) &&

@@ -83,6 +83,7 @@ class Reconstruction {
   inline const class Camera& Camera(const camera_t camera_id) const;
   inline const class Image& Image(const image_t image_id) const;
   inline const class Point3D& Point3D(const point3D_t point3D_id) const;
+  inline const class Camera& CameraClosestSvp(const camera_t camera_id) const;
   inline const ImagePairStat& ImagePair(const image_pair_t pair_id) const;
   inline ImagePairStat& ImagePair(const image_t image_id1,
                                   const image_t image_id2);
@@ -91,6 +92,7 @@ class Reconstruction {
   inline class Camera& Camera(const camera_t camera_id);
   inline class Image& Image(const image_t image_id);
   inline class Point3D& Point3D(const point3D_t point3D_id);
+  inline class Camera& CameraClosestSvp(const camera_t camera_id);
   inline ImagePairStat& ImagePair(const image_pair_t pair_id);
   inline const ImagePairStat& ImagePair(const image_t image_id1,
                                         const image_t image_id2) const;
@@ -100,6 +102,8 @@ class Reconstruction {
   inline const EIGEN_STL_UMAP(image_t, class Image) & Images() const;
   inline const std::vector<image_t>& RegImageIds() const;
   inline const EIGEN_STL_UMAP(point3D_t, class Point3D) & Points3D() const;
+  inline const EIGEN_STL_UMAP(camera_t, class Camera) &
+      CamerasClosestSvp() const;
   inline const std::unordered_map<image_pair_t, ImagePairStat>& ImagePairs()
       const;
 
@@ -270,6 +274,9 @@ class Reconstruction {
   double ComputeMeanObservationsPerRegImage() const;
   double ComputeMeanReprojectionError() const;
 
+  // If Non-SVP camera is enabled, compute thier closest SVP camera models
+  void ComputeClosestSvpCameras(const double min_working_distance, const double max_working_distance);
+
   // Read data from text or binary file. Prefer binary data if it exists.
   void Read(const std::string& path);
   void Write(const std::string& path) const;
@@ -423,6 +430,10 @@ class Reconstruction {
   EIGEN_STL_UMAP(image_t, class Image) images_;
   EIGEN_STL_UMAP(point3D_t, class Point3D) points3D_;
 
+  // If Non-SVP camera is enabled, closest SVP cameras can be used
+  // to best approximate the Non-SVP camera model.
+  EIGEN_STL_UMAP(camera_t, class Camera) cameras_closest_svp_;
+
   std::unordered_map<image_pair_t, ImagePairStat> image_pair_stats_;
 
   // { image_id, ... } where `images_.at(image_id).registered == true`.
@@ -460,6 +471,11 @@ const class Point3D& Reconstruction::Point3D(const point3D_t point3D_id) const {
   return points3D_.at(point3D_id);
 }
 
+const class Camera& Reconstruction::CameraClosestSvp(
+    const camera_t camera_id) const {
+  return cameras_closest_svp_.at(camera_id);
+}
+
 const Reconstruction::ImagePairStat& Reconstruction::ImagePair(
     const image_pair_t pair_id) const {
   return image_pair_stats_.at(pair_id);
@@ -481,6 +497,10 @@ class Image& Reconstruction::Image(const image_t image_id) {
 
 class Point3D& Reconstruction::Point3D(const point3D_t point3D_id) {
   return points3D_.at(point3D_id);
+}
+
+class Camera& Reconstruction::CameraClosestSvp(const camera_t camera_id) {
+  return cameras_closest_svp_.at(camera_id);
 }
 
 Reconstruction::ImagePairStat& Reconstruction::ImagePair(
@@ -513,6 +533,11 @@ const EIGEN_STL_UMAP(point3D_t, Point3D) & Reconstruction::Points3D() const {
 const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
 Reconstruction::ImagePairs() const {
   return image_pair_stats_;
+}
+
+const EIGEN_STL_UMAP(camera_t, class Camera) &
+    Reconstruction::CamerasClosestSvp() const {
+  return cameras_closest_svp_;
 }
 
 bool Reconstruction::ExistsCamera(const camera_t camera_id) const {

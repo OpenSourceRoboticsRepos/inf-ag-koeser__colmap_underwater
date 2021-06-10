@@ -356,6 +356,7 @@ Camera Camera::GetClosestSvpCameraModel(
   target_camera.SetHeight(height_);
   target_camera.SetModelId(model_id_);
   target_camera.SetParams(params_);
+  target_camera.SetCameraId(camera_id_);
 
   // Sample 2D-3D correspondences for optimization
   const size_t kNumSamples = 200;

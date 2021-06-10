@@ -430,6 +430,11 @@ void IncrementalMapperController::Reconstruct(
 
     mapper.BeginReconstruction(&reconstruction);
 
+    // If Non-SVP camera is enabled, compute its closest SVP cameras
+    if(options_->ba_enable_non_svp_camera_model){
+      reconstruction.ComputeClosestSvpCameras(1.0, 10.0);
+    }
+
     ////////////////////////////////////////////////////////////////////////////
     // Register initial pair
     ////////////////////////////////////////////////////////////////////////////
