@@ -58,6 +58,14 @@ std::unordered_set<point3D_t> Reconstruction::Point3DIds() const {
   return point3D_ids;
 }
 
+void Reconstruction::SetNonSvpCameraModelUsageStatus(const bool status) {
+  non_svp_camera_model_usage_status_ = status;
+}
+
+bool Reconstruction::NonSvpCameraModelUsageStatus() const {
+  return non_svp_camera_model_usage_status_;
+};
+
 void Reconstruction::Load(const DatabaseCache& database_cache) {
   correspondence_graph_ = nullptr;
 
@@ -735,8 +743,9 @@ double Reconstruction::ComputeMeanReprojectionError() const {
 void Reconstruction::ComputeClosestSvpCameras(
     const double min_working_distance, const double max_working_distance) {
   cameras_closest_svp_.clear();
-  for(const auto& camera: cameras_){
-    class Camera camera_svp = camera.second.GetClosestSvpCameraModel(min_working_distance, max_working_distance);
+  for (const auto& camera : cameras_) {
+    class Camera camera_svp = camera.second.GetClosestSvpCameraModel(
+        min_working_distance, max_working_distance);
     cameras_closest_svp_.emplace(camera.first, camera_svp);
   }
 }
@@ -1510,7 +1519,8 @@ size_t Reconstruction::FilterPoints3DWithLargeReprojectionError(
       const class Camera& camera = Camera(image.CameraId());
       const Point2D& point2D = image.Point2D(track_el.point2D_idx);
       const double squared_reproj_error = CalculateSquaredReprojectionError(
-          point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera);
+          point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera,
+          non_svp_camera_model_usage_status_);
       if (squared_reproj_error > max_squared_reproj_error) {
         track_els_to_delete.push_back(track_el);
       } else {

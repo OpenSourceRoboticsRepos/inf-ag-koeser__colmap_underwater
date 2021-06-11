@@ -110,6 +110,10 @@ class Reconstruction {
   // Identifiers of all 3D points.
   std::unordered_set<point3D_t> Point3DIds() const;
 
+  // Access the usage status of Non-SVP camera model.
+  void SetNonSvpCameraModelUsageStatus(const bool status);
+  bool NonSvpCameraModelUsageStatus() const;
+
   // Check whether specific object exists.
   inline bool ExistsCamera(const camera_t camera_id) const;
   inline bool ExistsImage(const image_t image_id) const;
@@ -441,6 +445,9 @@ class Reconstruction {
 
   // Total number of added 3D points, used to generate unique identifiers.
   point3D_t num_added_points3D_;
+
+  // Whether to use Non-SVP camera model
+  bool non_svp_camera_model_usage_status_ = false;
 };
 
 ////////////////////////////////////////////////////////////////////////////////

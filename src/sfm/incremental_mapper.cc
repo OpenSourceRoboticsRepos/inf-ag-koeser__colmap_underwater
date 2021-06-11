@@ -273,10 +273,16 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
   init_image_pairs_.insert(pair_id);
 
   Image& image1 = reconstruction_->Image(image_id1);
-  const Camera& camera1 = reconstruction_->Camera(image1.CameraId());
+  const Camera& camera1 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image1.CameraId())
+          : reconstruction_->Camera(image1.CameraId());
 
   Image& image2 = reconstruction_->Image(image_id2);
-  const Camera& camera2 = reconstruction_->Camera(image2.CameraId());
+  const Camera& camera2 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image2.CameraId())
+          : reconstruction_->Camera(image2.CameraId());
 
   //////////////////////////////////////////////////////////////////////////////
   // Estimate two-view geometry
@@ -1217,10 +1223,16 @@ bool IncrementalMapper::EstimateInitialTwoViewGeometry(
   }
 
   const Image& image1 = database_cache_->Image(image_id1);
-  const Camera& camera1 = database_cache_->Camera(image1.CameraId());
+  const Camera& camera1 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image1.CameraId())
+          : database_cache_->Camera(image1.CameraId());
 
   const Image& image2 = database_cache_->Image(image_id2);
-  const Camera& camera2 = database_cache_->Camera(image2.CameraId());
+  const Camera& camera2 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image2.CameraId())
+          : database_cache_->Camera(image2.CameraId());
 
   const CorrespondenceGraph& correspondence_graph =
       database_cache_->CorrespondenceGraph();

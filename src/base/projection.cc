@@ -112,7 +112,8 @@ double CalculateSquaredReprojectionError(const Eigen::Vector2d& point2D,
                                          const Eigen::Vector3d& point3D,
                                          const Eigen::Vector4d& qvec,
                                          const Eigen::Vector3d& tvec,
-                                         const Camera& camera) {
+                                         const Camera& camera,
+                                         const bool use_non_svp_camera_model) {
   const Eigen::Vector3d proj_point3D =
       QuaternionRotatePoint(qvec, point3D) + tvec;
 
@@ -122,7 +123,9 @@ double CalculateSquaredReprojectionError(const Eigen::Vector2d& point2D,
   }
 
   const Eigen::Vector2d proj_point2D =
-      camera.WorldToImage(proj_point3D.hnormalized());
+      use_non_svp_camera_model
+          ? camera.WorldToImageNonSvp(proj_point3D)
+          : camera.WorldToImage(proj_point3D.hnormalized());
 
   return (proj_point2D - point2D).squaredNorm();
 }
@@ -130,7 +133,8 @@ double CalculateSquaredReprojectionError(const Eigen::Vector2d& point2D,
 double CalculateSquaredReprojectionError(const Eigen::Vector2d& point2D,
                                          const Eigen::Vector3d& point3D,
                                          const Eigen::Matrix3x4d& proj_matrix,
-                                         const Camera& camera) {
+                                         const Camera& camera,
+                                         const bool use_non_svp_camera_model) {
   const double proj_z = proj_matrix.row(2).dot(point3D.homogeneous());
 
   // Check that point is infront of camera.
@@ -142,8 +146,11 @@ double CalculateSquaredReprojectionError(const Eigen::Vector2d& point2D,
   const double proj_y = proj_matrix.row(1).dot(point3D.homogeneous());
   const double inv_proj_z = 1.0 / proj_z;
 
-  const Eigen::Vector2d proj_point2D = camera.WorldToImage(
-      Eigen::Vector2d(inv_proj_z * proj_x, inv_proj_z * proj_y));
+  const Eigen::Vector2d proj_point2D =
+      use_non_svp_camera_model
+          ? camera.WorldToImageNonSvp(Eigen::Vector3d(proj_x, proj_y, proj_z))
+          : camera.WorldToImage(
+                Eigen::Vector2d(inv_proj_z * proj_x, inv_proj_z * proj_y));
 
   return (proj_point2D - point2D).squaredNorm();
 }
