@@ -357,6 +357,7 @@ Camera Camera::GetClosestSvpCameraModel(
   target_camera.SetModelId(model_id_);
   target_camera.SetParams(params_);
   target_camera.SetCameraId(camera_id_);
+  target_camera.SetPriorFocalLength(prior_focal_length_);
 
   // Sample 2D-3D correspondences for optimization
   const size_t kNumSamples = 200;
@@ -367,8 +368,8 @@ Camera Camera::GetClosestSvpCameraModel(
   for (size_t i = 0; i < kNumSamples; i++) {
     const double depth =
         RandomReal(min_working_distance, max_workding_distance);
-    Eigen::Vector2d image_point(RandomReal(200.0, width - 200),
-                                RandomReal(200.0, height - 200));
+    Eigen::Vector2d image_point(RandomReal(0.5, width - 0.5),
+                                RandomReal(0.5, height - 0.5));
     Eigen::Vector3d world_point =
         this->ImageToWorldPointNonSvp(image_point, depth);
     points2D[i] = image_point;
