@@ -355,7 +355,9 @@ bool IncrementalMapper::RegisterNextImage(const Options& options,
   CHECK(options.Check());
 
   Image& image = reconstruction_->Image(image_id);
-  Camera& camera = reconstruction_->Camera(image.CameraId());
+  Camera& camera = options.enable_non_svp_camera_model
+                       ? reconstruction_->CameraClosestSvp(image.CameraId())
+                       : reconstruction_->Camera(image.CameraId());
 
   CHECK(!image.IsRegistered()) << "Image cannot be registered multiple times";
 
@@ -811,6 +813,12 @@ size_t IncrementalMapper::FilterImages(const Options& options) {
 size_t IncrementalMapper::FilterPoints(const Options& options) {
   CHECK_NOTNULL(reconstruction_);
   CHECK(options.Check());
+  if (options.enable_non_svp_camera_model &&
+      reconstruction_->NumRegImages() > 2) {
+    reconstruction_->SetNonSvpCameraModelUsageStatus(true);
+  } else {
+    reconstruction_->SetNonSvpCameraModelUsageStatus(false);
+  }
   return reconstruction_->FilterAllPoints3D(options.filter_max_reproj_error,
                                             options.filter_min_tri_angle);
 }
