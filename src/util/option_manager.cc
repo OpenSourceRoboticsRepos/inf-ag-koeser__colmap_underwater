@@ -508,7 +508,7 @@ void OptionManager::AddMapperOptions() {
   AddAndRegisterDefaultOption("Mapper.ba_refine_extra_params",
                               &mapper->ba_refine_extra_params);
   AddAndRegisterDefaultOption("Mapper.ba_enable_non_svp_camera_model",
-                              &mapper->ba_enable_non_svp_camera_model);
+                              &mapper->enable_non_svp_camera_model);
   AddAndRegisterDefaultOption(
       "Mapper.ba_min_num_residuals_for_multi_threading",
       &mapper->ba_min_num_residuals_for_multi_threading);

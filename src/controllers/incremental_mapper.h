@@ -86,8 +86,8 @@ struct IncrementalMapperOptions {
   bool ba_refine_principal_point = false;
   bool ba_refine_extra_params = true;
 
-  // Whether to enable Non-Single-View-Point camera parameters. 
-  bool ba_enable_non_svp_camera_model = false;
+  // Whether to enable Non-Single-View-Point camera parameters.
+  bool enable_non_svp_camera_model = false;
 
   // The minimum number of residuals per bundle adjustment problem to
   // enable multi-threading solving of the problems.

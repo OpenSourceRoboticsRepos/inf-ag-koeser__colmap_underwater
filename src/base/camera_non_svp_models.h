@@ -503,7 +503,7 @@ void DoubleLayerSphericalRefractiveInterface::WorldToImage(
 // DoubleLayerPlanarRefractiveInterface
 std::string
 DoubleLayerPlanarRefractiveInterface::InitializeNonSvpModelParamsInfo() {
-  return "Nx, Ny, Nz, int_dist, int_thick, na, ng, nw (Note that [Nx, Ny, Nz] "
+  return "Nx, Ny, Nz, int_dist, int_thick, na, ng, nw\n(Note that [Nx, Ny, Nz] "
          "must be unit vector)";
 }
 
