@@ -43,6 +43,8 @@ MapperGeneralOptionsWidget::MapperGeneralOptionsWidget(QWidget* parent,
   AddOptionInt(&options->mapper->max_model_overlap, "max_model_overlap");
   AddOptionInt(&options->mapper->min_model_size, "min_model_size");
   AddOptionBool(&options->mapper->extract_colors, "extract_colors");
+  AddOptionBool(&options->mapper->enable_non_svp_camera_model,
+                "enable_non_svp_camera_model\n(requires Non-SVP camera model)");
   AddOptionInt(&options->mapper->num_threads, "num_threads", -1);
   AddOptionInt(&options->mapper->min_num_matches, "min_num_matches");
   AddOptionBool(&options->mapper->ignore_watermarks, "ignore_watermarks");
@@ -115,9 +117,6 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                 "refine_principal_point");
   AddOptionBool(&options->mapper->ba_refine_extra_params,
                 "refine_extra_params");
-  AddOptionBool(&options->mapper->enable_non_svp_camera_model,
-                "enable_non_svp_camera_model\n(requires Non-SVP camera model)");
-
   AddSpacer();
 
   AddSection("Local Bundle Adjustment");
