@@ -569,6 +569,10 @@ void OptionManager::AddMapperOptions() {
                               &mapper->mapper.init_min_tri_angle);
   AddAndRegisterDefaultOption("Mapper.init_max_reg_trials",
                               &mapper->mapper.init_max_reg_trials);
+  AddAndRegisterDefaultOption("Mapper.init_min_working_distance",
+                              &mapper->mapper.init_min_working_distance);
+  AddAndRegisterDefaultOption("Mapper.init_max_working_distance",
+                              &mapper->mapper.init_max_working_distance);
   AddAndRegisterDefaultOption("Mapper.abs_pose_max_error",
                               &mapper->mapper.abs_pose_max_error);
   AddAndRegisterDefaultOption("Mapper.abs_pose_min_num_inliers",

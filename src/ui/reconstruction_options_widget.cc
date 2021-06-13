@@ -105,6 +105,8 @@ MapperInitializationOptionsWidget::MapperInitializationOptionsWidget(
                   "init_min_tri_angle [deg]");
   AddOptionInt(&options->mapper->mapper.init_max_reg_trials,
                "init_max_reg_trials", 1);
+  AddOptionDouble(&options->mapper->mapper.init_min_working_distance, "init_min_working_distance", 1.0);
+  AddOptionDouble(&options->mapper->mapper.init_max_working_distance, "init_max_working_distance", 10.0);
 }
 
 MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(

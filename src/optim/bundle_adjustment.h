@@ -77,7 +77,7 @@ struct BundleAdjustmentOptions {
   // Whether to enable Non-SVP camera model if the Non-SVP camera model exists.
   bool enable_non_svp_camera_model = false;
 
-  // Whether to use pose center prior (requires GPS data).
+  // Whether to use pose center prior (requires GPS data and GDAL).
   bool use_pose_center_prior = false;
 
   // Pose center prior weight when using pose center prior constraint.
@@ -183,10 +183,10 @@ class BundleAdjustmentConfig {
   std::unordered_set<image_t> constant_poses_;
   std::unordered_map<image_t, std::vector<int>> constant_tvecs_;
 
-  // Whether to use pose center prior constraint
+  // Whether to use pose center prior constraint.
   bool pose_center_prior_usage_status_ = false;
 
-  // Whether to use Non-SVP camera model
+  // Whether to use Non-SVP camera model.
   bool non_svp_camera_model_usage_status_ = false;
 };
 

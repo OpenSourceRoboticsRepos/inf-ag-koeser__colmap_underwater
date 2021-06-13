@@ -377,10 +377,15 @@ void BundleAdjuster::TearDown(Reconstruction*) {
 void BundleAdjuster::AddImageToProblem(const image_t image_id,
                                        Reconstruction* reconstruction,
                                        ceres::LossFunction* loss_function) {
+  const bool use_closest_svp_camera = options_.enable_non_svp_camera_model &&
+                                      !(config_.NonSvpCameraModelUsageStatus());
   Image& image = reconstruction->Image(image_id);
-  Camera& camera = reconstruction->Camera(image.CameraId());
+  Camera& camera = use_closest_svp_camera
+                       ? reconstruction->CameraClosestSvp(image.CameraId())
+                       : reconstruction->Camera(image.CameraId());
 
-  if (config_.NonSvpCameraModelUsageStatus()) {
+  if (options_.enable_non_svp_camera_model &&
+      config_.NonSvpCameraModelUsageStatus()) {
     CHECK(camera.IsCameraNonSingleViewPoint())
         << "Camera is Single-View-Point, you should disable "
            "non_svp_camera_model! ";
@@ -449,14 +454,14 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       double* non_svp_params_data = camera.NonSvpParamsData();
 
       if (constant_pose) {
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
-  if (camera.ModelId() == CameraModel::kModelId &&                            \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
-    cost_function =                                                           \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
+  if (camera.ModelId() == CameraModel::kModelId &&                          \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
+    cost_function =                                                         \
         BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
-            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
-                                                    image.Tvec(),             \
-                                                    point2D.XY());            \
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),           \
+                                                    image.Tvec(),           \
+                                                    point2D.XY());          \
   } else
 
         CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -470,11 +475,11 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       } else {
         // if not constant pose
 
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
-  if (camera.ModelId() == CameraModel::kModelId &&                            \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
+  if (camera.ModelId() == CameraModel::kModelId &&                          \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
     cost_function = BundleAdjustmentNonSvpCameraCostFunctionBackProjection< \
-        CameraNonSvpModel, CameraModel>::Create(point2D.XY());                \
+        CameraNonSvpModel, CameraModel>::Create(point2D.XY());              \
   } else
 
         CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -576,14 +581,14 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
       // Use non-SVP camera model
       double* non_svp_params_data = camera.NonSvpParamsData();
 
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
-  if (camera.ModelId() == CameraModel::kModelId &&                            \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
-    cost_function =                                                           \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
+  if (camera.ModelId() == CameraModel::kModelId &&                          \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
+    cost_function =                                                         \
         BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
-            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
-                                                    image.Tvec(),             \
-                                                    point2D.XY());            \
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),           \
+                                                    image.Tvec(),           \
+                                                    point2D.XY());          \
   } else
 
       CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -598,13 +603,21 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
 }
 
 void BundleAdjuster::ParameterizeCameras(Reconstruction* reconstruction) {
-  const bool constant_camera = !options_.refine_focal_length &&
-                               !options_.refine_principal_point &&
-                               !options_.refine_extra_params;
-  for (const camera_t camera_id : camera_ids_) {
-    Camera& camera = reconstruction->Camera(camera_id);
+  const bool use_closest_svp_camera = options_.enable_non_svp_camera_model &&
+                                      !config_.NonSvpCameraModelUsageStatus();
+  const bool constant_camera =
+      use_closest_svp_camera
+          ? true
+          : (!options_.refine_focal_length &&
+             !options_.refine_principal_point && !options_.refine_extra_params);
 
-    if (config_.NonSvpCameraModelUsageStatus()) {
+  for (const camera_t camera_id : camera_ids_) {
+    Camera& camera = use_closest_svp_camera
+                         ? reconstruction->CameraClosestSvp(camera_id)
+                         : reconstruction->Camera(camera_id);
+
+    if (options_.enable_non_svp_camera_model &&
+        config_.NonSvpCameraModelUsageStatus()) {
       // set Non-SVP camera parameters to constant, we currently don't support
       // optimization of non-SVP params
       problem_->SetParameterBlockConstant(camera.NonSvpParamsData());

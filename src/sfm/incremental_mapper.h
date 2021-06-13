@@ -80,6 +80,12 @@ class IncrementalMapper {
     // Maximum number of trials to use an image for initialization.
     int init_max_reg_trials = 2;
 
+    // Initialize the minimum working distance and maximum working distance,
+    // this is used to compute the closest SVP camera is Non-SVP camera is
+    // enabled.
+    double init_min_working_distance = 1.0;
+    double init_max_working_distance = 10.0;
+
     // Maximum reprojection error in absolute pose estimation.
     double abs_pose_max_error = 12.0;
 
@@ -95,7 +101,7 @@ class IncrementalMapper {
     // Whether to estimate the extra parameters in absolute pose estimation.
     bool abs_pose_refine_extra_params = true;
 
-    // Whether to enable Non-Single-View-Point camera parameters. 
+    // Whether to enable Non-Single-View-Point camera parameters.
     bool enable_non_svp_camera_model = false;
 
     // Number of images to optimize in local bundle adjustment.
