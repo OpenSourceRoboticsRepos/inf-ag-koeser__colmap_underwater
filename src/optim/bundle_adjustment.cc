@@ -521,6 +521,9 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
 void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
                                        Reconstruction* reconstruction,
                                        ceres::LossFunction* loss_function) {
+  const bool use_closest_svp_camera =
+      reconstruction->IsNonSvpCameraModelEnabled() &&
+      !(reconstruction->NonSvpCameraModelUsageStatus());
   Point3D& point3D = reconstruction->Point3D(point3D_id);
 
   // Is 3D point already fully contained in the problem? I.e. its entire track
@@ -539,7 +542,9 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
     point3D_num_observations_[point3D_id] += 1;
 
     Image& image = reconstruction->Image(track_el.image_id);
-    Camera& camera = reconstruction->Camera(image.CameraId());
+    Camera& camera = use_closest_svp_camera
+                         ? reconstruction->CameraClosestSvp(image.CameraId())
+                         : reconstruction->Camera(image.CameraId());
     const Point2D& point2D = image.Point2D(track_el.point2D_idx);
 
     // We do not want to refine the camera of images that are not
@@ -552,7 +557,7 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
 
     ceres::CostFunction* cost_function = nullptr;
 
-    if (!options_.enable_non_svp_camera_model) {
+    if (!reconstruction->NonSvpCameraModelUsageStatus()) {
       // Do not use non-SVP camera model
       switch (camera.ModelId()) {
 #define CAMERA_MODEL_CASE(CameraModel)                                 \
