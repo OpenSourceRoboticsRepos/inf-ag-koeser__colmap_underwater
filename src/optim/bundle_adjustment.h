@@ -165,10 +165,6 @@ class BundleAdjustmentConfig {
   void SetPoseCenterPriorUsageStatus(const bool status);
   bool PoseCenterPriorUsageStatus() const;
 
-  // Access Non-SVP camera model usage status.
-  void SetNonSvpCameraModelUsageStatus(const bool status);
-  bool NonSvpCameraModelUsageStatus() const;
-
   // Access configuration data.
   const std::unordered_set<image_t>& Images() const;
   const std::unordered_set<point3D_t>& VariablePoints() const;
@@ -185,9 +181,7 @@ class BundleAdjustmentConfig {
 
   // Whether to use pose center prior constraint.
   bool pose_center_prior_usage_status_ = false;
-
-  // Whether to use Non-SVP camera model.
-  bool non_svp_camera_model_usage_status_ = false;
+  
 };
 
 // Bundle adjustment based on Ceres-Solver. Enables most flexible configurations

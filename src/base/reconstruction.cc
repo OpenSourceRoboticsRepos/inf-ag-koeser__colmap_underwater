@@ -58,14 +58,6 @@ std::unordered_set<point3D_t> Reconstruction::Point3DIds() const {
   return point3D_ids;
 }
 
-void Reconstruction::SetNonSvpCameraModelUsageStatus(const bool status) {
-  non_svp_camera_model_usage_status_ = status;
-}
-
-bool Reconstruction::NonSvpCameraModelUsageStatus() const {
-  return non_svp_camera_model_usage_status_;
-};
-
 void Reconstruction::Load(const DatabaseCache& database_cache) {
   correspondence_graph_ = nullptr;
 
@@ -1497,6 +1489,10 @@ size_t Reconstruction::FilterPoints3DWithLargeReprojectionError(
   // Number of filtered points.
   size_t num_filtered = 0;
 
+  // Get the Non-SVP camera model usage status
+  const bool use_closest_svp_camera =
+      enable_non_svp_camera_model_ && !non_svp_camera_model_usage_status_;
+
   for (const auto point3D_id : point3D_ids) {
     if (!ExistsPoint3D(point3D_id)) {
       continue;
@@ -1516,7 +1512,9 @@ size_t Reconstruction::FilterPoints3DWithLargeReprojectionError(
 
     for (const auto& track_el : point3D.Track().Elements()) {
       const class Image& image = Image(track_el.image_id);
-      const class Camera& camera = Camera(image.CameraId());
+      const class Camera& camera = use_closest_svp_camera
+                                       ? CameraClosestSvp(image.CameraId())
+                                       : Camera(image.CameraId());
       const Point2D& point2D = image.Point2D(track_el.point2D_idx);
       const double squared_reproj_error = CalculateSquaredReprojectionError(
           point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera,

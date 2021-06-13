@@ -691,9 +691,10 @@ bool IncrementalMapper::AdjustGlobalBundle(
   bool pose_center_prior_usage_status =
       ba_options.use_pose_center_prior && (reg_image_ids.size() > 2);
 
-  // Non-SVP camera model can only be used when at least 3 registered images.
+  // Non-SVP camera model can only be used when the Non-SVP camera is enabled and
+  // its usage status is set to true.
   bool non_svp_camera_model_usage_status =
-      ba_options.enable_non_svp_camera_model && (reg_image_ids.size() > 2);
+      reconstruction_->IsNonSvpCameraModelEnabled() && reconstruction_->NonSvpCameraModelUsageStatus();
 
   if (pose_center_prior_usage_status) {
     // Estimate similarity transform between current SFM camera centers
@@ -734,9 +735,6 @@ bool IncrementalMapper::AdjustGlobalBundle(
       ba_config.SetConstantTvec(reg_image_ids[1], {0});
     }
   }
-
-  ba_config.SetPoseCenterPriorUsageStatus(pose_center_prior_usage_status);
-  ba_config.SetNonSvpCameraModelUsageStatus(non_svp_camera_model_usage_status);
 
   // Run bundle adjustment.
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
@@ -813,12 +811,6 @@ size_t IncrementalMapper::FilterImages(const Options& options) {
 size_t IncrementalMapper::FilterPoints(const Options& options) {
   CHECK_NOTNULL(reconstruction_);
   CHECK(options.Check());
-  if (options.enable_non_svp_camera_model &&
-      reconstruction_->NumRegImages() > 2) {
-    reconstruction_->SetNonSvpCameraModelUsageStatus(true);
-  } else {
-    reconstruction_->SetNonSvpCameraModelUsageStatus(false);
-  }
   return reconstruction_->FilterAllPoints3D(options.filter_max_reproj_error,
                                             options.filter_min_tri_angle);
 }

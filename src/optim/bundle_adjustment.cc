@@ -265,15 +265,6 @@ bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
   return pose_center_prior_usage_status_;
 }
 
-void BundleAdjustmentConfig::SetNonSvpCameraModelUsageStatus(
-    const bool status) {
-  non_svp_camera_model_usage_status_ = status;
-}
-
-bool BundleAdjustmentConfig::NonSvpCameraModelUsageStatus() const {
-  return non_svp_camera_model_usage_status_;
-};
-
 ////////////////////////////////////////////////////////////////////////////////
 // BundleAdjuster
 ////////////////////////////////////////////////////////////////////////////////
@@ -377,15 +368,16 @@ void BundleAdjuster::TearDown(Reconstruction*) {
 void BundleAdjuster::AddImageToProblem(const image_t image_id,
                                        Reconstruction* reconstruction,
                                        ceres::LossFunction* loss_function) {
-  const bool use_closest_svp_camera = options_.enable_non_svp_camera_model &&
-                                      !(config_.NonSvpCameraModelUsageStatus());
+  const bool use_closest_svp_camera =
+      reconstruction->IsNonSvpCameraModelEnabled() &&
+      !(reconstruction->NonSvpCameraModelUsageStatus());
   Image& image = reconstruction->Image(image_id);
   Camera& camera = use_closest_svp_camera
                        ? reconstruction->CameraClosestSvp(image.CameraId())
                        : reconstruction->Camera(image.CameraId());
 
-  if (options_.enable_non_svp_camera_model &&
-      config_.NonSvpCameraModelUsageStatus()) {
+  if (reconstruction->IsNonSvpCameraModelEnabled() &&
+      reconstruction->NonSvpCameraModelUsageStatus()) {
     CHECK(camera.IsCameraNonSingleViewPoint())
         << "Camera is Single-View-Point, you should disable "
            "non_svp_camera_model! ";
@@ -415,7 +407,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     assert(point3D.Track().Length() > 1);
 
     ceres::CostFunction* cost_function = nullptr;
-    if (!config_.NonSvpCameraModelUsageStatus()) {
+    if (!reconstruction->NonSvpCameraModelUsageStatus()) {
       if (constant_pose) {
         switch (camera.ModelId()) {
 #define CAMERA_MODEL_CASE(CameraModel)                                 \
@@ -603,8 +595,9 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
 }
 
 void BundleAdjuster::ParameterizeCameras(Reconstruction* reconstruction) {
-  const bool use_closest_svp_camera = options_.enable_non_svp_camera_model &&
-                                      !config_.NonSvpCameraModelUsageStatus();
+  const bool use_closest_svp_camera =
+      reconstruction->IsNonSvpCameraModelEnabled() &&
+      !reconstruction->NonSvpCameraModelUsageStatus();
   const bool constant_camera =
       use_closest_svp_camera
           ? true
@@ -616,8 +609,8 @@ void BundleAdjuster::ParameterizeCameras(Reconstruction* reconstruction) {
                          ? reconstruction->CameraClosestSvp(camera_id)
                          : reconstruction->Camera(camera_id);
 
-    if (options_.enable_non_svp_camera_model &&
-        config_.NonSvpCameraModelUsageStatus()) {
+    if (reconstruction->IsNonSvpCameraModelEnabled() &&
+        reconstruction->NonSvpCameraModelUsageStatus()) {
       // set Non-SVP camera parameters to constant, we currently don't support
       // optimization of non-SVP params
       problem_->SetParameterBlockConstant(camera.NonSvpParamsData());

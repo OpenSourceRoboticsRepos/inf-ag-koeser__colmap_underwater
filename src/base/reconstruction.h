@@ -110,9 +110,13 @@ class Reconstruction {
   // Identifiers of all 3D points.
   std::unordered_set<point3D_t> Point3DIds() const;
 
+  // Access to enable or disable Non-SVP camera model.
+  inline void SetEnableNonSvpCameraModel(const bool mode);
+  inline bool IsNonSvpCameraModelEnabled() const;
+
   // Access the usage status of Non-SVP camera model.
-  void SetNonSvpCameraModelUsageStatus(const bool status);
-  bool NonSvpCameraModelUsageStatus() const;
+  inline void SetNonSvpCameraModelUsageStatus(const bool status);
+  inline bool NonSvpCameraModelUsageStatus() const;
 
   // Check whether specific object exists.
   inline bool ExistsCamera(const camera_t camera_id) const;
@@ -279,7 +283,8 @@ class Reconstruction {
   double ComputeMeanReprojectionError() const;
 
   // If Non-SVP camera is enabled, compute thier closest SVP camera models
-  void ComputeClosestSvpCameras(const double min_working_distance, const double max_working_distance);
+  void ComputeClosestSvpCameras(const double min_working_distance,
+                                const double max_working_distance);
 
   // Read data from text or binary file. Prefer binary data if it exists.
   void Read(const std::string& path);
@@ -446,7 +451,9 @@ class Reconstruction {
   // Total number of added 3D points, used to generate unique identifiers.
   point3D_t num_added_points3D_;
 
-  // Whether to use Non-SVP camera model
+  // Whether to enable Non-SVP camera usage.
+  bool enable_non_svp_camera_model_ = false;
+  // Whether to use Non-SVP camera model.
   bool non_svp_camera_model_usage_status_ = false;
 };
 
@@ -546,6 +553,22 @@ const EIGEN_STL_UMAP(camera_t, class Camera) &
     Reconstruction::CamerasClosestSvp() const {
   return cameras_closest_svp_;
 }
+
+void Reconstruction::SetEnableNonSvpCameraModel(const bool mode) {
+  enable_non_svp_camera_model_ = mode;
+}
+
+bool Reconstruction::IsNonSvpCameraModelEnabled() const {
+  return enable_non_svp_camera_model_;
+}
+
+void Reconstruction::SetNonSvpCameraModelUsageStatus(const bool status) {
+  non_svp_camera_model_usage_status_ = status;
+}
+
+bool Reconstruction::NonSvpCameraModelUsageStatus() const {
+  return non_svp_camera_model_usage_status_;
+};
 
 bool Reconstruction::ExistsCamera(const camera_t camera_id) const {
   return cameras_.find(camera_id) != cameras_.end();
