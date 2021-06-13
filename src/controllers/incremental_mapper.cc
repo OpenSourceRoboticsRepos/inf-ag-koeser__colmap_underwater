@@ -433,7 +433,8 @@ void IncrementalMapperController::Reconstruct(
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {
-      reconstruction.SetEnableNonSvpCameraModel(init_mapper_options.enable_non_svp_camera_model);
+      reconstruction.SetEnableNonSvpCameraModel(
+          init_mapper_options.enable_non_svp_camera_model);
       reconstruction.ComputeClosestSvpCameras(
           init_mapper_options.init_min_working_distance,
           init_mapper_options.init_max_working_distance);
@@ -444,7 +445,7 @@ void IncrementalMapperController::Reconstruct(
     ////////////////////////////////////////////////////////////////////////////
 
     if (reconstruction.NumRegImages() == 0) {
-      if(init_mapper_options.enable_non_svp_camera_model){
+      if (init_mapper_options.enable_non_svp_camera_model) {
         reconstruction.SetNonSvpCameraModelUsageStatus(false);
       }
       image_t image_id1 = static_cast<image_t>(options_->init_image_id1);
@@ -530,6 +531,13 @@ void IncrementalMapperController::Reconstruct(
       if (IsStopped()) {
         break;
       }
+
+      // if (init_mapper_options.enable_non_svp_camera_model &&
+      //     reconstruction.NumRegImages() >= 3) {
+      //   reconstruction.SetNonSvpCameraModelUsageStatus(true);
+      // }else{
+      //   reconstruction.SetNonSvpCameraModelUsageStatus(false);
+      // }
 
       reg_next_success = false;
 

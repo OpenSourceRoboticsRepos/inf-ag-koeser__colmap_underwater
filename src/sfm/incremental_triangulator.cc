@@ -71,7 +71,13 @@ size_t IncrementalTriangulator::TriangulateImage(const Options& options,
     return num_tris;
   }
 
-  const Camera& camera = reconstruction_->Camera(image.CameraId());
+  const bool use_closest_svp_camera =
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      !reconstruction_->NonSvpCameraModelUsageStatus();
+  const Camera& camera =
+      use_closest_svp_camera
+          ? reconstruction_->CameraClosestSvp(image.CameraId())
+          : reconstruction_->Camera(image.CameraId());
   if (HasCameraBogusParams(options, camera)) {
     return num_tris;
   }
@@ -129,7 +135,13 @@ size_t IncrementalTriangulator::CompleteImage(const Options& options,
     return num_tris;
   }
 
-  const Camera& camera = reconstruction_->Camera(image.CameraId());
+  const bool use_closest_svp_camera =
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      !reconstruction_->NonSvpCameraModelUsageStatus();
+  const Camera& camera =
+      use_closest_svp_camera
+          ? reconstruction_->CameraClosestSvp(image.CameraId())
+          : reconstruction_->Camera(image.CameraId());
   if (HasCameraBogusParams(options, camera)) {
     return num_tris;
   }
@@ -596,6 +608,10 @@ size_t IncrementalTriangulator::Merge(const Options& options,
 
   const auto& point3D = reconstruction_->Point3D(point3D_id);
 
+  const bool use_closest_svp_camera =
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      !reconstruction_->NonSvpCameraModelUsageStatus();
+
   for (const auto& track_el : point3D.Track().Elements()) {
     const std::vector<CorrespondenceGraph::Correspondence>& corrs =
         correspondence_graph_->FindCorrespondences(track_el.image_id,
@@ -635,12 +651,16 @@ size_t IncrementalTriangulator::Merge(const Options& options,
           const Image& test_image =
               reconstruction_->Image(test_track_el.image_id);
           const Camera& test_camera =
-              reconstruction_->Camera(test_image.CameraId());
+              use_closest_svp_camera
+                  ? reconstruction_->CameraClosestSvp(test_image.CameraId())
+                  : reconstruction_->Camera(test_image.CameraId());
           const Point2D& test_point2D =
               test_image.Point2D(test_track_el.point2D_idx);
           if (CalculateSquaredReprojectionError(
                   test_point2D.XY(), merged_xyz, test_image.Qvec(),
-                  test_image.Tvec(), test_camera) > max_squared_reproj_error) {
+                  test_image.Tvec(), test_camera,
+                  reconstruction_->NonSvpCameraModelUsageStatus()) >
+              max_squared_reproj_error) {
             merge_success = false;
             break;
           }
@@ -691,6 +711,10 @@ size_t IncrementalTriangulator::Complete(const Options& options,
 
   std::vector<TrackElement> queue = point3D.Track().Elements();
 
+  const bool use_closest_svp_camera =
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      !reconstruction_->NonSvpCameraModelUsageStatus();
+
   const int max_transitivity = options.complete_max_transitivity;
   for (int transitivity = 0; transitivity < max_transitivity; ++transitivity) {
     if (queue.empty()) {
@@ -716,14 +740,18 @@ size_t IncrementalTriangulator::Complete(const Options& options,
           continue;
         }
 
-        const Camera& camera = reconstruction_->Camera(image.CameraId());
+        const Camera& camera =
+            use_closest_svp_camera
+                ? reconstruction_->CameraClosestSvp(image.CameraId())
+                : reconstruction_->Camera(image.CameraId());
         if (HasCameraBogusParams(options, camera)) {
           continue;
         }
 
         if (CalculateSquaredReprojectionError(
-                point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(),
-                camera) > max_squared_reproj_error) {
+                point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera,
+                reconstruction_->NonSvpCameraModelUsageStatus()) >
+            max_squared_reproj_error) {
           continue;
         }
 
