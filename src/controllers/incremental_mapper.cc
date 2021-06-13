@@ -532,12 +532,12 @@ void IncrementalMapperController::Reconstruct(
         break;
       }
 
-      // if (init_mapper_options.enable_non_svp_camera_model &&
-      //     reconstruction.NumRegImages() >= 3) {
-      //   reconstruction.SetNonSvpCameraModelUsageStatus(true);
-      // }else{
-      //   reconstruction.SetNonSvpCameraModelUsageStatus(false);
-      // }
+      if (init_mapper_options.enable_non_svp_camera_model &&
+          reconstruction.NumRegImages() >= 3) {
+        reconstruction.SetNonSvpCameraModelUsageStatus(true);
+      }else{
+        reconstruction.SetNonSvpCameraModelUsageStatus(false);
+      }
 
       reg_next_success = false;
 
