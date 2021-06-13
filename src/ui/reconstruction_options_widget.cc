@@ -105,8 +105,10 @@ MapperInitializationOptionsWidget::MapperInitializationOptionsWidget(
                   "init_min_tri_angle [deg]");
   AddOptionInt(&options->mapper->mapper.init_max_reg_trials,
                "init_max_reg_trials", 1);
-  AddOptionDouble(&options->mapper->mapper.init_min_working_distance, "init_min_working_distance", 1.0);
-  AddOptionDouble(&options->mapper->mapper.init_max_working_distance, "init_max_working_distance", 10.0);
+  AddOptionDouble(&options->mapper->mapper.init_min_working_distance,
+                  "init_min_working_distance", 1.0);
+  AddOptionDouble(&options->mapper->mapper.init_max_working_distance,
+                  "init_max_working_distance", 10.0);
 }
 
 MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
@@ -154,11 +156,11 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
   AddOptionBool(&options->mapper->ba_use_pose_center_prior,
                 "use_pose_center_prior");
   AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_x,
-                  "pose_center_prior_weight_x");
+                  "pose_center_prior_weight_x", 0.0, 10000, 0.000001, 6);
   AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_y,
-                  "pose_center_prior_weight_y");
+                  "pose_center_prior_weight_y", 0.0, 10000, 0.000001, 6);
   AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_z,
-                  "pose_center_prior_weight_z");
+                  "pose_center_prior_weight_z", 0.0, 10000, 0.000001, 6);
 }
 
 MapperFilteringOptionsWidget::MapperFilteringOptionsWidget(
