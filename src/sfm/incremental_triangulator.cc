@@ -308,6 +308,10 @@ size_t IncrementalTriangulator::Retriangulate(const Options& options) {
   Options re_options = options;
   re_options.continue_max_angle_error = options.re_max_angle_error;
 
+  const bool use_closest_svp_camera =
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      !reconstruction_->NonSvpCameraModelUsageStatus();
+
   for (const auto& image_pair : reconstruction_->ImagePairs()) {
     // Only perform retriangulation for under-reconstructed image pairs.
     const double tri_ratio =
@@ -341,8 +345,14 @@ size_t IncrementalTriangulator::Retriangulate(const Options& options) {
     }
     num_re_trials += 1;
 
-    const Camera& camera1 = reconstruction_->Camera(image1.CameraId());
-    const Camera& camera2 = reconstruction_->Camera(image2.CameraId());
+    const Camera& camera1 =
+        use_closest_svp_camera
+            ? reconstruction_->CameraClosestSvp(image1.CameraId())
+            : reconstruction_->Camera(image1.CameraId());
+    const Camera& camera2 =
+        use_closest_svp_camera
+            ? reconstruction_->CameraClosestSvp(image2.CameraId())
+            : reconstruction_->Camera(image2.CameraId());
     if (HasCameraBogusParams(options, camera1) ||
         HasCameraBogusParams(options, camera2)) {
       continue;
