@@ -1,6 +1,23 @@
 COLMAP
 ======
 
+Installation 
+------------
+In case of problems with Cuda & Ubuntu 20.04
+
+```
+apt -y install gcc-8 g++-8
+update-alternatives --install /usr/bin/gcc gcc /usr/bin/gcc-8 8
+update-alternatives --install /usr/bin/g++ g++ /usr/bin/g++-8 8
+```
+
+```
+cmake -DCMAKE_C_COMPILER=$(which gcc-8) ..
+make
+```
+
+https://github.com/espressomd/espresso/issues/3654
+
 About
 -----
 
