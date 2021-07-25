@@ -7,6 +7,7 @@ src/util/version.h
 .vscode
 .DS_Store
 build*/
+install
 install-debug/
 install-release/
 data/
