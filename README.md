@@ -3,6 +3,10 @@ COLMAP
 
 Installation 
 ------------
+
+Install Ceres solver
+http://ceres-solver.org/installation.html
+
 In case of problems with Cuda & Ubuntu 20.04
 
 ```
