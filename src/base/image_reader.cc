@@ -297,6 +297,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       auto altitude = atof(csv_values.at(iter_alt).c_str());
 
       GeoConversion geo_conversion; // todo set zone
+      int utm_zone = geo_conversion.ComputeUTMZone(longitude);
+      geo_conversion.SetUTMZone(utm_zone);
       auto position_utm = geo_conversion.WGS84ToUTM(latitude, longitude, altitude);
 
       image->TvecPrior(0) = position_utm.x();
