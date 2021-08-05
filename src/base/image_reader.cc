@@ -299,7 +299,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       GeoConversion geo_conversion; // todo set zone
       int utm_zone = geo_conversion.ComputeUTMZone(longitude);
       geo_conversion.SetUTMZone(utm_zone);
-      auto position_utm = geo_conversion.WGS84ToUTM(latitude, longitude, altitude);
+      auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, altitude);
 
       image->TvecPrior(0) = position_utm.x();
       image->TvecPrior(1) = position_utm.y();
