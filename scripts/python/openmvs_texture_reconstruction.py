@@ -26,11 +26,11 @@ def openmvs_texture_reconstruction(args):
         "-o",
         mvs_format_path,
         "-v",
-        "0"
+        "2"
     ]
     exec_cmd(cmd)
 
-    # Reconstruct Mesh
+    # Reconstruct mesh
     mesh_path = os.path.join(output_dir, args.output_name + "_mesh.mvs")
     cmd = [
         "ReconstructMesh",
@@ -39,7 +39,34 @@ def openmvs_texture_reconstruction(args):
         "-o",
         mesh_path,
         "-v",
-        "0"
+        "2"
+    ]
+    exec_cmd(cmd)
+
+    # Refine mesh
+    cmd = [
+        "RefineMesh",
+        "-i",
+        mesh_path,
+        "-o",
+        mesh_path,
+        "--max-face-area",
+        "16",
+        "-v",
+        "2"
+    ]
+    exec_cmd(cmd)
+
+    # Texture mesh
+
+    cmd = [
+        "TextureMesh",
+        "-i",
+        mesh_path,
+        "-o",
+        mesh_path,
+        "--export-type",
+        "obj"
     ]
     exec_cmd(cmd)
 
