@@ -8,6 +8,7 @@ CMakeLists.txt.user
 .vscode
 .DS_Store
 build*/
+install
 install-debug/
 install-release/
 data/
