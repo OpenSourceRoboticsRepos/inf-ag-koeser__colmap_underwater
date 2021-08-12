@@ -669,6 +669,138 @@ void BundleAdjuster::ParameterizePoints(Reconstruction* reconstruction) {
 }
 
 ////////////////////////////////////////////////////////////////////////////////
+// BundleAdjusterOptimizeClosestSvpCameras
+////////////////////////////////////////////////////////////////////////////////
+
+BundleAdjusterOptimizeClosestSvpCameras::
+    BundleAdjusterOptimizeClosestSvpCameras(
+        const BundleAdjustmentOptions& options,
+        const BundleAdjustmentConfig& config)
+    : options_(options), config_(config) {
+  CHECK(options_.Check());
+}
+
+bool BundleAdjusterOptimizeClosestSvpCameras::Solve(
+    Reconstruction* reconstruction) {
+  CHECK_NOTNULL(reconstruction);
+  CHECK(!problem_)
+      << "Cannot use the same BundleAdjusterClosestSvpCameras multiple times";
+
+  problem_.reset(new ceres::Problem());
+
+  ceres::LossFunction* loss_function = options_.CreateLossFunction();
+  SetUp(reconstruction, loss_function);
+
+  if (problem_->NumResiduals() == 0) {
+    return false;
+  }
+
+  ceres::Solver::Options solver_options = options_.solver_options;
+  const bool has_sparse =
+      solver_options.sparse_linear_algebra_library_type != ceres::NO_SPARSE;
+
+  // Empirical choice.
+  const size_t kMaxNumImagesDirectDenseSolver = 50;
+  const size_t kMaxNumImagesDirectSparseSolver = 1000;
+  const size_t num_images = config_.NumImages();
+  if (num_images <= kMaxNumImagesDirectDenseSolver) {
+    solver_options.linear_solver_type = ceres::DENSE_SCHUR;
+  } else if (num_images <= kMaxNumImagesDirectSparseSolver && has_sparse) {
+    solver_options.linear_solver_type = ceres::SPARSE_SCHUR;
+  } else {  // Indirect sparse (preconditioned CG) solver.
+    solver_options.linear_solver_type = ceres::ITERATIVE_SCHUR;
+    solver_options.preconditioner_type = ceres::SCHUR_JACOBI;
+  }
+
+  if (problem_->NumResiduals() <
+      options_.min_num_residuals_for_multi_threading) {
+    solver_options.num_threads = 1;
+#if CERES_VERSION_MAJOR < 2
+    solver_options.num_linear_solver_threads = 1;
+#endif  // CERES_VERSION_MAJOR
+  } else {
+    solver_options.num_threads =
+        GetEffectiveNumThreads(solver_options.num_threads);
+#if CERES_VERSION_MAJOR < 2
+    solver_options.num_linear_solver_threads =
+        GetEffectiveNumThreads(solver_options.num_linear_solver_threads);
+#endif  // CERES_VERSION_MAJOR
+  }
+
+  std::string solver_error;
+  CHECK(solver_options.IsValid(&solver_error)) << solver_error;
+
+  ceres::Solve(solver_options, problem_.get(), &summary_);
+
+  if (solver_options.minimizer_progress_to_stdout) {
+    std::cout << std::endl;
+  }
+
+  if (options_.print_summary) {
+    PrintHeading2("Bundle adjustment report");
+    PrintSolverSummary(summary_);
+  }
+
+  TearDown(reconstruction);
+
+  return true;
+}
+
+const ceres::Solver::Summary& BundleAdjusterOptimizeClosestSvpCameras::Summary()
+    const {
+  return summary_;
+}
+
+void BundleAdjusterOptimizeClosestSvpCameras::SetUp(
+    Reconstruction* reconstruction, ceres::LossFunction* loss_function) {
+  for (const image_t image_id : config_.Images()) {
+    AddImageToProblem(image_id, reconstruction, loss_function);
+  }
+}
+
+void BundleAdjusterOptimizeClosestSvpCameras::TearDown(Reconstruction*) {
+  // Nothing to do
+}
+
+void BundleAdjusterOptimizeClosestSvpCameras::AddImageToProblem(
+    const image_t image_id, Reconstruction* reconstruction,
+    ceres::LossFunction* loss_function) {
+  Image& image = reconstruction->Image(image_id);
+  Camera& camera = reconstruction->CameraClosestSvp(image.CameraId());
+
+  // CostFunction assumes unit quaternions.
+  image.NormalizeQvec();
+
+  double* camera_params_data = camera.ParamsData();
+
+  // Add residuals to bundle adjustment problem.
+  for (const Point2D& point2D : image.Points2D()) {
+    if (!point2D.HasPoint3D()) {
+      continue;
+    }
+
+    Point3D& point3D = reconstruction->Point3D(point2D.Point3DId());
+    assert(point3D.Track().Length() > 1);
+
+    ceres::CostFunction* cost_function = nullptr;
+    switch (camera.ModelId()) {
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    cost_function = OptimizeTargetSvpCameraCostFunction<CameraModel>::Create( \
+        point2D.XY(), point3D.XYZ());                                         \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+
+    problem_->AddResidualBlock(cost_function, loss_function,
+                               camera_params_data);
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////
 // ParallelBundleAdjuster
 ////////////////////////////////////////////////////////////////////////////////
 

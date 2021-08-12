@@ -181,7 +181,6 @@ class BundleAdjustmentConfig {
 
   // Whether to use pose center prior constraint.
   bool pose_center_prior_usage_status_ = false;
-  
 };
 
 // Bundle adjustment based on Ceres-Solver. Enables most flexible configurations
@@ -218,6 +217,34 @@ class BundleAdjuster {
   ceres::Solver::Summary summary_;
   std::unordered_set<camera_t> camera_ids_;
   std::unordered_map<point3D_t, size_t> point3D_num_observations_;
+};
+
+// Bundle adjustment to optimize closest SVP cameras from current existing
+// reconstruction.
+class BundleAdjusterOptimizeClosestSvpCameras {
+ public:
+  BundleAdjusterOptimizeClosestSvpCameras(const BundleAdjustmentOptions& options,
+                                  const BundleAdjustmentConfig& config);
+
+  bool Solve(Reconstruction* reconstruction);
+
+  // Get the Ceres solver summary for the last call to `Solve`.
+  const ceres::Solver::Summary& Summary() const;
+
+ private:
+  void SetUp(Reconstruction* reconstruction,
+             ceres::LossFunction* loss_function);
+  void TearDown(Reconstruction* reconstruction);
+
+  void AddImageToProblem(const image_t image_id, Reconstruction* reconstruction,
+                         ceres::LossFunction* loss_function);
+
+ protected:
+  
+  const BundleAdjustmentOptions options_;
+  BundleAdjustmentConfig config_;
+  std::unique_ptr<ceres::Problem> problem_;
+  ceres::Solver::Summary summary_;
 };
 
 // Bundle adjustment using PBA (GPU or CPU). Less flexible and accurate than

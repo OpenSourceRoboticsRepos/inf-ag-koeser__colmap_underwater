@@ -887,6 +887,32 @@ void IncrementalMapper::ComputeClosestSvpCamerasMinMaxDistance(
   }
 }
 
+void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction(){
+  CHECK(!reconstruction_->CamerasClosestSvp().empty());
+
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();  
+
+  if(reg_image_ids.size() < 2){
+    std::cout << "ERROR: Need at least two views." << std::endl;
+    return;
+  }
+
+  // Avoid degeneracies in bundle adjustment.
+  reconstruction_->FilterObservationsWithNegativeDepth();
+
+  BundleAdjustmentOptions ba_options;
+  ba_options.solver_options.minimizer_progress_to_stdout = true;
+
+  BundleAdjustmentConfig ba_config;
+  for(const image_t image_id : reg_image_ids){
+    ba_config.AddImage(image_id);
+  }
+  
+  // Run bundle adjustment for optimization of closest svp cameras
+  BundleAdjusterOptimizeClosestSvpCameras bundle_adjuster_closest_svp(ba_options, ba_config);
+  bundle_adjuster_closest_svp.Solve(reconstruction_);
+}
+
 std::vector<image_t> IncrementalMapper::FindFirstInitialImage(
     const Options& options) const {
   // Struct to hold meta-data for ranking images.
