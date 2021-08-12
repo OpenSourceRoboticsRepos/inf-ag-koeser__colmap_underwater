@@ -35,10 +35,8 @@
 
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
-#include "base/cost_functions.h"
 #include "util/logging.h"
 #include "util/misc.h"
-#include "util/random.h"
 
 namespace colmap {
 
@@ -344,66 +342,5 @@ Eigen::Vector2d Camera::WorldToImageNonSvp(
                                 non_svp_params_, world_point, &image_point(0),
                                 &image_point(1));
   return image_point;
-}
-
-Camera Camera::GetClosestSvpCameraModel(
-    const double min_working_distance,
-    const double max_workding_distance) const {
-  CHECK(non_svp_model_id_ != kInvalidCameraNonSvpModelId)
-      << "This is not a Non-SVP camera";
-  Camera target_camera;
-  target_camera.SetWidth(width_);
-  target_camera.SetHeight(height_);
-  target_camera.SetModelId(model_id_);
-  target_camera.SetParams(params_);
-  target_camera.SetCameraId(camera_id_);
-  target_camera.SetPriorFocalLength(prior_focal_length_);
-
-  // Sample 2D-3D correspondences for optimization
-  const size_t kNumSamples = 200;
-  std::vector<Eigen::Vector2d> points2D(kNumSamples);
-  std::vector<Eigen::Vector3d> points3D(kNumSamples);
-  const double width = static_cast<double>(width_);
-  const double height = static_cast<double>(height_);
-  for (size_t i = 0; i < kNumSamples; i++) {
-    const double depth =
-        RandomReal(min_working_distance, max_workding_distance);
-    Eigen::Vector2d image_point(RandomReal(0.5, width - 0.5),
-                                RandomReal(0.5, height - 0.5));
-    Eigen::Vector3d world_point =
-        this->ImageToWorldPointNonSvp(image_point, depth);
-    points2D[i] = image_point;
-    points3D[i] = world_point;
-  }
-  ceres::Problem problem;
-  ceres::Solver::Summary summary;
-  ceres::Solver::Options solver_options;
-  double* camera_params_data = target_camera.ParamsData();
-
-  for (size_t i = 0; i < kNumSamples; i++) {
-    const Eigen::Vector2d& point2D = points2D[i];
-    const Eigen::Vector3d& point3D = points3D[i];
-    ceres::CostFunction* cost_function = nullptr;
-    switch (target_camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    cost_function = OptimizeTargetSvpCameraCostFunction<CameraModel>::Create( \
-        point2D, point3D);                                                    \
-    break;
-
-      CAMERA_MODEL_SWITCH_CASES
-
-#undef CAMERA_MODEL_CASE
-    }
-    problem.AddResidualBlock(cost_function, nullptr, camera_params_data);
-  }
-  solver_options.minimizer_progress_to_stdout = false;
-  ceres::Solve(solver_options, &problem, &summary);
-  // if optimization failed, use the original parameters
-  if (!summary.IsSolutionUsable() ||
-      summary.termination_type == ceres::TerminationType::NO_CONVERGENCE) {
-    target_camera.SetParams(params_);
-  }
-  return target_camera;
 }
 }  // namespace colmap

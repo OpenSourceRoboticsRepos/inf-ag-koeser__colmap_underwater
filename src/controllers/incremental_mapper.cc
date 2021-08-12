@@ -435,7 +435,7 @@ void IncrementalMapperController::Reconstruct(
     if (init_mapper_options.enable_non_svp_camera_model) {
       reconstruction.SetEnableNonSvpCameraModel(
           init_mapper_options.enable_non_svp_camera_model);
-      reconstruction.ComputeClosestSvpCameras(
+      reconstruction.ComputeClosestSvpCamerasMinMaxDistance(
           init_mapper_options.init_min_working_distance,
           init_mapper_options.init_max_working_distance);
     }

@@ -282,9 +282,20 @@ class Reconstruction {
   double ComputeMeanObservationsPerRegImage() const;
   double ComputeMeanReprojectionError() const;
 
-  // If Non-SVP camera is enabled, compute thier closest SVP camera models
-  void ComputeClosestSvpCameras(const double min_working_distance,
-                                const double max_working_distance);
+  // If Non-SVP camera is enabled, compute thier closest SVP camera models using
+  // min and max working distances.
+  void ComputeClosestSvpCamerasMinMaxDistance(
+      const double min_working_distance, const double max_working_distance);
+
+  // If this is a non-SVP camera, then compute the closest SVP camera model out
+  // of it
+  // @param min_working_distance        approximate minimun distance from the
+  // target scene
+  // @param max_working_distance        approximate maximum distance from the
+  // target scene
+  class Camera GetClosestSvpCameraModelMinMaxDistance(
+      const class Camera& non_svp_camera, const double min_working_distance,
+      const double max_working_distance) const;
 
   // Read data from text or binary file. Prefer binary data if it exists.
   void Read(const std::string& path);
