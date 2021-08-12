@@ -107,6 +107,9 @@ class Reconstruction {
   inline const std::unordered_map<image_pair_t, ImagePairStat>& ImagePairs()
       const;
 
+  // Get mutable to all closest svp cameras.
+  inline EIGEN_STL_UMAP(camera_t, class Camera) & CamerasClosestSvp();
+
   // Identifiers of all 3D points.
   std::unordered_set<point3D_t> Point3DIds() const;
 
@@ -281,21 +284,6 @@ class Reconstruction {
   double ComputeMeanTrackLength() const;
   double ComputeMeanObservationsPerRegImage() const;
   double ComputeMeanReprojectionError() const;
-
-  // If Non-SVP camera is enabled, compute thier closest SVP camera models using
-  // min and max working distances.
-  void ComputeClosestSvpCamerasMinMaxDistance(
-      const double min_working_distance, const double max_working_distance);
-
-  // If this is a non-SVP camera, then compute the closest SVP camera model out
-  // of it
-  // @param min_working_distance        approximate minimun distance from the
-  // target scene
-  // @param max_working_distance        approximate maximum distance from the
-  // target scene
-  class Camera GetClosestSvpCameraModelMinMaxDistance(
-      const class Camera& non_svp_camera, const double min_working_distance,
-      const double max_working_distance) const;
 
   // Read data from text or binary file. Prefer binary data if it exists.
   void Read(const std::string& path);
@@ -560,6 +548,10 @@ const EIGEN_STL_UMAP(point3D_t, Point3D) & Reconstruction::Points3D() const {
 const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
 Reconstruction::ImagePairs() const {
   return image_pair_stats_;
+}
+
+EIGEN_STL_UMAP(camera_t, class Camera) & Reconstruction::CamerasClosestSvp() {
+  return cameras_closest_svp_;
 }
 
 const EIGEN_STL_UMAP(camera_t, class Camera) &

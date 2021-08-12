@@ -34,11 +34,15 @@
 #include <array>
 #include <fstream>
 
+#include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
+#include "base/cost_functions.h"
 #include "base/projection.h"
 #include "base/triangulation.h"
 #include "estimators/pose.h"
 #include "util/bitmap.h"
 #include "util/misc.h"
+#include "util/random.h"
 
 namespace colmap {
 namespace {
@@ -691,10 +695,11 @@ bool IncrementalMapper::AdjustGlobalBundle(
   bool pose_center_prior_usage_status =
       ba_options.use_pose_center_prior && (reg_image_ids.size() > 2);
 
-  // Non-SVP camera model can only be used when the Non-SVP camera is enabled and
-  // its usage status is set to true.
+  // Non-SVP camera model can only be used when the Non-SVP camera is enabled
+  // and its usage status is set to true.
   bool non_svp_camera_model_usage_status =
-      reconstruction_->IsNonSvpCameraModelEnabled() && reconstruction_->NonSvpCameraModelUsageStatus();
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      reconstruction_->NonSvpCameraModelUsageStatus();
 
   if (pose_center_prior_usage_status) {
     // Estimate similarity transform between current SFM camera centers
@@ -869,6 +874,16 @@ bool IncrementalMapper::EstimateSimilarityTransformToPoseCenterPriors(
   } else {
     *tform = SimilarityTransform3(report.model);
     return true;
+  }
+}
+
+void IncrementalMapper::ComputeClosestSvpCamerasMinMaxDistance(
+    const double min_working_distance, const double max_working_distance) {
+  reconstruction_->CamerasClosestSvp().clear();
+  for (const auto& camera : reconstruction_->Cameras()) {
+    class Camera camera_svp = GetClosestSvpCameraModelMinMaxDistance(
+        camera.second, min_working_distance, max_working_distance);
+    reconstruction_->CamerasClosestSvp().emplace(camera.first, camera_svp);
   }
 }
 
@@ -1274,6 +1289,66 @@ bool IncrementalMapper::EstimateInitialTwoViewGeometry(
   }
 
   return false;
+}
+
+class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
+    const class Camera& non_svp_camera, const double min_working_distance,
+    const double max_working_distance) const {
+  CHECK(non_svp_camera.NonSvpModelId() != kInvalidCameraNonSvpModelId)
+      << "This is not a Non-SVP camera";
+  class Camera target_camera;
+  target_camera.SetWidth(non_svp_camera.Width());
+  target_camera.SetHeight(non_svp_camera.Height());
+  target_camera.SetModelId(non_svp_camera.ModelId());
+  target_camera.SetParams(non_svp_camera.Params());
+  target_camera.SetCameraId(non_svp_camera.CameraId());
+  target_camera.SetPriorFocalLength(non_svp_camera.HasPriorFocalLength());
+
+  // Sample 2D-3D correspondences for optimization
+  const size_t kNumSamples = 200;
+  std::vector<Eigen::Vector2d> points2D(kNumSamples);
+  std::vector<Eigen::Vector3d> points3D(kNumSamples);
+  const double width = static_cast<double>(target_camera.Width());
+  const double height = static_cast<double>(target_camera.Height());
+  for (size_t i = 0; i < kNumSamples; i++) {
+    const double depth = RandomReal(min_working_distance, max_working_distance);
+    Eigen::Vector2d image_point(RandomReal(0.5, width - 0.5),
+                                RandomReal(0.5, height - 0.5));
+    Eigen::Vector3d world_point =
+        non_svp_camera.ImageToWorldPointNonSvp(image_point, depth);
+    points2D[i] = image_point;
+    points3D[i] = world_point;
+  }
+  ceres::Problem problem;
+  ceres::Solver::Summary summary;
+  ceres::Solver::Options solver_options;
+  double* camera_params_data = target_camera.ParamsData();
+
+  for (size_t i = 0; i < kNumSamples; i++) {
+    const Eigen::Vector2d& point2D = points2D[i];
+    const Eigen::Vector3d& point3D = points3D[i];
+    ceres::CostFunction* cost_function = nullptr;
+    switch (target_camera.ModelId()) {
+#define CAMERA_MODEL_CASE(CameraModel)                                        \
+  case CameraModel::kModelId:                                                 \
+    cost_function = OptimizeTargetSvpCameraCostFunction<CameraModel>::Create( \
+        point2D, point3D);                                                    \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+    problem.AddResidualBlock(cost_function, nullptr, camera_params_data);
+  }
+  solver_options.minimizer_progress_to_stdout = false;
+  ceres::Solve(solver_options, &problem, &summary);
+  // if optimization failed, use the original parameters
+  if (!summary.IsSolutionUsable() ||
+      summary.termination_type == ceres::TerminationType::NO_CONVERGENCE) {
+    target_camera.SetParams(non_svp_camera.Params());
+  }
+  return target_camera;
 }
 
 }  // namespace colmap
