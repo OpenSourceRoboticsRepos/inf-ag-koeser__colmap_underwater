@@ -325,36 +325,62 @@ class RelativePoseCostFunction {
   const double y2_;
 };
 
-// Cost function for computing a target SVP camera parameters given a non-SVP
-// camera. The target SVP camera parameters should be the best approximation of
-// the non-SVP camera. The residual term is the reprojection error
+// Standard bundle adjustment cost function for camera parameters only.
+// Camera poses and points are constant
 template <typename CameraModel>
-class OptimizeTargetSvpCameraCostFunction {
+class BundleAdjustmentConstantPoseConstantPoint3DCostFunction {
  public:
-  OptimizeTargetSvpCameraCostFunction(const Eigen::Vector2d& point2D,
-                                      const Eigen::Vector3d& point3D)
+  BundleAdjustmentConstantPoseConstantPoint3DCostFunction(
+      const Eigen::Vector2d& point2D, const Eigen::Vector3d& point3D,
+      const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec)
       : observed_x_(point2D(0)),
         observed_y_(point2D(1)),
         point3D_x_(point3D(0)),
         point3D_y_(point3D(1)),
-        point3D_z_(point3D(2)) {}
+        point3D_z_(point3D(2)),
+        qw_(qvec(0)),
+        qx_(qvec(1)),
+        qy_(qvec(2)),
+        qz_(qvec(3)),
+        tx_(tvec(0)),
+        ty_(tvec(1)),
+        tz_(tvec(2)) {}
   static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
-                                     const Eigen::Vector3d& point3D) {
+                                     const Eigen::Vector3d& point3D,
+                                     const Eigen::Vector4d& qvec,
+                                     const Eigen::Vector3d& tvec) {
     return (new ceres::AutoDiffCostFunction<
-            OptimizeTargetSvpCameraCostFunction<CameraModel>, 2,
-            CameraModel::kNumParams>(
-        new OptimizeTargetSvpCameraCostFunction(point2D, point3D)));
+            BundleAdjustmentConstantPoseConstantPoint3DCostFunction<
+                CameraModel>,
+            2, CameraModel::kNumParams>(
+        new BundleAdjustmentConstantPoseConstantPoint3DCostFunction(
+            point2D, point3D, qvec, tvec)));
   }
 
   template <typename T>
   bool operator()(const T* const camera_params, T* residuals) const {
-    const T point3D[2] = {T(point3D_x_) / T(point3D_z_),
-                          T(point3D_y_) / T(point3D_z_)};
-    T projection[2];
-    CameraModel::WorldToImage(camera_params, point3D[0], point3D[1],
-                              &projection[0], &projection[1]);
-    residuals[0] = projection[0] - T(observed_x_);
-    residuals[1] = projection[1] - T(observed_y_);
+    const T qvec[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+
+    const T point3D[3] = {T(point3D_x_), T(point3D_y_), T(point3D_z_)};
+
+    // Rotate and translate.
+    T projection[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, projection);
+    projection[0] += T(tx_);
+    projection[1] += T(ty_);
+    projection[2] += T(tz_);
+
+    // Project to image plane.
+    projection[0] /= projection[2];
+    projection[1] /= projection[2];
+
+    // Distort and transform to pixel space.
+    CameraModel::WorldToImage(camera_params, projection[0], projection[1],
+                              &residuals[0], &residuals[1]);
+
+    // Re-projection error.
+    residuals[0] -= T(observed_x_);
+    residuals[1] -= T(observed_y_);
 
     return true;
   }
@@ -365,6 +391,13 @@ class OptimizeTargetSvpCameraCostFunction {
   const double point3D_x_;
   const double point3D_y_;
   const double point3D_z_;
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
 };
 
 // Standard bundle adjustment cost function for
@@ -749,17 +782,15 @@ class PoseCenterConstraintCostFunction {
         weight_y_(weight(1)),
         weight_z_(weight(2)) {}
 
-  static ceres::CostFunction* Create(
-      const Eigen::Vector3d& pose_center,
-      const Eigen::Vector3d& weight) {
+  static ceres::CostFunction* Create(const Eigen::Vector3d& pose_center,
+                                     const Eigen::Vector3d& weight) {
     return (new ceres::AutoDiffCostFunction<PoseCenterConstraintCostFunction, 3,
                                             4, 3>(
         new PoseCenterConstraintCostFunction(pose_center, weight)));
   }
 
   template <typename T>
-  bool operator()(const T* const qvec,
-                  const T* const tvec,
+  bool operator()(const T* const qvec, const T* const tvec,
                   T* residuals) const {
     const T qvec_c2w[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
     T pose_center[3];

@@ -195,20 +195,24 @@ BOOST_AUTO_TEST_CASE(TestOptimizeTargetSvpCameraCostFunction) {
       0.0004585327547922456, 0.0001801356854219933};
   std::vector<double> non_svp_params = {0.0,   0.0,   0.0,   0.05,
                                         0.007, 1.003, 1.523, 1.333};
+  const Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
+  const Eigen::Vector3d tvec(0.0, 0.0, 0.0);
+
   const double depth = 1.3;
   Eigen::Vector2d point2D(540.0, 620.0);
   Eigen::Vector3d point3D;
   DoubleLayerSphericalRefractiveInterface::ImageToWorldPoint<OpenCVCameraModel>(
       non_svp_params.data(), camera_params.data(), point2D(0), point2D(1),
       depth, &point3D);
+
   ceres::CostFunction* cost_function =
-      OptimizeTargetSvpCameraCostFunction<OpenCVCameraModel>::Create(point2D,
-                                                                     point3D);
+      BundleAdjustmentConstantPoseConstantPoint3DCostFunction<
+          OpenCVCameraModel>::Create(point2D, point3D, qvec, tvec);
 
   double residuals[2];
   double* camera_params_data = camera_params.data();
   const double* parameters[1] = {camera_params_data};
-  BOOST_CHECK(cost_function->Evaluate(parameters, residuals, nullptr ));
+  BOOST_CHECK(cost_function->Evaluate(parameters, residuals, nullptr));
   BOOST_CHECK_EQUAL(residuals[0], 0.0);
   BOOST_CHECK_EQUAL(residuals[1], 0.0);
 }

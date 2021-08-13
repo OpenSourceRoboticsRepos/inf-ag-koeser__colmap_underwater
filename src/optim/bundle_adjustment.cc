@@ -496,7 +496,8 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     ceres::CostFunction* cost_function =
         PoseCenterConstraintCostFunction::Create(image.TvecPrior(),
                                                  pose_center_prior_weight);
-    problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
+    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                               tvec_data);
   }
 
   if (num_observations > 0) {
@@ -784,10 +785,11 @@ void BundleAdjusterOptimizeClosestSvpCameras::AddImageToProblem(
 
     ceres::CostFunction* cost_function = nullptr;
     switch (camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    cost_function = OptimizeTargetSvpCameraCostFunction<CameraModel>::Create( \
-        point2D.XY(), point3D.XYZ());                                         \
+#define CAMERA_MODEL_CASE(CameraModel)                                       \
+  case CameraModel::kModelId:                                                \
+    cost_function = BundleAdjustmentConstantPoseConstantPoint3DCostFunction< \
+        CameraModel>::Create(point2D.XY(), point3D.XYZ(), image.Qvec(),      \
+                             image.Tvec());                                  \
     break;
 
       CAMERA_MODEL_SWITCH_CASES

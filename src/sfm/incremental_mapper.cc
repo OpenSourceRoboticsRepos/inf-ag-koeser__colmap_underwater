@@ -887,12 +887,12 @@ void IncrementalMapper::ComputeClosestSvpCamerasMinMaxDistance(
   }
 }
 
-void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction(){
+void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction() {
   CHECK(!reconstruction_->CamerasClosestSvp().empty());
 
-  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();  
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
 
-  if(reg_image_ids.size() < 2){
+  if (reg_image_ids.size() < 2) {
     std::cout << "ERROR: Need at least two views." << std::endl;
     return;
   }
@@ -904,12 +904,13 @@ void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction(){
   ba_options.solver_options.minimizer_progress_to_stdout = true;
 
   BundleAdjustmentConfig ba_config;
-  for(const image_t image_id : reg_image_ids){
+  for (const image_t image_id : reg_image_ids) {
     ba_config.AddImage(image_id);
   }
-  
+
   // Run bundle adjustment for optimization of closest svp cameras
-  BundleAdjusterOptimizeClosestSvpCameras bundle_adjuster_closest_svp(ba_options, ba_config);
+  BundleAdjusterOptimizeClosestSvpCameras bundle_adjuster_closest_svp(
+      ba_options, ba_config);
   bundle_adjuster_closest_svp.Solve(reconstruction_);
 }
 
@@ -1336,6 +1337,10 @@ class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
   std::vector<Eigen::Vector3d> points3D(kNumSamples);
   const double width = static_cast<double>(target_camera.Width());
   const double height = static_cast<double>(target_camera.Height());
+
+  const Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
+  const Eigen::Vector3d tvec(0.0, 0.0, 0.0);
+
   for (size_t i = 0; i < kNumSamples; i++) {
     const double depth = RandomReal(min_working_distance, max_working_distance);
     Eigen::Vector2d image_point(RandomReal(0.5, width - 0.5),
@@ -1355,10 +1360,10 @@ class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
     const Eigen::Vector3d& point3D = points3D[i];
     ceres::CostFunction* cost_function = nullptr;
     switch (target_camera.ModelId()) {
-#define CAMERA_MODEL_CASE(CameraModel)                                        \
-  case CameraModel::kModelId:                                                 \
-    cost_function = OptimizeTargetSvpCameraCostFunction<CameraModel>::Create( \
-        point2D, point3D);                                                    \
+#define CAMERA_MODEL_CASE(CameraModel)                                       \
+  case CameraModel::kModelId:                                                \
+    cost_function = BundleAdjustmentConstantPoseConstantPoint3DCostFunction< \
+        CameraModel>::Create(point2D, point3D, qvec, tvec);                  \
     break;
 
       CAMERA_MODEL_SWITCH_CASES

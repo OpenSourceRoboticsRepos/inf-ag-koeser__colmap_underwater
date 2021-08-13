@@ -578,6 +578,12 @@ void IncrementalMapperController::Reconstruct(
             IterativeGlobalRefinement(*options_, &mapper);
             ba_prev_num_points = reconstruction.NumPoints3D();
             ba_prev_num_reg_images = reconstruction.NumRegImages();
+
+            // After global refinement, update closest svp cameras.
+            if (init_mapper_options.enable_non_svp_camera_model &&
+                reconstruction.NonSvpCameraModelUsageStatus()) {
+              mapper.ComputeClosestSvpCamerasFromReconstruction();
+            }
           }
 
           if (options_->extract_colors) {
