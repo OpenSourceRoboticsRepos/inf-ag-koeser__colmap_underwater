@@ -582,6 +582,8 @@ void IncrementalMapperController::Reconstruct(
             // After global refinement, update closest svp cameras.
             if (init_mapper_options.enable_non_svp_camera_model &&
                 reconstruction.NonSvpCameraModelUsageStatus()) {
+              PrintHeading1(
+                  StringPrintf("Iterative updating closest SVP cameras"));
               mapper.ComputeClosestSvpCamerasFromReconstruction();
             }
           }
