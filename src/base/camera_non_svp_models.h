@@ -155,6 +155,8 @@ static const int kInvalidCameraNonSvpModelId = -1;
                                 FOVCameraModel)                          \
   CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
                                 ThinPrismFisheyeCameraModel)             \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerSphericalRefractiveInterface, \
+                                OpenCV3RadialCameraModel)                \
   CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
                                 SimplePinholeCameraModel)                \
   CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
@@ -176,7 +178,9 @@ static const int kInvalidCameraNonSvpModelId = -1;
   CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
                                 FOVCameraModel)                          \
   CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
-                                ThinPrismFisheyeCameraModel)
+                                ThinPrismFisheyeCameraModel)             \
+  CAMERA_COMBINATION_MODEL_CASE(DoubleLayerPlanarRefractiveInterface,    \
+                                OpenCV3RadialCameraModel)
 #endif
 
 #ifndef CAMERA_NON_SVP_MODEL_SWITCH_CASES
@@ -647,7 +651,6 @@ void CameraNonSvpModelWorldToImage(const int model_id,
                                    const std::vector<double>& non_svp_params,
                                    const Eigen::Vector3d& world_point,
                                    double* x, double* y) {
-                                     
 #define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)    \
   if (model_id == CameraModel::kModelId &&                               \
       non_svp_model_id == CameraNonSvpModel::kNonSvpModelId) {           \

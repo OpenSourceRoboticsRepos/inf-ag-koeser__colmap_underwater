@@ -216,3 +216,9 @@ BOOST_AUTO_TEST_CASE(TestThinPrismFisheye) {
                                 0.001,   0.02,    -0.02,   0.001};
   TestModel<ThinPrismFisheyeCameraModel>(params);
 }
+
+BOOST_AUTO_TEST_CASE(TestOpenCV3RadialCameraModel) {
+  std::vector<double> params = {651.123, 655.123, 386.123, 511.123, -0.471,
+                                0.223,   -0.001,  0.001,   0.005};
+  TestModel<OpenCV3RadialCameraModel>(params);
+}
