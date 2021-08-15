@@ -30,9 +30,11 @@
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 #include <iostream>
 
-#include "base/camera.h"
+#include <Eigen/Dense>
+
 #include "util/logging.h"
 #include "util/misc.h"
+#include "util/math.h"
 
 using namespace colmap;
 
@@ -40,10 +42,13 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  Eigen::Vector2d pos1(577921.49, 6036016.45);
-  Eigen::Vector2d pos2(577921.03, 6036016.45);
+  
+  double w2 = 2560 / 2.0;
+  double fov = 90;
+  double fov2 = fov / 2.0;
 
-  double d = (pos1 - pos2).norm();
+  double f = w2 / tan(colmap::DegToRad(fov2));
 
-  std::cout << "d : " << d << "\n";
+  std::cout << "f: " << f << std::endl;
+
 }

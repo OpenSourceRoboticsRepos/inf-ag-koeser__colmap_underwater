@@ -207,6 +207,9 @@ class Reconstruction {
   // Apply the 3D similarity transformation to all images and points.
   void Transform(const SimilarityTransform3& tform);
 
+  // Apply the 3D similarity transformation to registered images and points.
+  void TransformRegisteredImages(const SimilarityTransform3& tform);
+
   // Creates a cropped reconstruction using the input bounds as corner points
   // of the bounding box containing the included 3D points of the new
   // reconstruction. Only the cameras and images of the included points are

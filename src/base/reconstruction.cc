@@ -432,6 +432,17 @@ void Reconstruction::Transform(const SimilarityTransform3& tform) {
   }
 }
 
+void Reconstruction::TransformRegisteredImages(
+    const SimilarityTransform3& tform) {
+  for (const image_t image_id : reg_image_ids_) {
+    class Image& image = images_.at(image_id);
+    tform.TransformPose(&image.Qvec(), &image.Tvec());
+  }
+   for (auto& point3D : points3D_) {
+    tform.TransformPoint(&point3D.second.XYZ());
+  }
+}
+
 Reconstruction Reconstruction::Crop(
     const std::pair<Eigen::Vector3d, Eigen::Vector3d>& bbox) const {
   // add all cameras and images. Only the registered images will be used.

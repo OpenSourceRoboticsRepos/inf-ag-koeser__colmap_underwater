@@ -701,16 +701,16 @@ bool IncrementalMapper::AdjustGlobalBundle(
       reconstruction_->IsNonSvpCameraModelEnabled() &&
       reconstruction_->NonSvpCameraModelUsageStatus();
 
-  if (pose_center_prior_usage_status) {
-    // Estimate similarity transform between current SFM camera centers
-    // topose center priors and then apply similarity transform.
-    SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
-                               Eigen::Vector3d::Zero());
-    bool good = EstimateSimilarityTransformToPoseCenterPriors(&tform);
-    if (good) {
-      reconstruction_->Transform(tform);
-    }
-  }
+  // if (pose_center_prior_usage_status) {
+  //   // Estimate similarity transform between current SFM camera centers
+  //   // topose center priors and then apply similarity transform.
+  //   SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
+  //                              Eigen::Vector3d::Zero());
+  //   bool good = EstimateSimilarityTransformToPoseCenterPriors(&tform);
+  //   if (good) {
+  //     reconstruction_->Transform(tform);
+  //   }
+  // }
 
   // Avoid degeneracies in bundle adjustment.
   reconstruction_->FilterObservationsWithNegativeDepth();
