@@ -122,7 +122,7 @@ void TestModel(const std::vector<double>& non_svp_params,
 
   for (double x = -0.5; x <= 0.5; x += 0.1) {
     for (double y = -0.5; y <= 0.5; y += 0.1) {
-      for (double z = 0.5; z <= 1.5; z += 0.1) {
+      for (double z = 0.5; z <= 5.5; z += 0.2) {
         Eigen::Vector3d world_point(x, y, z);
         TestWorldToImageToWorld<CameraNonSvpModel, CameraModel>(
             non_svp_params, camera_params, world_point);

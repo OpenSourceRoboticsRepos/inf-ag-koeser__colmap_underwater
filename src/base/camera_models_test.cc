@@ -130,25 +130,53 @@ void TestModel(const std::vector<double>& params) {
                                        params[pp_idxs.at(1)]);
 }
 
+template <typename CameraModel>
+void TestModelProjectionRobust(const std::vector<double>& params) {
+  for (double u = -1.0; u <= 1.0; u += 0.2) {
+    for (double v = -1.0; v <= 1.0; v += 0.2) {
+      TestWorldToImageToWorld<CameraModel>(params, u, v);
+    }
+  }
+
+  for (double x = 0; x <= 5568; x += 50) {
+    for (double y = 0; y <= 4176; y += 50) {
+      TestImageToWorldToImage<CameraModel>(params, x, y);
+    }
+  }
+
+  const auto pp_idxs = CameraModel::principal_point_idxs;
+  TestImageToWorldToImage<CameraModel>(params, params[pp_idxs.at(0)],
+                                       params[pp_idxs.at(1)]);
+}
+
 BOOST_AUTO_TEST_CASE(TestSimplePinhole) {
   std::vector<double> params = {655.123, 386.123, 511.123};
+  std::vector<double> params2 = {2465.484, 2790.172, 2108.726};
   TestModel<SimplePinholeCameraModel>(params);
+  TestModelProjectionRobust<SimplePinholeCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestPinhole) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123};
+  std::vector<double> params2 = {2465.484, 2464.917, 2790.172, 2108.726};
   TestModel<PinholeCameraModel>(params);
+  TestModelProjectionRobust<PinholeCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestSimpleRadial) {
   std::vector<double> params = {651.123, 386.123, 511.123, 0};
+  std::vector<double> params2 = {2465.484, 2790.172, 2108.726, 0};
   TestModel<SimpleRadialCameraModel>(params);
   params[3] = 0.1;
   TestModel<SimpleRadialCameraModel>(params);
+  TestModelProjectionRobust<SimpleRadialCameraModel>(params2);
+  params2[3] = 0.471;
+  TestModelProjectionRobust<SimpleRadialCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestRadial) {
   std::vector<double> params = {651.123, 386.123, 511.123, 0, 0};
+  std::vector<double> params2 = {2465.484, 2790.172, 2108.726, -0.233, 0.065};
   TestModel<RadialCameraModel>(params);
   params[3] = 0.1;
   TestModel<RadialCameraModel>(params);
@@ -156,25 +184,42 @@ BOOST_AUTO_TEST_CASE(TestRadial) {
   TestModel<RadialCameraModel>(params);
   params[4] = 0.03;
   TestModel<RadialCameraModel>(params);
+  TestModelProjectionRobust<RadialCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestOpenCV) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123,
                                 -0.471,  0.223,   -0.001,  0.001};
+  std::vector<double> params2 = {2465.484,
+                                 2464.917,
+                                 2790.172,
+                                 2108.726,
+                                 -0.233072717236466,
+                                 0.065022474710061,
+                                 1.008118149931866e-06,
+                                 -2.863880315774651e-05};
   TestModel<OpenCVCameraModel>(params);
+  TestModelProjectionRobust<OpenCVCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestOpenCVFisheye) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123,
                                 -0.471,  0.223,   -0.001,  0.001};
+  std::vector<double> params2 = {2465.484, 2464.917, 2790.172, 2108.726,
+                                 -0.471,   0.223,    -0.001,   0.001};
   TestModel<OpenCVFisheyeCameraModel>(params);
+  TestModelProjectionRobust<OpenCVFisheyeCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestFullOpenCV) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123,
                                 -0.471,  0.223,   -0.001,  0.001,
                                 0.001,   0.02,    -0.02,   0.001};
+  std::vector<double> params2 = {2465.484, 2464.917, 2790.172, 2108.726,
+                                 -0.471,   0.223,    -0.001,   0.001,
+                                 0.001,    0.02,     -0.02,    0.001};
   TestModel<FullOpenCVCameraModel>(params);
+  TestModelProjectionRobust<FullOpenCVCameraModel>(params2);
 }
 
 BOOST_AUTO_TEST_CASE(TestFOV) {
@@ -220,5 +265,17 @@ BOOST_AUTO_TEST_CASE(TestThinPrismFisheye) {
 BOOST_AUTO_TEST_CASE(TestOpenCV3RadialCameraModel) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123, -0.471,
                                 0.223,   -0.001,  0.001,   0.005};
+  std::vector<double> params2 = {
+      2465.484,
+      2464.917,
+      2790.172,
+      2108.726,
+      0.233072717236466,
+      0.065022474710061,
+      1.008118149931866e-06,
+      -2.863880315774651e-05,
+      -0.009475291455515,
+  };
   TestModel<OpenCV3RadialCameraModel>(params);
+  TestModelProjectionRobust<OpenCV3RadialCameraModel>(params2);
 }
