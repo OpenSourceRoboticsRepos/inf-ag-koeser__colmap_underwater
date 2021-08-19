@@ -61,6 +61,13 @@ int GPSCamTrans(int argc, char** argv) {
   std::cout << "Rotation:" << tform.Rotation() << std::endl;
   std::cout << "translation:" << tform.Translation() << std::endl;
   std::cout << "Scale:" << tform.Scale() << std::endl;
+
+  PrintHeading1("Sim3 Transform");
+  
+  reconstruction.Transform(tform);
+
+  
+  reconstruction.WriteText(output_path);
   return 0;
 }
 
