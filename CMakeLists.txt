@@ -142,7 +142,7 @@ if(CGAL_FOUND)
 endif()
 
 if(GDAL_ENABLED)
-    find_package(GDAL QUIET)
+    find_package(GDAL 3 QUIET)
     if(GDAL_FOUND)
         message(STATUS "Found GDAL")
         message(STATUS "  Version: ${GDAL_VERSION}")
