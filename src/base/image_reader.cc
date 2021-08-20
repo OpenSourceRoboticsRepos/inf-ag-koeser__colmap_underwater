@@ -36,6 +36,7 @@
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
 #include "util/misc.h"
+#include "util/geo_conversion.cc"
 
 
 namespace colmap {
@@ -302,9 +303,20 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 
       auto csv_values = CSVToVector<std::string>(csv);
 
-      image->TvecPrior(0) = atof(csv_values.at(iter_lat).c_str());
-      image->TvecPrior(1) = atof(csv_values.at(iter_long).c_str());
-      image->TvecPrior(2) = atof(csv_values.at(iter_alt).c_str());
+
+      auto latitude = atof(csv_values.at(iter_lat).c_str());
+      auto longitude = atof(csv_values.at(iter_long).c_str());
+      auto altitude = atof(csv_values.at(iter_alt).c_str());
+
+      GeoConversion geo_conversion; // todo set zone
+      int utm_zone = geo_conversion.ComputeUTMZone(longitude);
+      geo_conversion.SetUTMZone(utm_zone);
+      auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, altitude);
+
+      image->TvecPrior(0) = position_utm.x();
+      image->TvecPrior(1) = position_utm.y();
+      image->TvecPrior(2) = position_utm.z();
+
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
           !bitmap->ExifLongitude(&image->TvecPrior(1)) ||
