@@ -284,7 +284,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       auto csv_header_values = CSVToVector<std::string>(csv_header);
       auto iter_long = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "longitude"));
       auto iter_lat  = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "latitude"));
-      auto iter_alt = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "altitude"));
+      auto iter_depth = std::distance(csv_header_values.begin(), std::find(csv_header_values.begin(), csv_header_values.end(), "depth"));
       // TODO check if existent
 
       getline(fileStream, csv);
@@ -294,15 +294,15 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 
       auto latitude = atof(csv_values.at(iter_lat).c_str());
       auto longitude = atof(csv_values.at(iter_long).c_str());
-      auto altitude = atof(csv_values.at(iter_alt).c_str());
+      auto depth = atof(csv_values.at(iter_depth).c_str());
 
       GeoConversion geo_conversion; // todo set zone
       int utm_zone = geo_conversion.ComputeUTMZone(longitude);
       geo_conversion.SetUTMZone(utm_zone);
-      auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, altitude);
+      auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
 
-      image->TvecPrior(0) = position_utm.x();
-      image->TvecPrior(1) = position_utm.y();
+      image->TvecPrior(0) = position_utm.y();
+      image->TvecPrior(1) = position_utm.x();
       image->TvecPrior(2) = position_utm.z();
 
     } else {
