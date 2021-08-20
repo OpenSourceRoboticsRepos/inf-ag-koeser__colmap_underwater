@@ -339,15 +339,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // roll: rotation around x-axis
       // Rotation matrix is computed as: R = Rz * Ry * Rx
 
-      const Eigen::Matrix3d Rx =
-          Eigen::AngleAxisd(roll, Eigen::Vector3d::UnitX()).toRotationMatrix();
-      const Eigen::Matrix3d Ry =
-          Eigen::AngleAxisd(pitch, Eigen::Vector3d::UnitY()).toRotationMatrix();
-      const Eigen::Matrix3d Rz =
-          Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
-
-      const Eigen::Matrix3d R = Rz * Ry * Rx;
-
+      Eigen::Matrix3d R = EulerAnglesToRotationMatrix(roll, pitch, yaw);
       const Eigen::Vector4d qvec_piror = RotationMatrixToQuaternion(R);
       image->QvecPrior() = qvec_piror;
 
