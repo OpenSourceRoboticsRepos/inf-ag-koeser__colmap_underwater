@@ -32,6 +32,8 @@
 
 #include <Eigen/Dense>
 
+#include "util/geo_conversion.h"
+
 #include "util/logging.h"
 #include "util/misc.h"
 #include "util/math.h"
@@ -42,13 +44,17 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  
-  double w2 = 2560 / 2.0;
-  double fov = 90;
-  double fov2 = fov / 2.0;
+  double latitude = 54.443025;
+  double longitude = 10.200404;
+  double depth = 7.106475;
+  GeoConversion geo_conversion;
+  int utm_zone = geo_conversion.ComputeUTMZone(longitude);
+  geo_conversion.SetUTMZone(utm_zone);
+  auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
 
-  double f = w2 / tan(colmap::DegToRad(fov2));
+  std::cout << "North: " << position_utm.y() << std::endl;
+  std::cout << "East: " << position_utm.x() << std::endl;
+  std::cout << "Down: " << position_utm.z() << std::endl;
 
-  std::cout << "f: " << f << std::endl;
 
 }

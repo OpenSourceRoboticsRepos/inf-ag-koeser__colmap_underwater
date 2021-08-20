@@ -324,6 +324,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // Converting Lat,Long to UTM coordinate system.
       // image->TvecPrior(0) = UTM_northing (utm.y)
       // image->TvecPrior(1) = UTM_easting (utm.x)
+      // image->TvecPrior(2) = depth or (AVERAGE_WATER_DEPTH - altitude)
       GeoConversion geo_conversion;  // todo set zone
       int utm_zone = geo_conversion.ComputeUTMZone(longitude);
       geo_conversion.SetUTMZone(utm_zone);
