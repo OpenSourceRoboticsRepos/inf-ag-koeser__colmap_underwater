@@ -190,14 +190,8 @@ BOOST_AUTO_TEST_CASE(TestRadial) {
 BOOST_AUTO_TEST_CASE(TestOpenCV) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123,
                                 -0.471,  0.223,   -0.001,  0.001};
-  std::vector<double> params2 = {2465.484,
-                                 2464.917,
-                                 2790.172,
-                                 2108.726,
-                                 -0.233072717236466,
-                                 0.065022474710061,
-                                 1.008118149931866e-06,
-                                 -2.863880315774651e-05};
+  std::vector<double> params2 = {2465.484, 2464.917, 2790.172,  2108.726,
+                                 -0.233,   0.065,    1.008e-06, -2.864e-05};
   TestModel<OpenCVCameraModel>(params);
   TestModelProjectionRobust<OpenCVCameraModel>(params2);
 }
@@ -266,15 +260,8 @@ BOOST_AUTO_TEST_CASE(TestOpenCV3RadialCameraModel) {
   std::vector<double> params = {651.123, 655.123, 386.123, 511.123, -0.471,
                                 0.223,   -0.001,  0.001,   0.005};
   std::vector<double> params2 = {
-      2465.484,
-      2464.917,
-      2790.172,
-      2108.726,
-      0.233072717236466,
-      0.065022474710061,
-      1.008118149931866e-06,
-      -2.863880315774651e-05,
-      -0.009475291455515,
+      2465.484, 2464.917,  2790.172,   2108.726, 0.233,
+      0.065,    1.008e-06, -2.864e-05, -0.009,
   };
   TestModel<OpenCV3RadialCameraModel>(params);
   TestModelProjectionRobust<OpenCV3RadialCameraModel>(params2);
