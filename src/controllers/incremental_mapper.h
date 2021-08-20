@@ -73,6 +73,9 @@ struct IncrementalMapperOptions {
   // Whether to extract colors for reconstructed points.
   bool extract_colors = true;
 
+  // Whether to enable Non-Single-View-Point camera parameters.
+  bool enable_non_svp_camera_model = false;
+
   // The number of threads to use during reconstruction.
   int num_threads = -1;
 
@@ -85,9 +88,6 @@ struct IncrementalMapperOptions {
   bool ba_refine_focal_length = true;
   bool ba_refine_principal_point = false;
   bool ba_refine_extra_params = true;
-
-  // Whether to enable Non-Single-View-Point camera parameters. 
-  bool ba_enable_non_svp_camera_model = false;
 
   // The minimum number of residuals per bundle adjustment problem to
   // enable multi-threading solving of the problems.
@@ -138,6 +138,14 @@ struct IncrementalMapperOptions {
 
   // If reconstruction is provided as input, fix the existing image poses.
   bool fix_existing_images = false;
+
+  // Whether to use pose center prior (requires GPS data).
+  bool ba_use_pose_center_prior = false;
+
+  // Pose center prior weight when using pose center prior constraint.
+  double ba_pose_center_prior_weight_x = 1.0;
+  double ba_pose_center_prior_weight_y = 1.0;
+  double ba_pose_center_prior_weight_z = 1.0;
 
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;

@@ -432,6 +432,17 @@ void Reconstruction::Transform(const SimilarityTransform3& tform) {
   }
 }
 
+void Reconstruction::TransformRegisteredImages(
+    const SimilarityTransform3& tform) {
+  for (const image_t image_id : reg_image_ids_) {
+    class Image& image = images_.at(image_id);
+    tform.TransformPose(&image.Qvec(), &image.Tvec());
+  }
+   for (auto& point3D : points3D_) {
+    tform.TransformPoint(&point3D.second.XYZ());
+  }
+}
+
 Reconstruction Reconstruction::Crop(
     const std::pair<Eigen::Vector3d, Eigen::Vector3d>& bbox) const {
   // add all cameras and images. Only the registered images will be used.
@@ -764,12 +775,26 @@ void Reconstruction::WriteText(const std::string& path) const {
   WriteCamerasText(JoinPaths(path, "cameras.txt"));
   WriteImagesText(JoinPaths(path, "images.txt"));
   WritePoints3DText(JoinPaths(path, "points3D.txt"));
+#ifdef LEGACY_ENABLED
+  const std::string legacy_path = path + "/legacy";
+  colmap::CreateDirIfNotExists(legacy_path);
+  WriteCamerasTextLegacy(JoinPaths(legacy_path, "cameras.txt"));
+  WriteImagesText(JoinPaths(legacy_path, "images.txt"));
+  WritePoints3DText(JoinPaths(legacy_path, "points3D.txt"));
+#endif
 }
 
 void Reconstruction::WriteBinary(const std::string& path) const {
   WriteCamerasBinary(JoinPaths(path, "cameras.bin"));
   WriteImagesBinary(JoinPaths(path, "images.bin"));
   WritePoints3DBinary(JoinPaths(path, "points3D.bin"));
+#ifdef LEGACY_ENABLED
+  const std::string legacy_path = path + "/legacy";
+  colmap::CreateDirIfNotExists(legacy_path);
+  WriteCamerasBinaryLegacy(JoinPaths(legacy_path, "cameras.bin"));
+  WriteImagesBinary(JoinPaths(legacy_path, "images.bin"));
+  WritePoints3DBinary(JoinPaths(legacy_path, "points3D.bin"));
+#endif
 }
 
 std::vector<PlyPoint> Reconstruction::ConvertToPLY() const {
@@ -1479,6 +1504,10 @@ size_t Reconstruction::FilterPoints3DWithLargeReprojectionError(
   // Number of filtered points.
   size_t num_filtered = 0;
 
+  // Get the Non-SVP camera model usage status
+  const bool use_closest_svp_camera =
+      enable_non_svp_camera_model_ && !non_svp_camera_model_usage_status_;
+
   for (const auto point3D_id : point3D_ids) {
     if (!ExistsPoint3D(point3D_id)) {
       continue;
@@ -1498,10 +1527,13 @@ size_t Reconstruction::FilterPoints3DWithLargeReprojectionError(
 
     for (const auto& track_el : point3D.Track().Elements()) {
       const class Image& image = Image(track_el.image_id);
-      const class Camera& camera = Camera(image.CameraId());
+      const class Camera& camera = use_closest_svp_camera
+                                       ? CameraClosestSvp(image.CameraId())
+                                       : Camera(image.CameraId());
       const Point2D& point2D = image.Point2D(track_el.point2D_idx);
       const double squared_reproj_error = CalculateSquaredReprojectionError(
-          point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera);
+          point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera,
+          non_svp_camera_model_usage_status_);
       if (squared_reproj_error > max_squared_reproj_error) {
         track_els_to_delete.push_back(track_el);
       } else {
@@ -1925,6 +1957,36 @@ void Reconstruction::WriteCamerasText(const std::string& path) const {
   }
 }
 
+void Reconstruction::WriteCamerasTextLegacy(const std::string& path) const {
+  std::ofstream file(path, std::ios::trunc);
+  CHECK(file.is_open()) << path;
+
+  // Ensure that we don't loose any precision by storing in text.
+  file.precision(17);
+
+  file << "# Camera list with one line of data per camera:" << std::endl;
+  file << "#   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[]" << std::endl;
+  file << "# Number of cameras: " << cameras_.size() << std::endl;
+
+  for (const auto& camera : cameras_) {
+    std::ostringstream line;
+
+    line << camera.first << " ";
+    line << camera.second.ModelName() << " ";
+    line << camera.second.Width() << " ";
+    line << camera.second.Height() << " ";
+
+    for (const double param : camera.second.Params()) {
+      line << param << " ";
+    }
+
+    std::string line_string = line.str();
+    line_string = line_string.substr(0, line_string.size() - 1);
+
+    file << line_string << std::endl;
+  }
+}
+
 void Reconstruction::WriteImagesText(const std::string& path) const {
   std::ofstream file(path, std::ios::trunc);
   CHECK(file.is_open()) << path;
@@ -2042,6 +2104,23 @@ void Reconstruction::WriteCamerasBinary(const std::string& path) const {
     }
     WriteBinaryLittleEndian<int>(&file, camera.second.NonSvpModelId());
     for (const double param : camera.second.NonSvpParams()) {
+      WriteBinaryLittleEndian<double>(&file, param);
+    }
+  }
+}
+
+void Reconstruction::WriteCamerasBinaryLegacy(const std::string& path) const {
+  std::ofstream file(path, std::ios::trunc | std::ios::binary);
+  CHECK(file.is_open()) << path;
+
+  WriteBinaryLittleEndian<uint64_t>(&file, cameras_.size());
+
+  for (const auto& camera : cameras_) {
+    WriteBinaryLittleEndian<camera_t>(&file, camera.first);
+    WriteBinaryLittleEndian<int>(&file, camera.second.ModelId());
+    WriteBinaryLittleEndian<uint64_t>(&file, camera.second.Width());
+    WriteBinaryLittleEndian<uint64_t>(&file, camera.second.Height());
+    for (const double param : camera.second.Params()) {
       WriteBinaryLittleEndian<double>(&file, param);
     }
   }

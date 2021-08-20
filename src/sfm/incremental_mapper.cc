@@ -34,11 +34,15 @@
 #include <array>
 #include <fstream>
 
+#include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
+#include "base/cost_functions.h"
 #include "base/projection.h"
 #include "base/triangulation.h"
 #include "estimators/pose.h"
 #include "util/bitmap.h"
 #include "util/misc.h"
+#include "util/random.h"
 
 namespace colmap {
 namespace {
@@ -273,10 +277,16 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
   init_image_pairs_.insert(pair_id);
 
   Image& image1 = reconstruction_->Image(image_id1);
-  const Camera& camera1 = reconstruction_->Camera(image1.CameraId());
+  const Camera& camera1 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image1.CameraId())
+          : reconstruction_->Camera(image1.CameraId());
 
   Image& image2 = reconstruction_->Image(image_id2);
-  const Camera& camera2 = reconstruction_->Camera(image2.CameraId());
+  const Camera& camera2 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image2.CameraId())
+          : reconstruction_->Camera(image2.CameraId());
 
   //////////////////////////////////////////////////////////////////////////////
   // Estimate two-view geometry
@@ -349,7 +359,9 @@ bool IncrementalMapper::RegisterNextImage(const Options& options,
   CHECK(options.Check());
 
   Image& image = reconstruction_->Image(image_id);
-  Camera& camera = reconstruction_->Camera(image.CameraId());
+  Camera& camera = options.enable_non_svp_camera_model
+                       ? reconstruction_->CameraClosestSvp(image.CameraId())
+                       : reconstruction_->Camera(image.CameraId());
 
   CHECK(!image.IsRegistered()) << "Image cannot be registered multiple times";
 
@@ -612,9 +624,7 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(image_id1);
       if (!options.fix_existing_images ||
           !existing_image_ids_.count(image_id2)) {
-        if(!ba_options.enable_non_svp_camera_model){
-          ba_config.SetConstantTvec(image_id2, {0});
-        }
+        ba_config.SetConstantTvec(image_id2, {0});
       }
     }
 
@@ -680,6 +690,28 @@ bool IncrementalMapper::AdjustGlobalBundle(
                                        "registered for global "
                                        "bundle-adjustment";
 
+  // Pose center prior constraint will only be used when there are at least
+  // 3 registered images.
+  bool pose_center_prior_usage_status =
+      ba_options.use_pose_center_prior && (reg_image_ids.size() > 2);
+
+  // Non-SVP camera model can only be used when the Non-SVP camera is enabled
+  // and its usage status is set to true.
+  bool non_svp_camera_model_usage_status =
+      reconstruction_->IsNonSvpCameraModelEnabled() &&
+      reconstruction_->NonSvpCameraModelUsageStatus();
+
+  // if (pose_center_prior_usage_status) {
+  //   // Estimate similarity transform between current SFM camera centers
+  //   // topose center priors and then apply similarity transform.
+  //   SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
+  //                              Eigen::Vector3d::Zero());
+  //   bool good = EstimateSimilarityTransformToPoseCenterPriors(&tform);
+  //   if (good) {
+  //     reconstruction_->Transform(tform);
+  //   }
+  // }
+
   // Avoid degeneracies in bundle adjustment.
   reconstruction_->FilterObservationsWithNegativeDepth();
 
@@ -699,10 +731,12 @@ bool IncrementalMapper::AdjustGlobalBundle(
   }
 
   // Fix 7-DOFs of the bundle adjustment problem.
-  ba_config.SetConstantPose(reg_image_ids[0]);
-  if (!options.fix_existing_images ||
-      !existing_image_ids_.count(reg_image_ids[1])) {
-    if(!ba_options.enable_non_svp_camera_model){
+  if (!pose_center_prior_usage_status && !non_svp_camera_model_usage_status) {
+    ba_config.SetConstantPose(reg_image_ids[0]);
+  }
+  if (!pose_center_prior_usage_status && !non_svp_camera_model_usage_status) {
+    if (!options.fix_existing_images ||
+        !existing_image_ids_.count(reg_image_ids[1])) {
       ba_config.SetConstantTvec(reg_image_ids[1], {0});
     }
   }
@@ -715,7 +749,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
 
   // Normalize scene for numerical stability and
   // to avoid large scale changes in viewer.
-  if(!ba_options.enable_non_svp_camera_model){
+  if (!pose_center_prior_usage_status && !non_svp_camera_model_usage_status) {
     reconstruction_->Normalize();
   }
 
@@ -805,6 +839,79 @@ const std::unordered_set<point3D_t>& IncrementalMapper::GetModifiedPoints3D() {
 
 void IncrementalMapper::ClearModifiedPoints3D() {
   triangulator_->ClearModifiedPoints3D();
+}
+
+bool IncrementalMapper::EstimateSimilarityTransformToPoseCenterPriors(
+    SimilarityTransform3* tform) {
+  // Collect current registered camera centers
+  std::vector<Eigen::Vector3d> camera_centers;
+  std::vector<Eigen::Vector3d> pose_center_priors;
+  const std::vector<image_t> reg_image_ids = reconstruction_->RegImageIds();
+
+  for (const image_t& image_id : reg_image_ids) {
+    const Image& image = reconstruction_->Image(image_id);
+    if (!image.HasTvecPrior()) continue;
+    Eigen::Vector3d camera_center = image.ProjectionCenter();
+    const Eigen::Vector3d& pose_center_prior = image.TvecPrior();
+    camera_centers.push_back(camera_center);
+    pose_center_priors.push_back(pose_center_prior);
+  }
+
+  const int min_num_inliers = 3;
+  if (pose_center_priors.size() < min_num_inliers) return false;
+
+  // Robustly estimate transformation using RANSAC.
+  RANSACOptions ransac_options;
+  ransac_options.max_error = 10;
+  LORANSAC<SimilarityTransformEstimator<3>, SimilarityTransformEstimator<3>>
+      loransac(ransac_options);
+
+  const auto report = loransac.Estimate(camera_centers, pose_center_priors);
+
+  if (report.support.num_inliers < min_num_inliers) {
+    bool res = tform->Estimate(camera_centers, pose_center_priors);
+    return res;
+  } else {
+    *tform = SimilarityTransform3(report.model);
+    return true;
+  }
+}
+
+void IncrementalMapper::ComputeClosestSvpCamerasMinMaxDistance(
+    const double min_working_distance, const double max_working_distance) {
+  reconstruction_->CamerasClosestSvp().clear();
+  for (const auto& camera : reconstruction_->Cameras()) {
+    class Camera camera_svp = GetClosestSvpCameraModelMinMaxDistance(
+        camera.second, min_working_distance, max_working_distance);
+    reconstruction_->CamerasClosestSvp().emplace(camera.first, camera_svp);
+  }
+}
+
+void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction() {
+  CHECK(!reconstruction_->CamerasClosestSvp().empty());
+
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
+
+  if (reg_image_ids.size() < 2) {
+    std::cout << "ERROR: Need at least two views." << std::endl;
+    return;
+  }
+
+  // Avoid degeneracies in bundle adjustment.
+  reconstruction_->FilterObservationsWithNegativeDepth();
+
+  BundleAdjustmentOptions ba_options;
+  ba_options.solver_options.minimizer_progress_to_stdout = true;
+
+  BundleAdjustmentConfig ba_config;
+  for (const image_t image_id : reg_image_ids) {
+    ba_config.AddImage(image_id);
+  }
+
+  // Run bundle adjustment for optimization of closest svp cameras
+  BundleAdjusterOptimizeClosestSvpCameras bundle_adjuster_closest_svp(
+      ba_options, ba_config);
+  bundle_adjuster_closest_svp.Solve(reconstruction_);
 }
 
 std::vector<image_t> IncrementalMapper::FindFirstInitialImage(
@@ -1158,10 +1265,16 @@ bool IncrementalMapper::EstimateInitialTwoViewGeometry(
   }
 
   const Image& image1 = database_cache_->Image(image_id1);
-  const Camera& camera1 = database_cache_->Camera(image1.CameraId());
+  const Camera& camera1 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image1.CameraId())
+          : database_cache_->Camera(image1.CameraId());
 
   const Image& image2 = database_cache_->Image(image_id2);
-  const Camera& camera2 = database_cache_->Camera(image2.CameraId());
+  const Camera& camera2 =
+      options.enable_non_svp_camera_model
+          ? reconstruction_->CameraClosestSvp(image2.CameraId())
+          : database_cache_->Camera(image2.CameraId());
 
   const CorrespondenceGraph& correspondence_graph =
       database_cache_->CorrespondenceGraph();
@@ -1203,6 +1316,70 @@ bool IncrementalMapper::EstimateInitialTwoViewGeometry(
   }
 
   return false;
+}
+
+class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
+    const class Camera& non_svp_camera, const double min_working_distance,
+    const double max_working_distance) const {
+  CHECK(non_svp_camera.NonSvpModelId() != kInvalidCameraNonSvpModelId)
+      << "This is not a Non-SVP camera";
+  class Camera target_camera;
+  target_camera.SetWidth(non_svp_camera.Width());
+  target_camera.SetHeight(non_svp_camera.Height());
+  target_camera.SetModelId(non_svp_camera.ModelId());
+  target_camera.SetParams(non_svp_camera.Params());
+  target_camera.SetCameraId(non_svp_camera.CameraId());
+  target_camera.SetPriorFocalLength(non_svp_camera.HasPriorFocalLength());
+
+  // Sample 2D-3D correspondences for optimization
+  const size_t kNumSamples = 200;
+  std::vector<Eigen::Vector2d> points2D(kNumSamples);
+  std::vector<Eigen::Vector3d> points3D(kNumSamples);
+  const double width = static_cast<double>(target_camera.Width());
+  const double height = static_cast<double>(target_camera.Height());
+
+  const Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
+  const Eigen::Vector3d tvec(0.0, 0.0, 0.0);
+
+  for (size_t i = 0; i < kNumSamples; i++) {
+    const double depth = RandomReal(min_working_distance, max_working_distance);
+    Eigen::Vector2d image_point(RandomReal(0.5, width - 0.5),
+                                RandomReal(0.5, height - 0.5));
+    Eigen::Vector3d world_point =
+        non_svp_camera.ImageToWorldPointNonSvp(image_point, depth);
+    points2D[i] = image_point;
+    points3D[i] = world_point;
+  }
+  ceres::Problem problem;
+  ceres::Solver::Summary summary;
+  ceres::Solver::Options solver_options;
+  double* camera_params_data = target_camera.ParamsData();
+
+  for (size_t i = 0; i < kNumSamples; i++) {
+    const Eigen::Vector2d& point2D = points2D[i];
+    const Eigen::Vector3d& point3D = points3D[i];
+    ceres::CostFunction* cost_function = nullptr;
+    switch (target_camera.ModelId()) {
+#define CAMERA_MODEL_CASE(CameraModel)                                       \
+  case CameraModel::kModelId:                                                \
+    cost_function = BundleAdjustmentConstantPoseConstantPoint3DCostFunction< \
+        CameraModel>::Create(point2D, point3D, qvec, tvec);                  \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+    problem.AddResidualBlock(cost_function, nullptr, camera_params_data);
+  }
+  solver_options.minimizer_progress_to_stdout = false;
+  ceres::Solve(solver_options, &problem, &summary);
+  // if optimization failed, use the original parameters
+  if (!summary.IsSolutionUsable() ||
+      summary.termination_type == ceres::TerminationType::NO_CONVERGENCE) {
+    target_camera.SetParams(non_svp_camera.Params());
+  }
+  return target_camera;
 }
 
 }  // namespace colmap

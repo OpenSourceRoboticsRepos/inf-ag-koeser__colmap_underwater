@@ -70,6 +70,17 @@ ceres::LossFunction* BundleAdjustmentOptions::CreateLossFunction() const {
 
 bool BundleAdjustmentOptions::Check() const {
   CHECK_OPTION_GE(loss_function_scale, 0);
+  if (use_pose_center_prior) {
+    CHECK_OPTION_GE(pose_center_prior_weight_x, 0.0);
+    CHECK_OPTION_GE(pose_center_prior_weight_y, 0.0);
+    CHECK_OPTION_GE(pose_center_prior_weight_z, 0.0);
+#ifndef GDAL_ENABLED
+    std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
+                 "constraint in bundle adjustment, please enable GDAL in CMake"
+              << std::endl;
+    return false;
+#endif
+  }
   return true;
 }
 
@@ -246,6 +257,14 @@ void BundleAdjustmentConfig::RemoveConstantPoint(const point3D_t point3D_id) {
   constant_point3D_ids_.erase(point3D_id);
 }
 
+void BundleAdjustmentConfig::SetPoseCenterPriorUsageStatus(const bool status) {
+  pose_center_prior_usage_status_ = status;
+}
+
+bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
+  return pose_center_prior_usage_status_;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // BundleAdjuster
 ////////////////////////////////////////////////////////////////////////////////
@@ -349,10 +368,16 @@ void BundleAdjuster::TearDown(Reconstruction*) {
 void BundleAdjuster::AddImageToProblem(const image_t image_id,
                                        Reconstruction* reconstruction,
                                        ceres::LossFunction* loss_function) {
+  const bool use_closest_svp_camera =
+      reconstruction->IsNonSvpCameraModelEnabled() &&
+      !(reconstruction->NonSvpCameraModelUsageStatus());
   Image& image = reconstruction->Image(image_id);
-  Camera& camera = reconstruction->Camera(image.CameraId());
+  Camera& camera = use_closest_svp_camera
+                       ? reconstruction->CameraClosestSvp(image.CameraId())
+                       : reconstruction->Camera(image.CameraId());
 
-  if (options_.enable_non_svp_camera_model) {
+  if (reconstruction->IsNonSvpCameraModelEnabled() &&
+      reconstruction->NonSvpCameraModelUsageStatus()) {
     CHECK(camera.IsCameraNonSingleViewPoint())
         << "Camera is Single-View-Point, you should disable "
            "non_svp_camera_model! ";
@@ -382,7 +407,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     assert(point3D.Track().Length() > 1);
 
     ceres::CostFunction* cost_function = nullptr;
-    if (!options_.enable_non_svp_camera_model) {
+    if (!reconstruction->NonSvpCameraModelUsageStatus()) {
       if (constant_pose) {
         switch (camera.ModelId()) {
 #define CAMERA_MODEL_CASE(CameraModel)                                 \
@@ -421,14 +446,14 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       double* non_svp_params_data = camera.NonSvpParamsData();
 
       if (constant_pose) {
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
-  if (camera.ModelId() == CameraModel::kModelId &&                            \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
-    cost_function =                                                           \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
-            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
-                                                    image.Tvec(),             \
-                                                    point2D.XY());            \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
+  if (camera.ModelId() == CameraModel::kModelId &&                          \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
+    cost_function =                                                         \
+        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),           \
+                                                    image.Tvec(),           \
+                                                    point2D.XY());          \
   } else
 
         CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -442,11 +467,11 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       } else {
         // if not constant pose
 
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
-  if (camera.ModelId() == CameraModel::kModelId &&                            \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
-    cost_function = BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance< \
-        CameraNonSvpModel, CameraModel>::Create(point2D.XY());                \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
+  if (camera.ModelId() == CameraModel::kModelId &&                          \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
+    cost_function = BundleAdjustmentNonSvpCameraCostFunctionBackProjection< \
+        CameraNonSvpModel, CameraModel>::Create(point2D.XY());              \
   } else
 
         CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -458,6 +483,21 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
                                    camera_params_data, non_svp_params_data);
       }
     }
+  }
+
+  /// Add pose center prior constraints to problem. (If pose center prior
+  /// constraint is enabled).
+  if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
+    /// TODO: convert TvecPrior to UTM coordinate system
+    const Eigen::Vector3d pose_center_prior_weight(
+        options_.pose_center_prior_weight_x,
+        options_.pose_center_prior_weight_y,
+        options_.pose_center_prior_weight_z);
+    ceres::CostFunction* cost_function =
+        PoseCenterConstraintCostFunction::Create(image.TvecPrior(),
+                                                 pose_center_prior_weight);
+    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                               tvec_data);
   }
 
   if (num_observations > 0) {
@@ -482,6 +522,9 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
 void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
                                        Reconstruction* reconstruction,
                                        ceres::LossFunction* loss_function) {
+  const bool use_closest_svp_camera =
+      reconstruction->IsNonSvpCameraModelEnabled() &&
+      !(reconstruction->NonSvpCameraModelUsageStatus());
   Point3D& point3D = reconstruction->Point3D(point3D_id);
 
   // Is 3D point already fully contained in the problem? I.e. its entire track
@@ -500,7 +543,9 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
     point3D_num_observations_[point3D_id] += 1;
 
     Image& image = reconstruction->Image(track_el.image_id);
-    Camera& camera = reconstruction->Camera(image.CameraId());
+    Camera& camera = use_closest_svp_camera
+                         ? reconstruction->CameraClosestSvp(image.CameraId())
+                         : reconstruction->Camera(image.CameraId());
     const Point2D& point2D = image.Point2D(track_el.point2D_idx);
 
     // We do not want to refine the camera of images that are not
@@ -513,7 +558,7 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
 
     ceres::CostFunction* cost_function = nullptr;
 
-    if (!options_.enable_non_svp_camera_model) {
+    if (!reconstruction->NonSvpCameraModelUsageStatus()) {
       // Do not use non-SVP camera model
       switch (camera.ModelId()) {
 #define CAMERA_MODEL_CASE(CameraModel)                                 \
@@ -534,14 +579,14 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
       // Use non-SVP camera model
       double* non_svp_params_data = camera.NonSvpParamsData();
 
-#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)         \
-  if (camera.ModelId() == CameraModel::kModelId &&                            \
-      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {          \
-    cost_function =                                                           \
-        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance< \
-            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),             \
-                                                    image.Tvec(),             \
-                                                    point2D.XY());            \
+#define CAMERA_COMBINATION_MODEL_CASE(CameraNonSvpModel, CameraModel)       \
+  if (camera.ModelId() == CameraModel::kModelId &&                          \
+      camera.NonSvpModelId() == CameraNonSvpModel::kNonSvpModelId) {        \
+    cost_function =                                                         \
+        BundleAdjustmentNonSvpCameraConstantPoseCostFunctionBackProjection< \
+            CameraNonSvpModel, CameraModel>::Create(image.Qvec(),           \
+                                                    image.Tvec(),           \
+                                                    point2D.XY());          \
   } else
 
       CAMERA_COMBINATION_MODEL_IF_ELSE_CASES
@@ -556,13 +601,22 @@ void BundleAdjuster::AddPointToProblem(const point3D_t point3D_id,
 }
 
 void BundleAdjuster::ParameterizeCameras(Reconstruction* reconstruction) {
-  const bool constant_camera = !options_.refine_focal_length &&
-                               !options_.refine_principal_point &&
-                               !options_.refine_extra_params;
-  for (const camera_t camera_id : camera_ids_) {
-    Camera& camera = reconstruction->Camera(camera_id);
+  const bool use_closest_svp_camera =
+      reconstruction->IsNonSvpCameraModelEnabled() &&
+      !reconstruction->NonSvpCameraModelUsageStatus();
+  const bool constant_camera =
+      use_closest_svp_camera
+          ? true
+          : (!options_.refine_focal_length &&
+             !options_.refine_principal_point && !options_.refine_extra_params);
 
-    if (options_.enable_non_svp_camera_model) {
+  for (const camera_t camera_id : camera_ids_) {
+    Camera& camera = use_closest_svp_camera
+                         ? reconstruction->CameraClosestSvp(camera_id)
+                         : reconstruction->Camera(camera_id);
+
+    if (reconstruction->IsNonSvpCameraModelEnabled() &&
+        reconstruction->NonSvpCameraModelUsageStatus()) {
       // set Non-SVP camera parameters to constant, we currently don't support
       // optimization of non-SVP params
       problem_->SetParameterBlockConstant(camera.NonSvpParamsData());
@@ -612,6 +666,139 @@ void BundleAdjuster::ParameterizePoints(Reconstruction* reconstruction) {
   for (const point3D_t point3D_id : config_.ConstantPoints()) {
     Point3D& point3D = reconstruction->Point3D(point3D_id);
     problem_->SetParameterBlockConstant(point3D.XYZ().data());
+  }
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// BundleAdjusterOptimizeClosestSvpCameras
+////////////////////////////////////////////////////////////////////////////////
+
+BundleAdjusterOptimizeClosestSvpCameras::
+    BundleAdjusterOptimizeClosestSvpCameras(
+        const BundleAdjustmentOptions& options,
+        const BundleAdjustmentConfig& config)
+    : options_(options), config_(config) {
+  CHECK(options_.Check());
+}
+
+bool BundleAdjusterOptimizeClosestSvpCameras::Solve(
+    Reconstruction* reconstruction) {
+  CHECK_NOTNULL(reconstruction);
+  CHECK(!problem_)
+      << "Cannot use the same BundleAdjusterClosestSvpCameras multiple times";
+
+  problem_.reset(new ceres::Problem());
+
+  ceres::LossFunction* loss_function = options_.CreateLossFunction();
+  SetUp(reconstruction, loss_function);
+
+  if (problem_->NumResiduals() == 0) {
+    return false;
+  }
+
+  ceres::Solver::Options solver_options = options_.solver_options;
+  const bool has_sparse =
+      solver_options.sparse_linear_algebra_library_type != ceres::NO_SPARSE;
+
+  // Empirical choice.
+  const size_t kMaxNumImagesDirectDenseSolver = 50;
+  const size_t kMaxNumImagesDirectSparseSolver = 1000;
+  const size_t num_images = config_.NumImages();
+  if (num_images <= kMaxNumImagesDirectDenseSolver) {
+    solver_options.linear_solver_type = ceres::DENSE_SCHUR;
+  } else if (num_images <= kMaxNumImagesDirectSparseSolver && has_sparse) {
+    solver_options.linear_solver_type = ceres::SPARSE_SCHUR;
+  } else {  // Indirect sparse (preconditioned CG) solver.
+    solver_options.linear_solver_type = ceres::ITERATIVE_SCHUR;
+    solver_options.preconditioner_type = ceres::SCHUR_JACOBI;
+  }
+
+  if (problem_->NumResiduals() <
+      options_.min_num_residuals_for_multi_threading) {
+    solver_options.num_threads = 1;
+#if CERES_VERSION_MAJOR < 2
+    solver_options.num_linear_solver_threads = 1;
+#endif  // CERES_VERSION_MAJOR
+  } else {
+    solver_options.num_threads =
+        GetEffectiveNumThreads(solver_options.num_threads);
+#if CERES_VERSION_MAJOR < 2
+    solver_options.num_linear_solver_threads =
+        GetEffectiveNumThreads(solver_options.num_linear_solver_threads);
+#endif  // CERES_VERSION_MAJOR
+  }
+
+  std::string solver_error;
+  CHECK(solver_options.IsValid(&solver_error)) << solver_error;
+
+  ceres::Solve(solver_options, problem_.get(), &summary_);
+
+  if (solver_options.minimizer_progress_to_stdout) {
+    std::cout << std::endl;
+  }
+
+  if (options_.print_summary) {
+    PrintHeading2("Bundle adjustment report");
+    PrintSolverSummary(summary_);
+  }
+
+  TearDown(reconstruction);
+
+  return true;
+}
+
+const ceres::Solver::Summary& BundleAdjusterOptimizeClosestSvpCameras::Summary()
+    const {
+  return summary_;
+}
+
+void BundleAdjusterOptimizeClosestSvpCameras::SetUp(
+    Reconstruction* reconstruction, ceres::LossFunction* loss_function) {
+  for (const image_t image_id : config_.Images()) {
+    AddImageToProblem(image_id, reconstruction, loss_function);
+  }
+}
+
+void BundleAdjusterOptimizeClosestSvpCameras::TearDown(Reconstruction*) {
+  // Nothing to do
+}
+
+void BundleAdjusterOptimizeClosestSvpCameras::AddImageToProblem(
+    const image_t image_id, Reconstruction* reconstruction,
+    ceres::LossFunction* loss_function) {
+  Image& image = reconstruction->Image(image_id);
+  Camera& camera = reconstruction->CameraClosestSvp(image.CameraId());
+
+  // CostFunction assumes unit quaternions.
+  image.NormalizeQvec();
+
+  double* camera_params_data = camera.ParamsData();
+
+  // Add residuals to bundle adjustment problem.
+  for (const Point2D& point2D : image.Points2D()) {
+    if (!point2D.HasPoint3D()) {
+      continue;
+    }
+
+    Point3D& point3D = reconstruction->Point3D(point2D.Point3DId());
+    assert(point3D.Track().Length() > 1);
+
+    ceres::CostFunction* cost_function = nullptr;
+    switch (camera.ModelId()) {
+#define CAMERA_MODEL_CASE(CameraModel)                                       \
+  case CameraModel::kModelId:                                                \
+    cost_function = BundleAdjustmentConstantPoseConstantPoint3DCostFunction< \
+        CameraModel>::Create(point2D.XY(), point3D.XYZ(), image.Qvec(),      \
+                             image.Tvec());                                  \
+    break;
+
+      CAMERA_MODEL_SWITCH_CASES
+
+#undef CAMERA_MODEL_CASE
+    }
+
+    problem_->AddResidualBlock(cost_function, loss_function,
+                               camera_params_data);
   }
 }
 

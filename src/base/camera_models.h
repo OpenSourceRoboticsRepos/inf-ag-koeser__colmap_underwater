@@ -126,7 +126,8 @@ static const int kInvalidCameraModelId = -1;
   CAMERA_MODEL_CASE(OpenCVFisheyeCameraModel)       \
   CAMERA_MODEL_CASE(FullOpenCVCameraModel)          \
   CAMERA_MODEL_CASE(FOVCameraModel)                 \
-  CAMERA_MODEL_CASE(ThinPrismFisheyeCameraModel)
+  CAMERA_MODEL_CASE(ThinPrismFisheyeCameraModel)    \
+  CAMERA_MODEL_CASE(OpenCV3RadialCameraModel)
 #endif
 
 #ifndef CAMERA_MODEL_SWITCH_CASES
@@ -347,6 +348,23 @@ struct RadialFisheyeCameraModel
 struct ThinPrismFisheyeCameraModel
     : public BaseCameraModel<ThinPrismFisheyeCameraModel> {
   CAMERA_MODEL_DEFINITIONS(10, "THIN_PRISM_FISHEYE", 12)
+};
+
+// OpenCV 3 radial camera model.
+//
+// Based on the pinhole camera model. Additionally models radial and
+// tangential distortion (up to 3rd degree of coefficients). Not suitable for
+// large radial distortions of fish-eye cameras.
+//
+// Parameter list is expected in the following order:
+//
+//    fx, fy, cx, cy, k1, k2, p1, p2, k3
+//
+// See
+// http://docs.opencv.org/modules/calib3d/doc/camera_calibration_and_3d_reconstruction.html
+struct OpenCV3RadialCameraModel
+    : public BaseCameraModel<OpenCV3RadialCameraModel> {
+  CAMERA_MODEL_DEFINITIONS(11, "OPENCV_3RADIAL", 9)
 };
 
 // Check whether camera model with given name or identifier exists.
@@ -576,7 +594,7 @@ void BaseCameraModel<CameraModel>::IterativeUndistortion(const T* params, T* u,
     J(0, 1) = (dx_1f(0) - dx_1b(0)) / (T(2.0) * step1);
     J(1, 0) = (dx_0f(1) - dx_0b(1)) / (T(2.0) * step0);
     J(1, 1) = T(1.0) + (dx_1f(1) - dx_1b(1)) / (T(2.0) * step1);
-    const Eigen::Matrix<T,2,1> step_x = J.inverse() * (x + dx - x0);
+    const Eigen::Matrix<T, 2, 1> step_x = J.inverse() * (x + dx - x0);
     x -= step_x;
     if (step_x.squaredNorm() < kMaxStepNorm) {
       break;
@@ -1477,6 +1495,85 @@ void ThinPrismFisheyeCameraModel::Distortion(const T* extra_params, const T u,
   const T radial = k1 * r2 + k2 * r4 + k3 * r6 + k4 * r8;
   *du = u * radial + T(2) * p1 * uv + p2 * (r2 + T(2) * u2) + sx1 * r2;
   *dv = v * radial + T(2) * p2 * uv + p1 * (r2 + T(2) * v2) + sy1 * r2;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// OpenCV3RadialCameraModel
+
+std::string OpenCV3RadialCameraModel::InitializeParamsInfo() {
+  return "fx, fy, cx, cy, k1, k2, p1, p2, k3";
+}
+
+std::vector<size_t> OpenCV3RadialCameraModel::InitializeFocalLengthIdxs() {
+  return {0, 1};
+}
+
+std::vector<size_t> OpenCV3RadialCameraModel::InitializePrincipalPointIdxs() {
+  return {2, 3};
+}
+
+std::vector<size_t> OpenCV3RadialCameraModel::InitializeExtraParamsIdxs() {
+  return {4, 5, 6, 7, 8};
+}
+
+std::vector<double> OpenCV3RadialCameraModel::InitializeParams(
+    const double focal_length, const size_t width, const size_t height) {
+  return {focal_length, focal_length, width / 2.0, height / 2.0, 0, 0, 0, 0, 0};
+}
+
+template <typename T>
+void OpenCV3RadialCameraModel::WorldToImage(const T* params, const T u,
+                                            const T v, T* x, T* y) {
+  const T f1 = params[0];
+  const T f2 = params[1];
+  const T c1 = params[2];
+  const T c2 = params[3];
+
+  // Distortion
+  T du, dv;
+  Distortion(&params[4], u, v, &du, &dv);
+  *x = u + du;
+  *y = v + dv;
+
+  // Transform to image coordinates
+  *x = f1 * *x + c1;
+  *y = f2 * *y + c2;
+}
+
+template <typename T>
+void OpenCV3RadialCameraModel::ImageToWorld(const T* params, const T x,
+                                            const T y, T* u, T* v) {
+  const T f1 = params[0];
+  const T f2 = params[1];
+  const T c1 = params[2];
+  const T c2 = params[3];
+
+  // Lift points to normalized plane
+  *u = (x - c1) / f1;
+  *v = (y - c2) / f2;
+
+  IterativeUndistortion(&params[4], u, v);
+}
+
+template <typename T>
+void OpenCV3RadialCameraModel::Distortion(const T* extra_params, const T u,
+                                          const T v, T* du, T* dv) {
+  const T k1 = extra_params[0];
+  const T k2 = extra_params[1];
+  const T p1 = extra_params[2];
+  const T p2 = extra_params[3];
+  const T k3 = extra_params[4];
+
+  const T u2 = u * u;
+  const T uv = u * v;
+  const T v2 = v * v;
+  const T r2 = u2 + v2;
+  const T r4 = r2 * r2;
+  const T r6 = r4 * r2;
+
+  const T radial = (T(1) + k1 * r2 + k2 * r4 + k3 * r6) / (T(1));
+  *du = u * radial + T(2) * p1 * uv + p2 * (r2 + T(2) * u2) - u;
+  *dv = v * radial + T(2) * p2 * uv + p1 * (r2 + T(2) * v2) - v;
 }
 
 ////////////////////////////////////////////////////////////////////////////////

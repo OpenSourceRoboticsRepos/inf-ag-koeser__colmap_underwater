@@ -191,6 +191,7 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   IncrementalMapper::Options options = mapper;
   options.abs_pose_refine_focal_length = ba_refine_focal_length;
   options.abs_pose_refine_extra_params = ba_refine_extra_params;
+  options.enable_non_svp_camera_model = enable_non_svp_camera_model;
 
   options.min_focal_length_ratio = min_focal_length_ratio;
   options.max_focal_length_ratio = max_focal_length_ratio;
@@ -227,7 +228,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.refine_focal_length = ba_refine_focal_length;
   options.refine_principal_point = ba_refine_principal_point;
   options.refine_extra_params = ba_refine_extra_params;
-  options.enable_non_svp_camera_model = ba_enable_non_svp_camera_model;
+  options.enable_non_svp_camera_model = enable_non_svp_camera_model;
   options.min_num_residuals_for_multi_threading =
       ba_min_num_residuals_for_multi_threading;
   options.loss_function_scale = 1.0;
@@ -253,11 +254,15 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.refine_focal_length = ba_refine_focal_length;
   options.refine_principal_point = ba_refine_principal_point;
   options.refine_extra_params = ba_refine_extra_params;
-  options.enable_non_svp_camera_model = ba_enable_non_svp_camera_model;
+  options.enable_non_svp_camera_model = enable_non_svp_camera_model;
   options.min_num_residuals_for_multi_threading =
       ba_min_num_residuals_for_multi_threading;
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
+  options.use_pose_center_prior = ba_use_pose_center_prior;
+  options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
+  options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
+  options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
   return options;
 }
 
@@ -296,6 +301,17 @@ bool IncrementalMapperOptions::Check() const {
   CHECK_OPTION_GE(snapshot_images_freq, 0);
   CHECK_OPTION(Mapper().Check());
   CHECK_OPTION(Triangulation().Check());
+  if (ba_use_pose_center_prior) {
+    CHECK_OPTION_GE(ba_pose_center_prior_weight_x, 0.0);
+    CHECK_OPTION_GE(ba_pose_center_prior_weight_y, 0.0);
+    CHECK_OPTION_GE(ba_pose_center_prior_weight_z, 0.0);
+#ifndef GDAL_ENABLED
+    std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
+                 "constraint in bundle adjustment, please enable GDAL in CMake"
+              << std::endl;
+    return false;
+#endif
+  }
   return true;
 }
 
@@ -415,11 +431,23 @@ void IncrementalMapperController::Reconstruct(
 
     mapper.BeginReconstruction(&reconstruction);
 
+    // If Non-SVP camera is enabled, compute its closest SVP cameras
+    if (init_mapper_options.enable_non_svp_camera_model) {
+      reconstruction.SetEnableNonSvpCameraModel(
+          init_mapper_options.enable_non_svp_camera_model);
+      mapper.ComputeClosestSvpCamerasMinMaxDistance(
+          init_mapper_options.init_min_working_distance,
+          init_mapper_options.init_max_working_distance);
+    }
+
     ////////////////////////////////////////////////////////////////////////////
     // Register initial pair
     ////////////////////////////////////////////////////////////////////////////
 
     if (reconstruction.NumRegImages() == 0) {
+      if (init_mapper_options.enable_non_svp_camera_model) {
+        reconstruction.SetNonSvpCameraModelUsageStatus(false);
+      }
       image_t image_id1 = static_cast<image_t>(options_->init_image_id1);
       image_t image_id2 = static_cast<image_t>(options_->init_image_id2);
 
@@ -504,6 +532,13 @@ void IncrementalMapperController::Reconstruct(
         break;
       }
 
+      if (init_mapper_options.enable_non_svp_camera_model &&
+          reconstruction.NumRegImages() >= 3) {
+        reconstruction.SetNonSvpCameraModelUsageStatus(true);
+      } else {
+        reconstruction.SetNonSvpCameraModelUsageStatus(false);
+      }
+
       reg_next_success = false;
 
       const std::vector<image_t> next_images =
@@ -540,9 +575,34 @@ void IncrementalMapperController::Reconstruct(
                   options_->ba_global_points_ratio * ba_prev_num_points ||
               reconstruction.NumPoints3D() >=
                   options_->ba_global_points_freq + ba_prev_num_points) {
+            if (options_->ba_use_pose_center_prior &&
+                reconstruction.NumRegImages() > 2) {
+              // Estimate similarity transform between current SFM camera
+              // centers to pose center priors and then apply similarity
+              // transform.
+              PrintHeading1(
+                  StringPrintf("Performing similarity transformation using "
+                               "pose center priors"));
+              SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
+                                         Eigen::Vector3d::Zero());
+              bool good =
+                  mapper.EstimateSimilarityTransformToPoseCenterPriors(&tform);
+              if (good) {
+                reconstruction.Transform(tform);
+              }
+            }
+
             IterativeGlobalRefinement(*options_, &mapper);
             ba_prev_num_points = reconstruction.NumPoints3D();
             ba_prev_num_reg_images = reconstruction.NumRegImages();
+
+            // After global refinement, update closest svp cameras.
+            if (init_mapper_options.enable_non_svp_camera_model &&
+                reconstruction.NonSvpCameraModelUsageStatus()) {
+              PrintHeading1(
+                  StringPrintf("Iterative updating closest SVP cameras"));
+              mapper.ComputeClosestSvpCamerasFromReconstruction();
+            }
           }
 
           if (options_->extract_colors) {

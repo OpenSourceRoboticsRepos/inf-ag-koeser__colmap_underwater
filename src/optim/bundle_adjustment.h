@@ -77,6 +77,13 @@ struct BundleAdjustmentOptions {
   // Whether to enable Non-SVP camera model if the Non-SVP camera model exists.
   bool enable_non_svp_camera_model = false;
 
+  // Whether to use pose center prior (requires GPS data and GDAL).
+  bool use_pose_center_prior = false;
+
+  // Pose center prior weight when using pose center prior constraint.
+  double pose_center_prior_weight_x = 1.0;
+  double pose_center_prior_weight_y = 1.0;
+  double pose_center_prior_weight_z = 1.0;
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
 
@@ -154,6 +161,10 @@ class BundleAdjustmentConfig {
   void RemoveVariablePoint(const point3D_t point3D_id);
   void RemoveConstantPoint(const point3D_t point3D_id);
 
+  // Access pose center prior usage status.
+  void SetPoseCenterPriorUsageStatus(const bool status);
+  bool PoseCenterPriorUsageStatus() const;
+
   // Access configuration data.
   const std::unordered_set<image_t>& Images() const;
   const std::unordered_set<point3D_t>& VariablePoints() const;
@@ -167,6 +178,9 @@ class BundleAdjustmentConfig {
   std::unordered_set<point3D_t> constant_point3D_ids_;
   std::unordered_set<image_t> constant_poses_;
   std::unordered_map<image_t, std::vector<int>> constant_tvecs_;
+
+  // Whether to use pose center prior constraint.
+  bool pose_center_prior_usage_status_ = false;
 };
 
 // Bundle adjustment based on Ceres-Solver. Enables most flexible configurations
@@ -203,6 +217,34 @@ class BundleAdjuster {
   ceres::Solver::Summary summary_;
   std::unordered_set<camera_t> camera_ids_;
   std::unordered_map<point3D_t, size_t> point3D_num_observations_;
+};
+
+// Bundle adjustment to optimize closest SVP cameras from current existing
+// reconstruction.
+class BundleAdjusterOptimizeClosestSvpCameras {
+ public:
+  BundleAdjusterOptimizeClosestSvpCameras(const BundleAdjustmentOptions& options,
+                                  const BundleAdjustmentConfig& config);
+
+  bool Solve(Reconstruction* reconstruction);
+
+  // Get the Ceres solver summary for the last call to `Solve`.
+  const ceres::Solver::Summary& Summary() const;
+
+ private:
+  void SetUp(Reconstruction* reconstruction,
+             ceres::LossFunction* loss_function);
+  void TearDown(Reconstruction* reconstruction);
+
+  void AddImageToProblem(const image_t image_id, Reconstruction* reconstruction,
+                         ceres::LossFunction* loss_function);
+
+ protected:
+  
+  const BundleAdjustmentOptions options_;
+  BundleAdjustmentConfig config_;
+  std::unique_ptr<ceres::Problem> problem_;
+  ceres::Solver::Summary summary_;
 };
 
 // Bundle adjustment using PBA (GPU or CPU). Less flexible and accurate than

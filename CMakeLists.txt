@@ -65,6 +65,7 @@ option(PROFILING_ENABLED "Whether to enable google-perftools linker flags" OFF)
 option(CGAL_ENABLED "Whether to enable the CGAL library" ON)
 option(GDAL_ENABLED "Whether to enable the GDAL library" OFF)
 option(BOOST_STATIC "Whether to enable static boost library linker flags" ON)
+option(LEGACY_ENABLED "Whether to enable legacy output format" ON)
 set(CUDA_ARCHS "Auto" CACHE STRING "List of CUDA architectures for which to \
 generate code, e.g., Auto, All, Maxwell, Pascal, ...")
 
@@ -149,6 +150,11 @@ if(GDAL_ENABLED)
     else()
         set(GDAL_ENABLED OFF)
     endif()
+endif()
+
+if(LEGACY_ENABLED)
+    message(STATUS "Enable Legacy")
+    add_definitions("-DLEGACY_ENABLED")
 endif()
 
 ################################################################################

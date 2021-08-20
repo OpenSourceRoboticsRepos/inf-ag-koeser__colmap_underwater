@@ -83,6 +83,7 @@ class Reconstruction {
   inline const class Camera& Camera(const camera_t camera_id) const;
   inline const class Image& Image(const image_t image_id) const;
   inline const class Point3D& Point3D(const point3D_t point3D_id) const;
+  inline const class Camera& CameraClosestSvp(const camera_t camera_id) const;
   inline const ImagePairStat& ImagePair(const image_pair_t pair_id) const;
   inline ImagePairStat& ImagePair(const image_t image_id1,
                                   const image_t image_id2);
@@ -91,6 +92,7 @@ class Reconstruction {
   inline class Camera& Camera(const camera_t camera_id);
   inline class Image& Image(const image_t image_id);
   inline class Point3D& Point3D(const point3D_t point3D_id);
+  inline class Camera& CameraClosestSvp(const camera_t camera_id);
   inline ImagePairStat& ImagePair(const image_pair_t pair_id);
   inline const ImagePairStat& ImagePair(const image_t image_id1,
                                         const image_t image_id2) const;
@@ -100,11 +102,24 @@ class Reconstruction {
   inline const EIGEN_STL_UMAP(image_t, class Image) & Images() const;
   inline const std::vector<image_t>& RegImageIds() const;
   inline const EIGEN_STL_UMAP(point3D_t, class Point3D) & Points3D() const;
+  inline const EIGEN_STL_UMAP(camera_t, class Camera) &
+      CamerasClosestSvp() const;
   inline const std::unordered_map<image_pair_t, ImagePairStat>& ImagePairs()
       const;
 
+  // Get mutable to all closest svp cameras.
+  inline EIGEN_STL_UMAP(camera_t, class Camera) & CamerasClosestSvp();
+
   // Identifiers of all 3D points.
   std::unordered_set<point3D_t> Point3DIds() const;
+
+  // Access to enable or disable Non-SVP camera model.
+  inline void SetEnableNonSvpCameraModel(const bool mode);
+  inline bool IsNonSvpCameraModelEnabled() const;
+
+  // Access the usage status of Non-SVP camera model.
+  inline void SetNonSvpCameraModelUsageStatus(const bool status);
+  inline bool NonSvpCameraModelUsageStatus() const;
 
   // Check whether specific object exists.
   inline bool ExistsCamera(const camera_t camera_id) const;
@@ -191,6 +206,9 @@ class Reconstruction {
 
   // Apply the 3D similarity transformation to all images and points.
   void Transform(const SimilarityTransform3& tform);
+
+  // Apply the 3D similarity transformation to registered images and points.
+  void TransformRegisteredImages(const SimilarityTransform3& tform);
 
   // Creates a cropped reconstruction using the input bounds as corner points
   // of the bounding box containing the included 3D points of the new
@@ -405,9 +423,11 @@ class Reconstruction {
   void ReadPoints3DBinary(const std::string& path);
 
   void WriteCamerasText(const std::string& path) const;
+  void WriteCamerasTextLegacy(const std::string& path) const;
   void WriteImagesText(const std::string& path) const;
   void WritePoints3DText(const std::string& path) const;
   void WriteCamerasBinary(const std::string& path) const;
+  void WriteCamerasBinaryLegacy(const std::string& path) const;
   void WriteImagesBinary(const std::string& path) const;
   void WritePoints3DBinary(const std::string& path) const;
 
@@ -423,6 +443,10 @@ class Reconstruction {
   EIGEN_STL_UMAP(image_t, class Image) images_;
   EIGEN_STL_UMAP(point3D_t, class Point3D) points3D_;
 
+  // If Non-SVP camera is enabled, closest SVP cameras can be used
+  // to best approximate the Non-SVP camera model.
+  EIGEN_STL_UMAP(camera_t, class Camera) cameras_closest_svp_;
+
   std::unordered_map<image_pair_t, ImagePairStat> image_pair_stats_;
 
   // { image_id, ... } where `images_.at(image_id).registered == true`.
@@ -430,6 +454,11 @@ class Reconstruction {
 
   // Total number of added 3D points, used to generate unique identifiers.
   point3D_t num_added_points3D_;
+
+  // Whether to enable Non-SVP camera usage.
+  bool enable_non_svp_camera_model_ = false;
+  // Whether to use Non-SVP camera model.
+  bool non_svp_camera_model_usage_status_ = false;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -460,6 +489,11 @@ const class Point3D& Reconstruction::Point3D(const point3D_t point3D_id) const {
   return points3D_.at(point3D_id);
 }
 
+const class Camera& Reconstruction::CameraClosestSvp(
+    const camera_t camera_id) const {
+  return cameras_closest_svp_.at(camera_id);
+}
+
 const Reconstruction::ImagePairStat& Reconstruction::ImagePair(
     const image_pair_t pair_id) const {
   return image_pair_stats_.at(pair_id);
@@ -481,6 +515,10 @@ class Image& Reconstruction::Image(const image_t image_id) {
 
 class Point3D& Reconstruction::Point3D(const point3D_t point3D_id) {
   return points3D_.at(point3D_id);
+}
+
+class Camera& Reconstruction::CameraClosestSvp(const camera_t camera_id) {
+  return cameras_closest_svp_.at(camera_id);
 }
 
 Reconstruction::ImagePairStat& Reconstruction::ImagePair(
@@ -514,6 +552,31 @@ const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
 Reconstruction::ImagePairs() const {
   return image_pair_stats_;
 }
+
+EIGEN_STL_UMAP(camera_t, class Camera) & Reconstruction::CamerasClosestSvp() {
+  return cameras_closest_svp_;
+}
+
+const EIGEN_STL_UMAP(camera_t, class Camera) &
+    Reconstruction::CamerasClosestSvp() const {
+  return cameras_closest_svp_;
+}
+
+void Reconstruction::SetEnableNonSvpCameraModel(const bool mode) {
+  enable_non_svp_camera_model_ = mode;
+}
+
+bool Reconstruction::IsNonSvpCameraModelEnabled() const {
+  return enable_non_svp_camera_model_;
+}
+
+void Reconstruction::SetNonSvpCameraModelUsageStatus(const bool status) {
+  non_svp_camera_model_usage_status_ = status;
+}
+
+bool Reconstruction::NonSvpCameraModelUsageStatus() const {
+  return non_svp_camera_model_usage_status_;
+};
 
 bool Reconstruction::ExistsCamera(const camera_t camera_id) const {
   return cameras_.find(camera_id) != cameras_.end();

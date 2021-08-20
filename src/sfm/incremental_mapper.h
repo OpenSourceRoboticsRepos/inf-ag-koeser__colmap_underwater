@@ -80,6 +80,12 @@ class IncrementalMapper {
     // Maximum number of trials to use an image for initialization.
     int init_max_reg_trials = 2;
 
+    // Initialize the minimum working distance and maximum working distance,
+    // this is used to compute the closest SVP camera is Non-SVP camera is
+    // enabled.
+    double init_min_working_distance = 1.0;
+    double init_max_working_distance = 10.0;
+
     // Maximum reprojection error in absolute pose estimation.
     double abs_pose_max_error = 12.0;
 
@@ -94,6 +100,9 @@ class IncrementalMapper {
 
     // Whether to estimate the extra parameters in absolute pose estimation.
     bool abs_pose_refine_extra_params = true;
+
+    // Whether to enable Non-Single-View-Point camera parameters.
+    bool enable_non_svp_camera_model = false;
 
     // Number of images to optimize in local bundle adjustment.
     int local_ba_num_images = 6;
@@ -232,6 +241,22 @@ class IncrementalMapper {
   // Clear the collection of changed 3D points.
   void ClearModifiedPoints3D();
 
+  // Estimate similarity transform from current reconstruction to pose center
+  // priors
+  bool EstimateSimilarityTransformToPoseCenterPriors(
+      SimilarityTransform3* tform);
+
+  // If Non-SVP camera is enabled, compute thier closest SVP camera models using
+  // min and max working distances.
+  void ComputeClosestSvpCamerasMinMaxDistance(
+      const double min_working_distance, const double max_working_distance);
+
+  // If Non-SVP camera is enabled, compute thier closest SVP camera models using
+  // existing reconstruction. This approach assumes that all closest cameras are
+  // inititialized already (it can be initialized by i.e.
+  // ComputeClosestSvpCameraMinMaxDistance)
+  void ComputeClosestSvpCamerasFromReconstruction();
+
  private:
   // Find seed images for incremental reconstruction. Suitable seed images have
   // a large number of correspondences and have camera calibration priors. The
@@ -259,6 +284,16 @@ class IncrementalMapper {
   bool EstimateInitialTwoViewGeometry(const Options& options,
                                       const image_t image_id1,
                                       const image_t image_id2);
+
+  // If this is a non-SVP camera, then compute the closest SVP camera model out
+  // of it
+  // @param min_working_distance        approximate minimun distance from the
+  // target scene
+  // @param max_working_distance        approximate maximum distance from the
+  // target scene
+  class Camera GetClosestSvpCameraModelMinMaxDistance(
+      const class Camera& non_svp_camera, const double min_working_distance,
+      const double max_working_distance) const;
 
   // Class that holds all necessary data from database in memory.
   const DatabaseCache* database_cache_;

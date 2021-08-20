@@ -508,7 +508,7 @@ void OptionManager::AddMapperOptions() {
   AddAndRegisterDefaultOption("Mapper.ba_refine_extra_params",
                               &mapper->ba_refine_extra_params);
   AddAndRegisterDefaultOption("Mapper.ba_enable_non_svp_camera_model",
-                              &mapper->ba_enable_non_svp_camera_model);
+                              &mapper->enable_non_svp_camera_model);
   AddAndRegisterDefaultOption(
       "Mapper.ba_min_num_residuals_for_multi_threading",
       &mapper->ba_min_num_residuals_for_multi_threading);
@@ -548,6 +548,16 @@ void OptionManager::AddMapperOptions() {
   AddAndRegisterDefaultOption("Mapper.fix_existing_images",
                               &mapper->fix_existing_images);
 
+  // Use pose center prior in bundle adjustment.
+  AddAndRegisterDefaultOption("Mapper.ba_use_pose_center_prior",
+                              &mapper->ba_use_pose_center_prior);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_x",
+                              &mapper->ba_pose_center_prior_weight_x);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_y",
+                              &mapper->ba_pose_center_prior_weight_y);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_z",
+                              &mapper->ba_pose_center_prior_weight_z);
+
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",
                               &mapper->mapper.init_min_num_inliers);
@@ -559,6 +569,10 @@ void OptionManager::AddMapperOptions() {
                               &mapper->mapper.init_min_tri_angle);
   AddAndRegisterDefaultOption("Mapper.init_max_reg_trials",
                               &mapper->mapper.init_max_reg_trials);
+  AddAndRegisterDefaultOption("Mapper.init_min_working_distance",
+                              &mapper->mapper.init_min_working_distance);
+  AddAndRegisterDefaultOption("Mapper.init_max_working_distance",
+                              &mapper->mapper.init_max_working_distance);
   AddAndRegisterDefaultOption("Mapper.abs_pose_max_error",
                               &mapper->mapper.abs_pose_max_error);
   AddAndRegisterDefaultOption("Mapper.abs_pose_min_num_inliers",

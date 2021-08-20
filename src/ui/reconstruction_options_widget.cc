@@ -43,6 +43,8 @@ MapperGeneralOptionsWidget::MapperGeneralOptionsWidget(QWidget* parent,
   AddOptionInt(&options->mapper->max_model_overlap, "max_model_overlap");
   AddOptionInt(&options->mapper->min_model_size, "min_model_size");
   AddOptionBool(&options->mapper->extract_colors, "extract_colors");
+  AddOptionBool(&options->mapper->enable_non_svp_camera_model,
+                "enable_non_svp_camera_model\n(requires Non-SVP camera model)");
   AddOptionInt(&options->mapper->num_threads, "num_threads", -1);
   AddOptionInt(&options->mapper->min_num_matches, "min_num_matches");
   AddOptionBool(&options->mapper->ignore_watermarks, "ignore_watermarks");
@@ -103,6 +105,10 @@ MapperInitializationOptionsWidget::MapperInitializationOptionsWidget(
                   "init_min_tri_angle [deg]");
   AddOptionInt(&options->mapper->mapper.init_max_reg_trials,
                "init_max_reg_trials", 1);
+  AddOptionDouble(&options->mapper->mapper.init_min_working_distance,
+                  "init_min_working_distance", 1.0);
+  AddOptionDouble(&options->mapper->mapper.init_max_working_distance,
+                  "init_max_working_distance", 10.0);
 }
 
 MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
@@ -115,9 +121,6 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                 "refine_principal_point");
   AddOptionBool(&options->mapper->ba_refine_extra_params,
                 "refine_extra_params");
-  AddOptionBool(&options->mapper->ba_enable_non_svp_camera_model,
-                "enable_non_svp_camera_model");
-
   AddSpacer();
 
   AddSection("Local Bundle Adjustment");
@@ -145,6 +148,19 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                1);
   AddOptionDouble(&options->mapper->ba_global_max_refinement_change,
                   "max_refinement_change", 0, 1, 1e-6, 6);
+
+  AddSpacer();
+
+  AddSection(
+      "Use pose center prior in Bundle Adjustment (requires GPS and GDAL)");
+  AddOptionBool(&options->mapper->ba_use_pose_center_prior,
+                "use_pose_center_prior");
+  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_x,
+                  "pose_center_prior_weight_x", 0.0, 10000, 0.000001, 6);
+  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_y,
+                  "pose_center_prior_weight_y", 0.0, 10000, 0.000001, 6);
+  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_z,
+                  "pose_center_prior_weight_z", 0.0, 10000, 0.000001, 6);
 }
 
 MapperFilteringOptionsWidget::MapperFilteringOptionsWidget(

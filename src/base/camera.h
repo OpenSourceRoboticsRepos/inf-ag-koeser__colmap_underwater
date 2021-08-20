@@ -187,13 +187,6 @@ class Camera {
   void Rescale(const double scale);
   void Rescale(const size_t width, const size_t height);
 
-  // If this is non-SVP camera, then compute the closest SVP camera model out of
-  // it
-  // @param working_distance        approximate distance from the target scene
-  // to the camera
-  Camera GetClosestSvpCameraModel(const double min_working_distance,
-                                  const double max_working_distance) const;
-
  private:
   // The unique identifier of the camera. If the identifier is not specified
   // it is set to `kInvalidCameraId`.
