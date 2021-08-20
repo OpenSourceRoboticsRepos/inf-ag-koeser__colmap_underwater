@@ -35,9 +35,8 @@
 
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
-#include "util/misc.h"
 #include "util/geo_conversion.cc"
-
+#include "util/misc.h"
 
 namespace colmap {
 
@@ -137,8 +136,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   std::string image_path_stem, ext;
   SplitFileExtension(image_path, &image_path_stem, &ext);
   const std::string csv_path = image_path_stem + ".csv";
-  if (csv_path != image_path && ExistsFile(csv_path))
-    read_from_csv = true;
+  if (csv_path != image_path && ExistsFile(csv_path)) read_from_csv = true;
 
   //////////////////////////////////////////////////////////////////////////////
   // Check if image already read.
@@ -298,18 +296,35 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
           std::distance(csv_header_values.begin(),
                         std::find(csv_header_values.begin(),
                                   csv_header_values.end(), "depth"));
+      auto iter_yaw = std::distance(
+          csv_header_values.begin(),
+          std::find(csv_header_values.begin(), csv_header_values.end(), "yaw"));
+      auto iter_pitch =
+          std::distance(csv_header_values.begin(),
+                        std::find(csv_header_values.begin(),
+                                  csv_header_values.end(), "pitch"));
+      auto iter_roll =
+          std::distance(csv_header_values.begin(),
+                        std::find(csv_header_values.begin(),
+                                  csv_header_values.end(), "roll"));
+
       // TODO check if existent
 
       getline(fileStream, csv);
 
       auto csv_values = CSVToVector<std::string>(csv);
 
-
       auto latitude = atof(csv_values.at(iter_lat).c_str());
       auto longitude = atof(csv_values.at(iter_long).c_str());
       auto depth = atof(csv_values.at(iter_depth).c_str());
+      auto yaw = atof(csv_values.at(iter_yaw).c_str());
+      auto pitch = atof(csv_values.at(iter_pitch).c_str());
+      auto roll = atof(csv_values.at(iter_roll).c_str());
 
-      GeoConversion geo_conversion; // todo set zone
+      // Converting Lat,Long to UTM coordinate system.
+      // image->TvecPrior(0) = UTM_northing (utm.y)
+      // image->TvecPrior(1) = UTM_easting (utm.x)
+      GeoConversion geo_conversion;  // todo set zone
       int utm_zone = geo_conversion.ComputeUTMZone(longitude);
       geo_conversion.SetUTMZone(utm_zone);
       auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
@@ -317,6 +332,24 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       image->TvecPrior(0) = position_utm.y();
       image->TvecPrior(1) = position_utm.x();
       image->TvecPrior(2) = position_utm.z();
+
+      // Read yaw, pitch, roll and compute rotation out of it:
+      // yaw: rotation around z-axis
+      // pitch: rotation around y-axis
+      // roll: rotation around x-axis
+      // Rotation matrix is computed as: R = Rz * Ry * Rx
+
+      const Eigen::Matrix3d Rx =
+          Eigen::AngleAxisd(roll, Eigen::Vector3d::UnitX()).toRotationMatrix();
+      const Eigen::Matrix3d Ry =
+          Eigen::AngleAxisd(pitch, Eigen::Vector3d::UnitY()).toRotationMatrix();
+      const Eigen::Matrix3d Rz =
+          Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+
+      const Eigen::Matrix3d R = Rz * Ry * Rx;
+
+      const Eigen::Vector4d qvec_piror = RotationMatrixToQuaternion(R);
+      image->QvecPrior() = qvec_piror;
 
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
