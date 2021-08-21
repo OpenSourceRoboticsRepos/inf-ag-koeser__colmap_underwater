@@ -210,6 +210,8 @@ class Reconstruction {
   // Apply the 3D similarity transformation to registered images and points.
   void TransformRegisteredImages(const SimilarityTransform3& tform);
 
+  void NormalizePoseCenterPriors(const image_t& ref_image_id);
+
   // Creates a cropped reconstruction using the input bounds as corner points
   // of the bounding box containing the included 3D points of the new
   // reconstruction. Only the cameras and images of the included points are
@@ -457,8 +459,13 @@ class Reconstruction {
 
   // Whether to enable Non-SVP camera usage.
   bool enable_non_svp_camera_model_ = false;
+
   // Whether to use Non-SVP camera model.
   bool non_svp_camera_model_usage_status_ = false;
+
+  // Global pose center prior reference image id.
+  // This is used for normalizing the pose center priors if UTM coordinate system is used.
+  image_t global_pose_center_prior_ref_image_id_;
 };
 
 ////////////////////////////////////////////////////////////////////////////////

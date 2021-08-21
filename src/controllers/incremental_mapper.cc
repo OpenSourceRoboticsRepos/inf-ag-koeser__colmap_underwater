@@ -509,6 +509,11 @@ void IncrementalMapperController::Reconstruct(
         }
       }
 
+      // If pose center prior constraint is used, normalize pose center priors with the first regisrered image
+      if(options_->ba_use_pose_center_prior){
+        reconstruction.NormalizePoseCenterPriors(image_id1);
+      }
+
       if (options_->extract_colors) {
         ExtractColors(image_path_, image_id1, &reconstruction);
       }
