@@ -32,17 +32,21 @@
 
 #include <Eigen/Dense>
 
-#include "util/geo_conversion.h"
-
 #include "util/logging.h"
-#include "util/misc.h"
 #include "util/math.h"
+#include "util/misc.h"
+
+#ifdef GDAL_ENABLED
+#include "util/geo_conversion.h"
+#endif
 
 using namespace colmap;
 
 int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
+
+#ifdef GDAL_ENABLED
 
   double latitude = 54.443025;
   double longitude = 10.200404;
@@ -55,6 +59,5 @@ int main(int argc, char** argv) {
   std::cout << "North: " << position_utm.y() << std::endl;
   std::cout << "East: " << position_utm.x() << std::endl;
   std::cout << "Down: " << position_utm.z() << std::endl;
-
-
+#endif
 }

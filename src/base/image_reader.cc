@@ -32,11 +32,14 @@
 #include <boost/filesystem/fstream.hpp>
 
 #include "base/image_reader.h"
-
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
-#include "util/geo_conversion.cc"
+#include "base/pose.h"
 #include "util/misc.h"
+
+#ifdef GDAL_ENABLED
+#include "util/geo_conversion.cc"
+#endif
 
 namespace colmap {
 
@@ -321,6 +324,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       auto pitch = atof(csv_values.at(iter_pitch).c_str());
       auto roll = atof(csv_values.at(iter_roll).c_str());
 
+#ifdef GDAL_ENABLED
+
       // Converting Lat,Long to UTM coordinate system.
       // image->TvecPrior(0) = UTM_northing (utm.y)
       // image->TvecPrior(1) = UTM_easting (utm.x)
@@ -333,6 +338,11 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       image->TvecPrior(0) = position_utm.y();
       image->TvecPrior(1) = position_utm.x();
       image->TvecPrior(2) = position_utm.z();
+#else
+      image->TvecPrior(0) = latitude;
+      image->TvecPrior(1) = longitude;
+      image->TvecPrior(2) = depth;
+#endif
 
       // Read yaw, pitch, roll and compute rotation out of it:
       // yaw: rotation around z-axis
