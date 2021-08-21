@@ -741,6 +741,11 @@ bool IncrementalMapper::AdjustGlobalBundle(
     }
   }
 
+  // If pose center prior constraint is used.
+  if(pose_center_prior_usage_status){
+    ba_config.SetPoseCenterPriorUsageStatus(pose_center_prior_usage_status);
+  }
+
   // Run bundle adjustment.
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
   if (!bundle_adjuster.Solve(reconstruction_)) {
