@@ -131,6 +131,9 @@ class IncrementalMapper {
     // Number of threads.
     int num_threads = -1;
 
+    // Whether to use pose center prior (requires GPS data).
+    bool use_pose_center_prior = false;
+
     // Method to find and select next best image to register.
     enum class ImageSelectionMethod {
       MAX_VISIBLE_POINTS_NUM,
@@ -256,6 +259,9 @@ class IncrementalMapper {
   // inititialized already (it can be initialized by i.e.
   // ComputeClosestSvpCameraMinMaxDistance)
   void ComputeClosestSvpCamerasFromReconstruction();
+
+  void AlignInitialImagePairToNormalizedPriorFrame(const image_t image_id1,
+                                                   const image_t image_id2);
 
  private:
   // Find seed images for incremental reconstruction. Suitable seed images have

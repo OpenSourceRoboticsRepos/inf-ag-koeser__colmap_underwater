@@ -31,9 +31,9 @@
 
 #include <boost/filesystem/fstream.hpp>
 
-#include "base/image_reader.h"
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
+#include "base/image_reader.h"
 #include "base/pose.h"
 #include "util/misc.h"
 
@@ -353,6 +353,28 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       Eigen::Matrix3d R = EulerAnglesToRotationMatrix(roll, pitch, yaw);
       const Eigen::Vector4d qvec_piror = RotationMatrixToQuaternion(R);
       image->QvecPrior() = qvec_piror;
+
+      // Read Camera-Odometry calibration results and apply transformation such
+      // that image->QvecPrior() and image->TvecPrior() is aligned in the camera
+      // coordinate system For this, we need to compute T_prior_camera_to_world
+
+      Eigen::Vector4d qvec_camera_to_odom(0.72028, 0.030908, -0.0434044,
+                                          0.691633);
+      Eigen::Vector3d tvec_camera_to_odom(-0.20698, 0.472296, 0);
+
+      Eigen::Vector4d qvec_prior_camera_to_world;
+      Eigen::Vector3d tvec_prior_camera_to_world;
+
+      Eigen::Vector4d qvec_prior_odom_to_world = image->QvecPrior();
+      Eigen::Vector3d tvec_prior_odom_to_world = image->TvecPrior();
+
+      ConcatenatePoses(qvec_camera_to_odom, tvec_camera_to_odom,
+                       qvec_prior_odom_to_world, tvec_prior_odom_to_world,
+                       &qvec_prior_camera_to_world,
+                       &tvec_prior_camera_to_world);
+
+      image->SetQvecPrior(qvec_prior_camera_to_world);
+      image->SetTvecPrior(tvec_prior_camera_to_world);
 
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
