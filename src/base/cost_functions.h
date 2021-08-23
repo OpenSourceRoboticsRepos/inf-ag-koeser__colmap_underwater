@@ -792,15 +792,17 @@ class PoseCenterConstraintCostFunction {
   template <typename T>
   bool operator()(const T* const qvec, const T* const tvec,
                   T* residuals) const {
-    const T qvec_c2w[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
-    T pose_center[3];
-    ceres::UnitQuaternionRotatePoint(qvec_c2w, tvec, pose_center);
-    pose_center[0] *= T(-1.0);
-    pose_center[1] *= T(-1.0);
-    pose_center[2] *= T(-1.0);
-    residuals[0] = T(weight_x_) * (pose_center[0] - T(pose_center_x_));
-    residuals[1] = T(weight_y_) * (pose_center[1] - T(pose_center_y_));
-    residuals[2] = T(weight_z_) * (pose_center[2] - T(pose_center_z_));
+    const T qvec_camera_to_world[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
+    T tvec_negative[3];
+    tvec_negative[0] = T(-1.0) * tvec[0];
+    tvec_negative[1] = T(-1.0) * tvec[1];
+    tvec_negative[2] = T(-1.0) * tvec[2];
+    T tvec_camera_to_world[3];
+    ceres::UnitQuaternionRotatePoint(qvec_camera_to_world, tvec_negative, tvec_camera_to_world);
+    
+    residuals[0] = T(weight_x_) * (tvec_camera_to_world[0] - T(pose_center_x_));
+    residuals[1] = T(weight_y_) * (tvec_camera_to_world[1] - T(pose_center_y_));
+    residuals[2] = T(weight_z_) * (tvec_camera_to_world[2] - T(pose_center_z_));
     return true;
   }
 

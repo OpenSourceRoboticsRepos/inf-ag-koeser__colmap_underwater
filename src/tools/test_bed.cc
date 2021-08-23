@@ -46,18 +46,25 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-#ifdef GDAL_ENABLED
+  Eigen::Vector2d pos1(6.03348e+6, 577847);
+  Eigen::Vector2d pos2(6.03348e+6, 577848);
 
-  double latitude = 54.443025;
-  double longitude = 10.200404;
-  double depth = 7.106475;
-  GeoConversion geo_conversion;
-  int utm_zone = geo_conversion.ComputeUTMZone(longitude);
-  geo_conversion.SetUTMZone(utm_zone);
-  auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
+  Eigen::Vector2d mov(pos2 - pos1);
 
-  std::cout << "North: " << position_utm.y() << std::endl;
-  std::cout << "East: " << position_utm.x() << std::endl;
-  std::cout << "Down: " << position_utm.z() << std::endl;
-#endif
+  std::cout << "movement: " << mov.transpose() << std::endl;
+
+  Eigen::Vector3d dir(mov(0), mov(1), 0.0);
+
+  // double yaw = 0.350689;
+
+  // Eigen::Matrix3d Rz = Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+
+
+  // Eigen::Vector3d heading_auv(1.0, 0.0, 0.0);
+
+  // Eigen::Vector3d heading_world = Rz * heading_auv;
+
+  // std::cout << "direction vector: " << dir.normalized().transpose() << std::endl;
+
+  // std::cout << "heading_world: " << heading_world.normalized().transpose() << std::endl;
 }

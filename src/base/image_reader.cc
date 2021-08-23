@@ -350,31 +350,41 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // roll: rotation around x-axis
       // Rotation matrix is computed as: R = Rz * Ry * Rx
 
-      Eigen::Matrix3d R = EulerAnglesToRotationMatrix(roll, pitch, yaw);
-      const Eigen::Vector4d qvec_piror = RotationMatrixToQuaternion(R);
-      image->QvecPrior() = qvec_piror;
+      Eigen::Matrix3d R_odom_to_world =
+          EulerAnglesToRotationMatrix(roll, pitch, yaw);
 
-      // Read Camera-Odometry calibration results and apply transformation such
-      // that image->QvecPrior() and image->TvecPrior() is aligned in the camera
-      // coordinate system For this, we need to compute T_prior_camera_to_world
+      // If apply camera-odometry transformation?
+      bool apply_cam_odo_transform = true;
+      if (!apply_cam_odo_transform) {
+        const Eigen::Vector4d qvec_odom_to_world =
+            RotationMatrixToQuaternion(R_odom_to_world);
+        image->SetQvecPrior(qvec_odom_to_world);
 
-      Eigen::Vector4d qvec_camera_to_odom(0.72028, 0.030908, -0.0434044,
-                                          0.691633);
-      Eigen::Vector3d tvec_camera_to_odom(-0.20698, 0.472296, 0);
+      } else {
+        // Read Camera-Odometry calibration results and apply transformation
+        // such
+        // that image->QvecPrior() and image->TvecPrior() is aligned in the
+        // camera coordinate system For this, we need to compute
+        // T_prior_camera_to_world
 
-      Eigen::Vector4d qvec_prior_camera_to_world;
-      Eigen::Vector3d tvec_prior_camera_to_world;
+        Eigen::Vector4d qvec_camera_to_odom(0.72028, 0.030908, -0.0434044,
+                                            0.691633);
+        Eigen::Vector3d tvec_camera_to_odom(-0.20698, 0.472296, 0);
 
-      Eigen::Vector4d qvec_prior_odom_to_world = image->QvecPrior();
-      Eigen::Vector3d tvec_prior_odom_to_world = image->TvecPrior();
+        Eigen::Vector4d qvec_prior_camera_to_world;
+        Eigen::Vector3d tvec_prior_camera_to_world;
 
-      ConcatenatePoses(qvec_camera_to_odom, tvec_camera_to_odom,
-                       qvec_prior_odom_to_world, tvec_prior_odom_to_world,
-                       &qvec_prior_camera_to_world,
-                       &tvec_prior_camera_to_world);
+        Eigen::Vector4d qvec_prior_odom_to_world = RotationMatrixToQuaternion(R_odom_to_world);
+        Eigen::Vector3d tvec_prior_odom_to_world = image->TvecPrior();
 
-      image->SetQvecPrior(qvec_prior_camera_to_world);
-      image->SetTvecPrior(tvec_prior_camera_to_world);
+        ConcatenatePoses(qvec_camera_to_odom, tvec_camera_to_odom,
+                         qvec_prior_odom_to_world, tvec_prior_odom_to_world,
+                         &qvec_prior_camera_to_world,
+                         &tvec_prior_camera_to_world);
+
+        image->SetQvecPrior(qvec_prior_camera_to_world);
+        image->SetTvecPrior(tvec_prior_camera_to_world);
+      }
 
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
