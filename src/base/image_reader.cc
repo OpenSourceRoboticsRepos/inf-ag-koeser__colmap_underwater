@@ -64,7 +64,10 @@ bool ImageReaderOptions::Check() const {
 }
 
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
-    : options_(options), database_(database), image_index_(0) {
+    : options_(options),
+      database_(database),
+      image_index_(0),
+      global_tvec_prior_offset_(-999999.9, -999999.9, -999999.9) {
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.
@@ -115,7 +118,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   image_index_ += 1;
   CHECK_LE(image_index_, options_.image_list.size());
 
-  bool read_from_csv = false;
+  bool read_from_csv = options_.read_pose_prior_from_csv;
 
   const std::string image_path = options_.image_list.at(image_index_ - 1);
 
@@ -277,7 +280,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     image->SetCameraId(prev_camera_.CameraId());
 
     //////////////////////////////////////////////////////////////////////////////
-    // Extract GPS data.
+    // Extract pose prior data.
     //////////////////////////////////////////////////////////////////////////////
 
     if (read_from_csv) {
@@ -344,6 +347,15 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       image->TvecPrior(2) = depth;
 #endif
 
+      if (options_.normalize_tvec_priors) {
+        if (global_tvec_prior_offset_[0] == -999999.9 &&
+            global_tvec_prior_offset_[1] == -999999.9 &&
+            global_tvec_prior_offset_[2] == -999999.9) {
+          global_tvec_prior_offset_ = image->TvecPrior();
+        }
+        image->TvecPrior() -= global_tvec_prior_offset_;
+      }
+
       // Read yaw, pitch, roll and compute rotation out of it:
       // yaw: rotation around z-axis
       // pitch: rotation around y-axis
@@ -374,7 +386,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
         Eigen::Vector4d qvec_prior_camera_to_world;
         Eigen::Vector3d tvec_prior_camera_to_world;
 
-        Eigen::Vector4d qvec_prior_odom_to_world = RotationMatrixToQuaternion(R_odom_to_world);
+        Eigen::Vector4d qvec_prior_odom_to_world =
+            RotationMatrixToQuaternion(R_odom_to_world);
         Eigen::Vector3d tvec_prior_odom_to_world = image->TvecPrior();
 
         ConcatenatePoses(qvec_camera_to_odom, tvec_camera_to_odom,

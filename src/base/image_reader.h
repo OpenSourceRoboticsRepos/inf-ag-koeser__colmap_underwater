@@ -98,6 +98,15 @@ struct ImageReaderOptions {
   // intensity value 0 in grayscale).
   std::string camera_mask_path = "";
 
+  // Read pose prior from CSV files. (Yaw, Pitch Roll, Latitude, Longitude,
+  // Depth). If CSV file is provided, it should have the same filename with the
+  // corresponding image name.
+  bool read_pose_prior_from_csv = false;
+
+  // Whether to normalize the tvec priors by subtracting the first tvec prior.
+  // (For data like GPS, this helps to remove big numbers).
+  bool normalize_tvec_priors = true;
+
   bool Check() const;
 };
 
@@ -134,6 +143,10 @@ class ImageReader {
   // Names of image sub-folders.
   std::string prev_image_folder_;
   std::unordered_set<std::string> image_folders_;
+  // Global tvec prior offset.
+  // This is to remember the first tvec prior as the global tvec prior and
+  // subtract all other tvec priors by the global tve prior.
+  Eigen::Vector3d global_tvec_prior_offset_;
 };
 
 }  // namespace colmap

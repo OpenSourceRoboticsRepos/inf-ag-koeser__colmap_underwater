@@ -799,10 +799,13 @@ class PoseCenterConstraintCostFunction {
     tvec_negative[2] = T(-1.0) * tvec[2];
     T tvec_camera_to_world[3];
     ceres::UnitQuaternionRotatePoint(qvec_camera_to_world, tvec_negative, tvec_camera_to_world);
+    // R, t
+    //C = -R.T * t
     
     residuals[0] = T(weight_x_) * (tvec_camera_to_world[0] - T(pose_center_x_));
     residuals[1] = T(weight_y_) * (tvec_camera_to_world[1] - T(pose_center_y_));
     residuals[2] = T(weight_z_) * (tvec_camera_to_world[2] - T(pose_center_z_));
+    // residual = C - TvecPrior()
     return true;
   }
 

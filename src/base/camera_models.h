@@ -1571,7 +1571,7 @@ void OpenCV3RadialCameraModel::Distortion(const T* extra_params, const T u,
   const T r4 = r2 * r2;
   const T r6 = r4 * r2;
 
-  const T radial = (T(1) + k1 * r2 + k2 * r4 + k3 * r6) / (T(1));
+  const T radial = T(1) + k1 * r2 + k2 * r4 + k3 * r6;
   *du = u * radial + T(2) * p1 * uv + p2 * (r2 + T(2) * u2) - u;
   *dv = v * radial + T(2) * p2 * uv + p1 * (r2 + T(2) * v2) - v;
 }

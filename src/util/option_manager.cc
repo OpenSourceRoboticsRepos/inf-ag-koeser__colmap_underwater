@@ -254,6 +254,10 @@ void OptionManager::AddExtractionOptions() {
                               &image_reader->default_focal_length_factor);
   AddAndRegisterDefaultOption("ImageReader.camera_mask_path",
                               &image_reader->camera_mask_path);
+  AddAndRegisterDefaultOption("ImageReader.read_pose_prior_from_csv",
+                              &image_reader->read_pose_prior_from_csv);
+  AddAndRegisterDefaultOption("ImageReader.normalize_tvec_priors",
+                              &image_reader->normalize_tvec_priors);
 
   AddAndRegisterDefaultOption("SiftExtraction.num_threads",
                               &sift_extraction->num_threads);

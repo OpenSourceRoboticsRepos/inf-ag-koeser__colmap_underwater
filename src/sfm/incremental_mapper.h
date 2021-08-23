@@ -260,9 +260,6 @@ class IncrementalMapper {
   // ComputeClosestSvpCameraMinMaxDistance)
   void ComputeClosestSvpCamerasFromReconstruction();
 
-  void AlignInitialImagePairToNormalizedPriorFrame(const image_t image_id1,
-                                                   const image_t image_id2);
-
  private:
   // Find seed images for incremental reconstruction. Suitable seed images have
   // a large number of correspondences and have camera calibration priors. The

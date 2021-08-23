@@ -491,11 +491,6 @@ void IncrementalMapperController::Reconstruct(
         reconstruction_manager_->Delete(reconstruction_idx);
         break;
       }
-      if (options_->ba_use_pose_center_prior) {
-        reconstruction.NormalizePoseCenterPriors(image_id1);
-        mapper.AlignInitialImagePairToNormalizedPriorFrame(image_id1,
-                                                           image_id2);
-      }
 
       AdjustGlobalBundle(*options_, &mapper);
       FilterPoints(*options_, &mapper);

@@ -79,6 +79,10 @@ SIFTExtractionWidget::SIFTExtractionWidget(QWidget* parent,
   AddOptionDirPath(&options->image_reader->mask_path, "mask_path");
   AddOptionFilePath(&options->image_reader->camera_mask_path,
                     "camera_mask_path");
+  AddOptionBool(&options->image_reader->read_pose_prior_from_csv,
+                "read_pose_prior_from_csv");
+  AddOptionBool(&options->image_reader->normalize_tvec_priors,
+                "normalize_tvec_priors");
 
   AddOptionInt(&options->sift_extraction->max_image_size, "max_image_size");
   AddOptionInt(&options->sift_extraction->max_num_features, "max_num_features");

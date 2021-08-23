@@ -1397,20 +1397,4 @@ class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
   return target_camera;
 }
 
-void IncrementalMapper::AlignInitialImagePairToNormalizedPriorFrame(
-    const image_t image_id1, const image_t image_id2) {
-  CHECK_NOTNULL(reconstruction_);
-  CHECK_EQ(reconstruction_->NumRegImages(), 2);
-
-  const Eigen::Vector3d& projection_center =
-      reconstruction_->Image(image_id1).ProjectionCenter();
-  const Eigen::Vector3d& tvec_prior_camera1 =
-      reconstruction_->Image(image_id1).TvecPrior();
-
-  const Eigen::Vector3d t = (tvec_prior_camera1 - projection_center);
-
-  SimilarityTransform3 tform(1.0, Eigen::Vector4d(1.0, 0.0, 0.0, 0.0), t);
-  reconstruction_->TransformRegisteredImages(tform);
-}
-
 }  // namespace colmap

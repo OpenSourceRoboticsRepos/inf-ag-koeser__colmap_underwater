@@ -488,7 +488,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
   /// Add pose center prior constraints to problem. (If pose center prior
   /// constraint is enabled).
   if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
-    /// TODO: convert TvecPrior to UTM coordinate system
+    
     const Eigen::Vector3d pose_center_prior_weight(
         options_.pose_center_prior_weight_x,
         options_.pose_center_prior_weight_y,

@@ -32,6 +32,7 @@
 
 #include <Eigen/Dense>
 
+#include "base/pose.h"
 #include "util/logging.h"
 #include "util/math.h"
 #include "util/misc.h"
@@ -46,25 +47,18 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  Eigen::Vector2d pos1(6.03348e+6, 577847);
-  Eigen::Vector2d pos2(6.03348e+6, 577848);
+  Eigen::Vector4d quat(0.590534, -0.0367577, -0.0051944, -0.806159);
+  NormalizeQuaternion(quat);
 
-  Eigen::Vector2d mov(pos2 - pos1);
+  Eigen::Vector3d vec(0.0, 0.0, 0.0);
 
-  std::cout << "movement: " << mov.transpose() << std::endl;
-
-  Eigen::Vector3d dir(mov(0), mov(1), 0.0);
-
-  // double yaw = 0.350689;
-
-  // Eigen::Matrix3d Rz = Eigen::AngleAxisd(yaw, Eigen::Vector3d::UnitZ()).toRotationMatrix();
+  Eigen::Vector3d res1;
 
 
-  // Eigen::Vector3d heading_auv(1.0, 0.0, 0.0);
+  res1 = QuaternionRotatePoint(quat, vec); 
+  res1 = res1 * -1.0;
+  
+  std::cout << "res1: " << res1 << std::endl;
 
-  // Eigen::Vector3d heading_world = Rz * heading_auv;
 
-  // std::cout << "direction vector: " << dir.normalized().transpose() << std::endl;
-
-  // std::cout << "heading_world: " << heading_world.normalized().transpose() << std::endl;
 }
