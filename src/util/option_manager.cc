@@ -758,6 +758,8 @@ void OptionManager::AddRenderOptions() {
                               &render->adapt_refresh_rate);
   AddAndRegisterDefaultOption("Render.image_connections",
                               &render->image_connections);
+  AddAndRegisterDefaultOption("Render.render_pose_priors",
+                              &render->render_pose_priors);
   AddAndRegisterDefaultOption("Render.projection_type",
                               &render->projection_type);
 }

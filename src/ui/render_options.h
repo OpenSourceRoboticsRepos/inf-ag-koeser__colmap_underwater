@@ -58,6 +58,9 @@ struct RenderOptions {
   // Whether to visualize image connections.
   bool image_connections = false;
 
+  // Whether to visualize pose prior data.
+  bool render_pose_priors = true;
+
   // The projection type of the renderer.
   int projection_type = ProjectionType::PERSPECTIVE;
 

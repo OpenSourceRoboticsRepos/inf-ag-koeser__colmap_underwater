@@ -151,6 +151,7 @@ class ModelViewerWidget : public QOpenGLWidget,
   void UploadImageData(const bool selection_mode = false);
   void UploadImageConnectionData();
   void UploadMovieGrabberData();
+  void UploadPosePriorData(const bool selection_mode =false);
 
   void ComposeProjectionMatrix();
 
@@ -174,6 +175,9 @@ class ModelViewerWidget : public QOpenGLWidget,
   LinePainter image_line_painter_;
   TrianglePainter image_triangle_painter_;
   LinePainter image_connection_painter_;
+
+  LinePainter pose_prior_image_line_painter_;
+  TrianglePainter pose_prior_image_triangle_painter_;
 
   LinePainter movie_grabber_path_painter_;
   LinePainter movie_grabber_line_painter_;

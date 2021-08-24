@@ -366,7 +366,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
           EulerAnglesToRotationMatrix(roll, pitch, yaw);
 
       // If apply camera-odometry transformation?
-      bool apply_cam_odo_transform = true;
+      bool apply_cam_odo_transform = false;
       if (!apply_cam_odo_transform) {
         const Eigen::Vector4d qvec_odom_to_world =
             RotationMatrixToQuaternion(R_odom_to_world);
