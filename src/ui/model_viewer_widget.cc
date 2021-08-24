@@ -41,8 +41,8 @@ const Eigen::Vector4f kSelectedPointColor(0.0f, 1.0f, 0.0f, 1.0f);
 const Eigen::Vector4f kSelectedImagePlaneColor(1.0f, 0.0f, 1.0f, 0.6f);
 const Eigen::Vector4f kSelectedImageFrameColor(0.8f, 0.0f, 0.8f, 1.0f);
 
-const Eigen::Vector4f kSelectedPosePriorImagePlaneColor(0.0f, 1.0f, 0.1f, 0.6f);
-const Eigen::Vector4f kSelectedPosePriorImageFrameColor(0.0f, 0.8f, 0.1f, 1.0f);
+const Eigen::Vector4f kSelectedPosePriorImagePlaneColor(1.0f, 1.0f, 1.0f, 0.0f);
+const Eigen::Vector4f kSelectedPosePriorImageFrameColor(0.0f, 0.0f, 1.0f, 1.0f);
 
 const Eigen::Vector4f kMovieGrabberImagePlaneColor(0.0f, 1.0f, 1.0f, 0.6f);
 const Eigen::Vector4f kMovieGrabberImageFrameColor(0.0f, 0.8f, 0.8f, 1.0f);
