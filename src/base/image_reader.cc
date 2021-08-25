@@ -118,8 +118,6 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   image_index_ += 1;
   CHECK_LE(image_index_, options_.image_list.size());
 
-  bool read_from_csv = options_.read_pose_prior_from_csv;
-
   const std::string image_path = options_.image_list.at(image_index_ - 1);
 
   DatabaseTransaction database_transaction(database_);
@@ -139,10 +137,12 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   //////////////////////////////////////////////////////////////////////////////
   // Check if there's a csv with the same name as the image.
   //////////////////////////////////////////////////////////////////////////////
+
+  bool has_csv_file = false;
   std::string image_path_stem, ext;
   SplitFileExtension(image_path, &image_path_stem, &ext);
   const std::string csv_path = image_path_stem + ".csv";
-  if (csv_path != image_path && ExistsFile(csv_path)) read_from_csv = true;
+  if (csv_path != image_path && ExistsFile(csv_path)) has_csv_file = true;
 
   //////////////////////////////////////////////////////////////////////////////
   // Check if image already read.
@@ -283,7 +283,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     // Extract pose prior data.
     //////////////////////////////////////////////////////////////////////////////
 
-    if (read_from_csv) {
+    if (options_.read_pose_prior_from_csv && has_csv_file) {
       boost::filesystem::ifstream fileStream(csv_path);
       std::string csv_header, csv;
       getline(fileStream, csv_header);
@@ -366,7 +366,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
           EulerAnglesToRotationMatrix(roll, pitch, yaw);
 
       // If apply camera-odometry transformation?
-      bool apply_cam_odo_transform = false;
+      bool apply_cam_odo_transform = true;
       if (!apply_cam_odo_transform) {
         const Eigen::Vector4d qvec_odom_to_world =
             RotationMatrixToQuaternion(R_odom_to_world);
@@ -379,9 +379,13 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
         // camera coordinate system For this, we need to compute
         // T_prior_camera_to_world
 
-        Eigen::Vector4d qvec_camera_to_odom(0.72028, 0.030908, -0.0434044,
-                                            0.691633);
-        Eigen::Vector3d tvec_camera_to_odom(-0.20698, 0.472296, 0);
+        // Eigen::Vector4d qvec_camera_to_odom(0.72028, 0.030908, -0.0434044,
+        //                                     0.691633);
+        // Eigen::Vector3d tvec_camera_to_odom(-0.20698, 0.472296, 0);
+
+        // test numbers
+        Eigen::Vector4d qvec_camera_to_odom(0.7071068, 0.0, 0.0, 0.7071068);
+        Eigen::Vector3d tvec_camera_to_odom(0.27498, 0.0, 0.57622);
 
         Eigen::Vector4d qvec_prior_camera_to_world;
         Eigen::Vector3d tvec_prior_camera_to_world;
