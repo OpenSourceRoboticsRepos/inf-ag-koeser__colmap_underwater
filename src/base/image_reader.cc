@@ -61,14 +61,9 @@ bool ImageReaderOptions::Check() const {
         non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
   }
   if (!transform_camera_to_odometry.empty()) {
-    std::vector<double> params =
+    const std::vector<double> params =
         CSVToVector<double>(transform_camera_to_odometry);
-    CHECK_EQ(params.size(), 7);
-    Eigen::Vector4d qvec(params[0], params[1], params[2], params[3]);
-    Eigen::Vector3d tvec(params[4], params[5], params[6]);
-    Eigen::Matrix3d R = QuaternionToRotationMatrix(NormalizeQuaternion(qvec));
-    const double det = R.determinant();
-    CHECK_NEAR(det, 1.0, 1e-6);
+    CHECK_OPTION_EQ(params.size(), 7);
   }
   return true;
 }
