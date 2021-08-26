@@ -33,6 +33,7 @@
 #include <Eigen/Dense>
 
 #include "base/pose.h"
+#include <glog/logging.h>
 #include "util/logging.h"
 #include "util/math.h"
 #include "util/misc.h"
@@ -47,18 +48,19 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-  Eigen::Vector4d quat(0.590534, -0.0367577, -0.0051944, -0.806159);
-  NormalizeQuaternion(quat);
+  Eigen::Vector4d qvec(0.525322, 0.0, 0.0, -0.8509035);
 
-  Eigen::Vector3d vec(0.0, 0.0, 0.0);
+  Eigen::Matrix3d R = QuaternionToRotationMatrix(NormalizeQuaternion(qvec));
 
-  Eigen::Vector3d res1;
+  const double det = R.determinant();
+
+  std::cout << "det: " << det << std::endl;
+
+  CHECK_NEAR(det, 1.0, 1e-6);
 
 
-  res1 = QuaternionRotatePoint(quat, vec); 
-  res1 = res1 * -1.0;
   
-  std::cout << "res1: " << res1 << std::endl;
+
 
 
 }

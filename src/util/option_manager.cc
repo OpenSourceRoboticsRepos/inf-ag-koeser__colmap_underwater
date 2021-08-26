@@ -258,6 +258,8 @@ void OptionManager::AddExtractionOptions() {
                               &image_reader->read_pose_prior_from_csv);
   AddAndRegisterDefaultOption("ImageReader.normalize_tvec_priors",
                               &image_reader->normalize_tvec_priors);
+  AddAndRegisterDefaultOption("ImageReader.transform_camera_to_odometry",
+                              &image_reader->transform_camera_to_odometry);
 
   AddAndRegisterDefaultOption("SiftExtraction.num_threads",
                               &sift_extraction->num_threads);

@@ -60,6 +60,16 @@ bool ImageReaderOptions::Check() const {
     CHECK_OPTION(CameraNonSvpModelVerifyParams(
         non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
   }
+  if (!transform_camera_to_odometry.empty()) {
+    std::vector<double> params =
+        CSVToVector<double>(transform_camera_to_odometry);
+    CHECK_EQ(params.size(), 7);
+    Eigen::Vector4d qvec(params[0], params[1], params[2], params[3]);
+    Eigen::Vector3d tvec(params[4], params[5], params[6]);
+    Eigen::Matrix3d R = QuaternionToRotationMatrix(NormalizeQuaternion(qvec));
+    const double det = R.determinant();
+    CHECK_NEAR(det, 1.0, 1e-6);
+  }
   return true;
 }
 
@@ -138,11 +148,11 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   // Check if there's a csv with the same name as the image.
   //////////////////////////////////////////////////////////////////////////////
 
-  bool has_csv_file = false;
+  bool have_csv_file = false;
   std::string image_path_stem, ext;
   SplitFileExtension(image_path, &image_path_stem, &ext);
   const std::string csv_path = image_path_stem + ".csv";
-  if (csv_path != image_path && ExistsFile(csv_path)) has_csv_file = true;
+  if (csv_path != image_path && ExistsFile(csv_path)) have_csv_file = true;
 
   //////////////////////////////////////////////////////////////////////////////
   // Check if image already read.
@@ -283,7 +293,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     // Extract pose prior data.
     //////////////////////////////////////////////////////////////////////////////
 
-    if (options_.read_pose_prior_from_csv && has_csv_file) {
+    if (options_.read_pose_prior_from_csv && have_csv_file) {
       boost::filesystem::ifstream fileStream(csv_path);
       std::string csv_header, csv;
       getline(fileStream, csv_header);
@@ -362,40 +372,39 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // roll: rotation around x-axis
       // Rotation matrix is computed as: R = Rz * Ry * Rx
 
-      Eigen::Matrix3d R_odom_to_world =
+      Eigen::Matrix3d R_odometry_to_world =
           EulerAnglesToRotationMatrix(roll, pitch, yaw);
 
       // If apply camera-odometry transformation?
-      bool apply_cam_odo_transform = true;
-      if (!apply_cam_odo_transform) {
-        const Eigen::Vector4d qvec_odom_to_world =
-            RotationMatrixToQuaternion(R_odom_to_world);
-        image->SetQvecPrior(qvec_odom_to_world);
+      bool apply_camera_odometry_transform =
+          options_.transform_camera_to_odometry.empty() ? false : true;
+      if (!apply_camera_odometry_transform) {
+        const Eigen::Vector4d qvec_odometry_to_world =
+            RotationMatrixToQuaternion(R_odometry_to_world);
+        image->SetQvecPrior(qvec_odometry_to_world);
 
       } else {
-        // Read Camera-Odometry calibration results and apply transformation
-        // such
-        // that image->QvecPrior() and image->TvecPrior() is aligned in the
-        // camera coordinate system For this, we need to compute
+        // Apply Camera-Odometry transformation such that
+        // image->QvecPrior() and image->TvecPrior() is aligned with the
+        // camera coordinate system. For this, we need to compute
         // T_prior_camera_to_world
 
-        // Eigen::Vector4d qvec_camera_to_odom(0.72028, 0.030908, -0.0434044,
-        //                                     0.691633);
-        // Eigen::Vector3d tvec_camera_to_odom(-0.20698, 0.472296, 0);
-
-        // test numbers
-        Eigen::Vector4d qvec_camera_to_odom(0.7071068, 0.0, 0.0, 0.7071068);
-        Eigen::Vector3d tvec_camera_to_odom(0.27498, 0.0, 0.57622);
+        std::vector<double> params =
+            CSVToVector<double>(options_.transform_camera_to_odometry);
+        Eigen::Vector4d qvec_camera_to_odometry = NormalizeQuaternion(
+            Eigen::Vector4d(params[0], params[1], params[2], params[3]));
+        Eigen::Vector3d tvec_camera_to_odometry(params[4], params[5],
+                                                params[6]);
 
         Eigen::Vector4d qvec_prior_camera_to_world;
         Eigen::Vector3d tvec_prior_camera_to_world;
 
-        Eigen::Vector4d qvec_prior_odom_to_world =
-            RotationMatrixToQuaternion(R_odom_to_world);
+        Eigen::Vector4d qvec_prior_odometry_to_world =
+            RotationMatrixToQuaternion(R_odometry_to_world);
         Eigen::Vector3d tvec_prior_odom_to_world = image->TvecPrior();
 
-        ConcatenatePoses(qvec_camera_to_odom, tvec_camera_to_odom,
-                         qvec_prior_odom_to_world, tvec_prior_odom_to_world,
+        ConcatenatePoses(qvec_camera_to_odometry, tvec_camera_to_odometry,
+                         qvec_prior_odometry_to_world, tvec_prior_odom_to_world,
                          &qvec_prior_camera_to_world,
                          &tvec_prior_camera_to_world);
 
