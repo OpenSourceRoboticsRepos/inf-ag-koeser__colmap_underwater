@@ -754,6 +754,13 @@ bool IncrementalMapper::AdjustGlobalBundle(
   // If pose center prior constraint is used.
   if (options.use_pose_center_prior) {
     ba_config.SetPoseCenterPriorUsageStatus(true);
+    /// TODO: Compute a outlier threshold for robust estimator
+    if (reg_image_ids.size() < 3) {
+      ba_config.SetPoseCenterRobustFittingError(0.5);
+    } else {
+      ba_config.SetPoseCenterRobustFittingError(
+          ComputePoseCenterFittingError());
+    }
   }
 
   // Run bundle adjustment.
@@ -858,18 +865,16 @@ void IncrementalMapper::ClearModifiedPoints3D() {
 
 bool IncrementalMapper::EstimateSimilarityTransformToPoseCenterPriors(
     SimilarityTransform3* tform) {
-  // Collect current registered camera centers
+  // Collect current registered camera centers.
   std::vector<Eigen::Vector3d> camera_centers;
   std::vector<Eigen::Vector3d> pose_center_priors;
-  const std::vector<image_t> reg_image_ids = reconstruction_->RegImageIds();
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
 
   for (const image_t& image_id : reg_image_ids) {
     const Image& image = reconstruction_->Image(image_id);
     if (!image.HasTvecPrior()) continue;
-    Eigen::Vector3d camera_center = image.ProjectionCenter();
-    const Eigen::Vector3d& pose_center_prior = image.TvecPrior();
-    camera_centers.push_back(camera_center);
-    pose_center_priors.push_back(pose_center_prior);
+    camera_centers.emplace_back(image.ProjectionCenter());
+    pose_center_priors.emplace_back(image.TvecPrior());
   }
 
   const int min_num_inliers = 3;
@@ -890,6 +895,29 @@ bool IncrementalMapper::EstimateSimilarityTransformToPoseCenterPriors(
     *tform = SimilarityTransform3(report.model);
     return true;
   }
+}
+
+double IncrementalMapper::ComputePoseCenterFittingError() const {
+  // Collect current registered camera centers.
+  std::vector<Eigen::Vector3d> camera_centers;
+  std::vector<Eigen::Vector3d> pose_center_priors;
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
+
+  for (const image_t& image_id : reg_image_ids) {
+    const Image& image = reconstruction_->Image(image_id);
+    if (!image.HasTvecPrior()) continue;
+    camera_centers.emplace_back(image.ProjectionCenter());
+    pose_center_priors.emplace_back(image.TvecPrior());
+  }
+  Eigen::VectorXd residual =
+      (Eigen::Map<Eigen::Matrix<double, 3, Eigen::Dynamic>>(
+           camera_centers[0].data(), 3, camera_centers.size()) -
+       Eigen::Map<Eigen::Matrix<double, 3, Eigen::Dynamic>>(
+           pose_center_priors[0].data(), 3, pose_center_priors.size()))
+          .colwise()
+          .norm();
+  std::sort(residual.data(), residual.data() + residual.size());
+  return residual(residual.size() / 2);
 }
 
 void IncrementalMapper::ComputeClosestSvpCamerasMinMaxDistance(

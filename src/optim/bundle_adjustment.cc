@@ -265,6 +265,15 @@ bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
   return pose_center_prior_usage_status_;
 }
 
+void BundleAdjustmentConfig::SetPoseCenterRobustFittingError(
+    const double pose_center_robust_fitting_error) {
+  pose_center_robust_fitting_error_ = pose_center_robust_fitting_error;
+}
+
+double BundleAdjustmentConfig::PoseCenterRobustFittingError() const {
+  return pose_center_robust_fitting_error_;
+}
+
 ////////////////////////////////////////////////////////////////////////////////
 // BundleAdjuster
 ////////////////////////////////////////////////////////////////////////////////
@@ -488,7 +497,6 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
   /// Add pose center prior constraints to problem. (If pose center prior
   /// constraint is enabled).
   if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
-    
     const Eigen::Vector3d pose_center_prior_weight(
         options_.pose_center_prior_weight_x,
         options_.pose_center_prior_weight_y,
@@ -496,8 +504,13 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     ceres::CostFunction* cost_function =
         PoseCenterConstraintCostFunction::Create(image.TvecPrior(),
                                                  pose_center_prior_weight);
-    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
-                               tvec_data);
+    const double pose_center_robust_fitting_error =
+        config_.PoseCenterRobustFittingError();
+    problem_->AddResidualBlock(
+        cost_function,
+        new ceres::HuberLoss(pose_center_robust_fitting_error *
+                             pose_center_robust_fitting_error),
+        qvec_data, tvec_data);
   }
 
   if (num_observations > 0) {

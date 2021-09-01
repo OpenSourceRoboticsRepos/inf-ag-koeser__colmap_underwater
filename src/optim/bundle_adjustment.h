@@ -161,9 +161,14 @@ class BundleAdjustmentConfig {
   void RemoveVariablePoint(const point3D_t point3D_id);
   void RemoveConstantPoint(const point3D_t point3D_id);
 
-  // Access pose center prior usage status.
+  // Access the pose center prior usage status.
   void SetPoseCenterPriorUsageStatus(const bool status);
   bool PoseCenterPriorUsageStatus() const;
+
+  // Access the pose center robust fitting error.
+  void SetPoseCenterRobustFittingError(
+      const double pose_center_robust_fitting_error);
+  double PoseCenterRobustFittingError() const;
 
   // Access configuration data.
   const std::unordered_set<image_t>& Images() const;
@@ -181,6 +186,10 @@ class BundleAdjustmentConfig {
 
   // Whether to use pose center prior constraint.
   bool pose_center_prior_usage_status_ = false;
+
+  // Robust fitting error for setting the weight of the pose center prior
+  // constraint.
+  double pose_center_robust_fitting_error_ = 0.5;
 };
 
 // Bundle adjustment based on Ceres-Solver. Enables most flexible configurations
@@ -223,8 +232,9 @@ class BundleAdjuster {
 // reconstruction.
 class BundleAdjusterOptimizeClosestSvpCameras {
  public:
-  BundleAdjusterOptimizeClosestSvpCameras(const BundleAdjustmentOptions& options,
-                                  const BundleAdjustmentConfig& config);
+  BundleAdjusterOptimizeClosestSvpCameras(
+      const BundleAdjustmentOptions& options,
+      const BundleAdjustmentConfig& config);
 
   bool Solve(Reconstruction* reconstruction);
 
@@ -240,7 +250,6 @@ class BundleAdjusterOptimizeClosestSvpCameras {
                          ceres::LossFunction* loss_function);
 
  protected:
-  
   const BundleAdjustmentOptions options_;
   BundleAdjustmentConfig config_;
   std::unique_ptr<ceres::Problem> problem_;

@@ -249,6 +249,10 @@ class IncrementalMapper {
   bool EstimateSimilarityTransformToPoseCenterPriors(
       SimilarityTransform3* tform);
 
+  // Compute fitting residuals from the current reconstruction to the pose
+  // center priors.
+  double ComputePoseCenterFittingError() const;
+
   // If Non-SVP camera is enabled, compute thier closest SVP camera models using
   // min and max working distances.
   void ComputeClosestSvpCamerasMinMaxDistance(
