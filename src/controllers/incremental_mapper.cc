@@ -576,22 +576,6 @@ void IncrementalMapperController::Reconstruct(
                   options_->ba_global_points_ratio * ba_prev_num_points ||
               reconstruction.NumPoints3D() >=
                   options_->ba_global_points_freq + ba_prev_num_points) {
-            // if (options_->ba_use_pose_center_prior &&
-            //     reconstruction.NumRegImages() > 2) {
-            //   // Estimate similarity transform between current SFM camera
-            //   // centers to pose center priors and then apply similarity
-            //   // transform.
-            //   PrintHeading1(
-            //       StringPrintf("Performing similarity transformation using "
-            //                    "pose center priors"));
-            //   SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
-            //                              Eigen::Vector3d::Zero());
-            //   bool good =
-            //       mapper.EstimateSimilarityTransformToPoseCenterPriors(&tform);
-            //   if (good) {
-            //     reconstruction.Transform(tform);
-            //   }
-            // }
 
             IterativeGlobalRefinement(*options_, &mapper);
             ba_prev_num_points = reconstruction.NumPoints3D();
