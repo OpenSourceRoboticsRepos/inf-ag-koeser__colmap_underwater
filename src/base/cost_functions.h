@@ -770,6 +770,65 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
   const double point3D_z_;
 };
 
+// Bundle adjustment cost function for Non-Single-View-Point cameras
+// using reprojection error function.
+// Variables include camera calibration, non-SVP camera parameters and camera
+// pose
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(
+      const Eigen::Vector2d& point2D, const Eigen::Vector3d& point3D)
+      : observed_x_(point2D(0)),
+        observed_y_(point2D(1)),
+        point3D_x_(point3D(0)),
+        point3D_y_(point3D(1)),
+        point3D_z_(point3D(2)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
+                                     const Eigen::Vector3d& point3D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction<
+                CameraNonSvpModel, CameraModel>,
+            2, 4, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(point2D,
+                                                                    point3D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec, const T* const tvec,
+                  const T* const camera_params, const T* const non_svp_params,
+                  T* residuals) const {
+    const T point3D[3] = {T(point3D_x_), T(point3D_y_), T(point3D_z_)};
+
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += tvec[0];
+    point3D_camera[1] += tvec[1];
+    point3D_camera[2] += tvec[2];
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+  const double point3D_x_;
+  const double point3D_y_;
+  const double point3D_z_;
+};
+
 // Cost function for SfM camera center to GPS pose center minimization
 class PoseCenterConstraintCostFunction {
  public:
@@ -798,10 +857,11 @@ class PoseCenterConstraintCostFunction {
     tvec_negative[1] = T(-1.0) * tvec[1];
     tvec_negative[2] = T(-1.0) * tvec[2];
     T tvec_camera_to_world[3];
-    ceres::UnitQuaternionRotatePoint(qvec_camera_to_world, tvec_negative, tvec_camera_to_world);
+    ceres::UnitQuaternionRotatePoint(qvec_camera_to_world, tvec_negative,
+                                     tvec_camera_to_world);
     // R, t
-    //C = -R.T * t
-    
+    // C = -R.T * t
+
     residuals[0] = T(weight_x_) * (tvec_camera_to_world[0] - T(pose_center_x_));
     residuals[1] = T(weight_y_) * (tvec_camera_to_world[1] - T(pose_center_y_));
     residuals[2] = T(weight_z_) * (tvec_camera_to_world[2] - T(pose_center_z_));
