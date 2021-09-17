@@ -97,7 +97,7 @@ bool DecomposeProjectionMatrix(const Eigen::Matrix3x4d& proj_matrix,
 // @return                 Projected image point.
 Eigen::Vector2d ProjectPointToImage(const Eigen::Vector3d& point3D,
                                     const Eigen::Matrix3x4d& proj_matrix,
-                                    const Camera& camera);
+                                    const Camera& camera, const bool use_non_svp_camera_model = false);
 
 // Calculate the reprojection error.
 //

@@ -103,9 +103,13 @@ bool DecomposeProjectionMatrix(const Eigen::Matrix3x4d& P, Eigen::Matrix3d* K,
 
 Eigen::Vector2d ProjectPointToImage(const Eigen::Vector3d& point3D,
                                     const Eigen::Matrix3x4d& proj_matrix,
-                                    const Camera& camera) {
+                                    const Camera& camera,
+                                    const bool use_non_svp_camera_model) {
   const Eigen::Vector3d world_point = proj_matrix * point3D.homogeneous();
-  return camera.WorldToImage(world_point.hnormalized());
+  const Eigen::Vector2d proj_point2D =
+      use_non_svp_camera_model ? camera.WorldToImageNonSvp(world_point)
+                               : camera.WorldToImage(world_point.hnormalized());
+  return proj_point2D;
 }
 
 double CalculateSquaredReprojectionError(const Eigen::Vector2d& point2D,
