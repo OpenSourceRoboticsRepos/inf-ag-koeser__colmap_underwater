@@ -401,6 +401,53 @@ class BundleAdjustmentConstantPoseConstantPoint3DCostFunction {
 };
 
 // Standard bundle adjustment cost function for
+// Non-Single-View-Point cameras using reprojection error
+// Variables include camera poses and calibration and point parameters
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraCostFunction(
+      const Eigen::Vector2d& point2D)
+      : observed_x_(point2D(0)), observed_y_(point2D(1)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraCostFunction<CameraNonSvpModel,
+                                                     CameraModel>,
+            2, 4, 3, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraCostFunction(point2D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* qvec, const T* tvec, const T* const point3D,
+                  const T* const camera_params, const T* const non_svp_params,
+                  T* residuals) const {
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += tvec[0];
+    point3D_camera[1] += tvec[1];
+    point3D_camera[2] += tvec[2];
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+};
+
+// Standard bundle adjustment cost function for
 // Non-Single-View-Point cameras using back-projected 3D error function
 // Variables include camera poses and calibration and point parameters
 template <typename CameraNonSvpModel, typename CameraModel>
@@ -498,6 +545,74 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
   }
 
  private:
+  const double observed_x_;
+  const double observed_y_;
+};
+
+// Bundle adjustment cost function for Non-Single-View-Point cameras
+// using reprojection error function.
+// Variables include camera calibration, non-SVP camera parameters and point
+// parameters
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraConstantPoseCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraConstantPoseCostFunction(
+      const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
+      const Eigen::Vector2d& point2D)
+      : qw_(qvec(0)),
+        qx_(qvec(1)),
+        qy_(qvec(2)),
+        qz_(qvec(3)),
+        tx_(tvec(0)),
+        ty_(tvec(1)),
+        tz_(tvec(2)),
+        observed_x_(point2D(0)),
+        observed_y_(point2D(1)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector4d& qvec,
+                                     const Eigen::Vector3d& tvec,
+                                     const Eigen::Vector2d& point2D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraConstantPoseCostFunction<
+                CameraNonSvpModel, CameraModel>,
+            3, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraConstantPoseCostFunction(qvec, tvec,
+                                                                 point2D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const point3D, const T* const camera_params,
+                  const T* const non_svp_params, T* residuals) const {
+    const T qvec[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += T(tx_);
+    point3D_camera[1] += T(ty_);
+    point3D_camera[2] += T(tz_);
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
   const double observed_x_;
   const double observed_y_;
 };
@@ -645,6 +760,65 @@ class BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance {
 };
 
 // Bundle adjustment cost function for Non-Single-View-Point cameras
+// using reprojection error function.
+// Variables include camera calibration, non-SVP camera parameters and camera
+// pose
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(
+      const Eigen::Vector2d& point2D, const Eigen::Vector3d& point3D)
+      : observed_x_(point2D(0)),
+        observed_y_(point2D(1)),
+        point3D_x_(point3D(0)),
+        point3D_y_(point3D(1)),
+        point3D_z_(point3D(2)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
+                                     const Eigen::Vector3d& point3D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction<
+                CameraNonSvpModel, CameraModel>,
+            2, 4, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(point2D,
+                                                                    point3D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec, const T* const tvec,
+                  const T* const camera_params, const T* const non_svp_params,
+                  T* residuals) const {
+    const T point3D[3] = {T(point3D_x_), T(point3D_y_), T(point3D_z_)};
+
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += tvec[0];
+    point3D_camera[1] += tvec[1];
+    point3D_camera[2] += tvec[2];
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+  const double point3D_x_;
+  const double point3D_y_;
+  const double point3D_z_;
+};
+
+// Bundle adjustment cost function for Non-Single-View-Point cameras
 // using back-projected 3D error function.
 // Variables include camera calibration, non-SVP camera parameters and camera
 // pose
@@ -759,65 +933,6 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
                                        point3D_camera[2]);
     residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
 
-    return true;
-  }
-
- private:
-  const double observed_x_;
-  const double observed_y_;
-  const double point3D_x_;
-  const double point3D_y_;
-  const double point3D_z_;
-};
-
-// Bundle adjustment cost function for Non-Single-View-Point cameras
-// using reprojection error function.
-// Variables include camera calibration, non-SVP camera parameters and camera
-// pose
-template <typename CameraNonSvpModel, typename CameraModel>
-class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction {
- public:
-  explicit BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(
-      const Eigen::Vector2d& point2D, const Eigen::Vector3d& point3D)
-      : observed_x_(point2D(0)),
-        observed_y_(point2D(1)),
-        point3D_x_(point3D(0)),
-        point3D_y_(point3D(1)),
-        point3D_z_(point3D(2)) {}
-
-  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
-                                     const Eigen::Vector3d& point3D) {
-    return (new ceres::AutoDiffCostFunction<
-            BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction<
-                CameraNonSvpModel, CameraModel>,
-            2, 4, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
-        new BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(point2D,
-                                                                    point3D)));
-  }
-
-  template <typename T>
-  bool operator()(const T* const qvec, const T* const tvec,
-                  const T* const camera_params, const T* const non_svp_params,
-                  T* residuals) const {
-    const T point3D[3] = {T(point3D_x_), T(point3D_y_), T(point3D_z_)};
-
-    // Rotate and translate
-    T point3D_camera[3];
-    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
-    point3D_camera[0] += tvec[0];
-    point3D_camera[1] += tvec[1];
-    point3D_camera[2] += tvec[2];
-
-    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
-
-    // Project to image plane.
-    T projection[2];
-    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
-        non_svp_params, camera_params, world_point, &projection[0],
-        &projection[1]);
-
-    residuals[0] = projection[0] - T(observed_x_);
-    residuals[1] = projection[1] - T(observed_y_);
     return true;
   }
 
