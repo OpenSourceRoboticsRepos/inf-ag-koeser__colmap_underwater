@@ -507,7 +507,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     const double pose_center_robust_fitting_error =
         config_.PoseCenterRobustFittingError();
     problem_->AddResidualBlock(
-        cost_function, new ceres::HuberLoss(pose_center_robust_fitting_error),
+        cost_function, nullptr,
         qvec_data, tvec_data);
   }
 
