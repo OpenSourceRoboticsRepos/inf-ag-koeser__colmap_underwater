@@ -1026,10 +1026,10 @@ class PoseGraph3DCostFunction {
     const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
                             T(-1.0) * qvec1[3]};
     T qvec12_estimate[4];
-    ceres::QuaternionProduct(inv_qvec1, qvec2, qvec12_estimate);
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12_estimate);
 
     T tvec12_estimate[3];
-    ceres::QuaternionRotatePoint(qvec12_estimate, tvec1, tvec12_estimate);
+    ceres::UnitQuaternionRotatePoint(qvec12_estimate, tvec1, tvec12_estimate);
 
     tvec12_estimate[0] = tvec2[0] - tvec12_estimate[0];
     tvec12_estimate[1] = tvec2[1] - tvec12_estimate[1];

@@ -150,7 +150,7 @@ void BuildPoseGraphOptimizationProblem(const VectorOfConstraints& constraints,
   }
 
   ceres::LossFunction* loss_function = nullptr;
-  ceres::LocalParameterization* quat_parameterization =
+  ceres::LocalParameterization* quaternion_parameterization =
       new ceres::QuaternionParameterization;
 
   for (VectorOfConstraints::const_iterator constraints_iter =
@@ -176,9 +176,9 @@ void BuildPoseGraphOptimizationProblem(const VectorOfConstraints& constraints,
         pose_begin_iter->second.tvec.data());
 
     problem->SetParameterization(pose_begin_iter->second.qvec.data(),
-                                 quat_parameterization);
+                                 quaternion_parameterization);
     problem->SetParameterization(pose_end_iter->second.qvec.data(),
-                                 quat_parameterization);
+                                 quaternion_parameterization);
   }
 
   // The pose graph optimization problem has six DOFs that are not fully
