@@ -481,7 +481,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionBackProjection {
                                 point3D_camera[1] * point3D_camera[1] +
                                 point3D_camera[2] * point3D_camera[2]);
 
-    // compute back-projected 3D point given depth
+    // Compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
@@ -528,7 +528,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
     point3D_camera[1] += tvec[1];
     point3D_camera[2] += tvec[2];
 
-    // compute back-projected 3D ray
+    // Compute back-projected 3D ray
     Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
     Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
     ray_dir(2) = T(1.0);
@@ -536,7 +536,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), &ray_ori,
         &ray_dir);
 
-    // compute point-ray distance
+    // Compute point-ray distance
     const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
                                        point3D_camera[2]);
     residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
@@ -861,7 +861,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionBackProjection {
                                 point3D_camera[1] * point3D_camera[1] +
                                 point3D_camera[2] * point3D_camera[2]);
 
-    // compute back-projected 3D point given depth
+    // Compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
@@ -920,7 +920,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
     point3D_camera[1] += tvec[1];
     point3D_camera[2] += tvec[2];
 
-    // compute back-projected 3D ray
+    // Compute back-projected 3D ray
     Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
     Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
     ray_dir(2) = T(1.0);
@@ -928,7 +928,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), &ray_ori,
         &ray_dir);
 
-    // compute point-ray distance
+    // Compute point-ray distance
     const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
                                        point3D_camera[2]);
     residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
@@ -994,91 +994,71 @@ class PoseCenterConstraintCostFunction {
 };
 
 // Cost function for pose graph 3D optimization
-// Computes the error term for two poses that have a relative pose measurement
-// between them. Let the hat variables be the measurement. We have two poses x_a
-// and x_b. Through sensor measurements we can measure the transformation of
-// frame B w.r.t frame A denoted as t_ab_hat. We can compute an error metric
-// between the current estimate of the poses and the measurement.
 //
-// In this formulation, we have chosen to represent the rigid transformation as
-// a Hamiltonian quaternion, q, and position, p. The quaternion ordering is
-// [x, y, z, w].
-
-// The estimated measurement is:
-//      t_ab = [ p_ab ]  = [ R(q_a)^T * (p_b - p_a) ]
-//             [ q_ab ]    [ q_a^{-1] * q_b         ]
-//
-// where ^{-1} denotes the inverse and R(q) is the rotation matrix for the
-// quaternion. Now we can compute an error metric between the estimated and
-// measurement transformation. For the orientation error, we will use the
-// standard multiplicative error resulting in:
-//
-//   error = [ p_ab - \hat{p}_ab                 ]
-//           [ 2.0 * Vec(q_ab * \hat{q}_ab^{-1}) ]
-//
-// where Vec(*) returns the vector (imaginary) part of the quaternion. Since
-// the measurement has an uncertainty associated with how accurate it is, we
-// will weight the errors by the square root of the measurement information
-// matrix:
-//
-//   residuals = I^{1/2) * error
-// where I is the information matrix which is the inverse of the covariance.
+// @param qvec12, tvec12    Transformation from pose 1 to pose 2
 class PoseGraph3DCostFunction {
  public:
-  PoseGraph3DCostFunction(const Pose3d& t_ab_measured,
-                       const Eigen::Matrix<double, 6, 6>& sqrt_information)
-      : t_ab_measured_(t_ab_measured), sqrt_information_(sqrt_information) {}
+  PoseGraph3DCostFunction(const Eigen::Vector4d& qvec12,
+                          const Eigen::Vector3d& tvec12,
+                          const Eigen::Matrix<double, 6, 6>& sqrt_information)
+      : qw_(qvec12(0)),
+        qx_(qvec12(1)),
+        qy_(qvec12(2)),
+        qz_(qvec12(3)),
+        tx_(tvec12(0)),
+        ty_(tvec12(1)),
+        tz_(tvec12(2)),
+        sqrt_information_(sqrt_information) {}
 
   template <typename T>
-  bool operator()(const T* const p_a_ptr,
-                  const T* const q_a_ptr,
-                  const T* const p_b_ptr,
-                  const T* const q_b_ptr,
-                  T* residuals_ptr) const {
-    Eigen::Map<const Eigen::Matrix<T, 3, 1>> p_a(p_a_ptr);
-    Eigen::Map<const Eigen::Quaternion<T>> q_a(q_a_ptr);
+  bool operator()(const T* const qvec1, const T* const tvec1,
+                  const T* const qvec2, const T* const tvec2,
+                  T* residuals) const {
+    // Compute estimated relative pose from pose 1 to pose 2.
+    const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                            T(-1.0) * qvec1[3]};
+    T qvec12_estimate[4];
+    ceres::QuaternionProduct(inv_qvec1, qvec2, qvec12_estimate);
 
-    Eigen::Map<const Eigen::Matrix<T, 3, 1>> p_b(p_b_ptr);
-    Eigen::Map<const Eigen::Quaternion<T>> q_b(q_b_ptr);
+    T tvec12_estimate[3];
+    ceres::QuaternionRotatePoint(qvec12_estimate, tvec1, tvec12_estimate);
 
-    // Compute the relative transformation between the two frames.
-    Eigen::Quaternion<T> q_a_inverse = q_a.conjugate();
-    Eigen::Quaternion<T> q_ab_estimated = q_a_inverse * q_b;
-
-    // Represent the displacement between the two frames in the A frame.
-    Eigen::Matrix<T, 3, 1> p_ab_estimated = q_a_inverse * (p_b - p_a);
-
-    // Compute the error between the two orientation estimates.
-    Eigen::Quaternion<T> delta_q =
-        t_ab_measured_.q.template cast<T>() * q_ab_estimated.conjugate();
+    tvec12_estimate[0] = tvec2[0] - tvec12_estimate[0];
+    tvec12_estimate[1] = tvec2[1] - tvec12_estimate[1];
+    tvec12_estimate[2] = tvec2[2] - tvec12_estimate[2];
 
     // Compute the residuals.
-    // [ position         ]   [ delta_p          ]
-    // [ orientation (3x1)] = [ 2 * delta_q(0:2) ]
-    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals(residuals_ptr);
-    residuals.template block<3, 1>(0, 0) =
-        p_ab_estimated - t_ab_measured_.p.template cast<T>();
-    residuals.template block<3, 1>(3, 0) = T(2.0) * delta_q.vec();
+    // [ translation residuals];
+    // [ orientation (3x1) reisduals]
+
+    // Compute the error between the two orientation estimates.
+    const T inv_qvec12[4] = {T(qw_), T(-qx_), T(-qy_), T(-qz_)};
+    T qvec12_residuals[4];
+
+    ceres::QuaternionProduct(inv_qvec12, qvec12_estimate, qvec12_residuals);
+
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    residuals_map[0] = tvec12_estimate[0] - T(tx_);
+    residuals_map[1] = tvec12_estimate[1] - T(ty_);
+    residuals_map[2] = tvec12_estimate[2] - T(tz_);
+    residuals_map[3] = T(2.0) * qvec12_residuals[1];
+    residuals_map[4] = T(2.0) * qvec12_residuals[2];
+    residuals_map[5] = T(2.0) * qvec12_residuals[3];
 
     // Scale the residuals by the measurement uncertainty.
-    residuals.applyOnTheLeft(sqrt_information_.template cast<T>());
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
 
     return true;
   }
 
-  static ceres::CostFunction* Create(
-      const Pose3d& t_ab_measured,
-      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
-    return new ceres::AutoDiffCostFunction<PoseGraph3DCostFunction, 6, 3, 4, 3, 4>(
-        new PoseGraph3DCostFunction(t_ab_measured, sqrt_information));
-  }
-
-  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-
  private:
-  // The measurement for the position of B relative to A in the A frame.
-  const Pose3d t_ab_measured_;
-  // The square root of the measurement information matrix.
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
   const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
 
