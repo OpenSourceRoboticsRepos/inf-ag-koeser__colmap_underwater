@@ -1010,6 +1010,14 @@ class PoseGraph3DCostFunction {
         tz_(tvec12(2)),
         sqrt_information_(sqrt_information) {}
 
+  static ceres::CostFunction* Create(
+      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<PoseGraph3DCostFunction, 6, 4, 3, 4,
+                                           3>(
+        new PoseGraph3DCostFunction(qvec12, tvec12, sqrt_information));
+  }
+
   template <typename T>
   bool operator()(const T* const qvec1, const T* const tvec1,
                   const T* const qvec2, const T* const tvec2,
