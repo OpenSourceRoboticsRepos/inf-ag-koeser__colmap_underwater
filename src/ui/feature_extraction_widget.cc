@@ -239,8 +239,13 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
           &QLineEdit::setDisabled);
   connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_text_,
           &QLineEdit::setEnabled);
+  connect(camera_params_exif_rb_, &QRadioButton::clicked, camera_params_load_custom_pb_,
+          &QPushButton::setDisabled);
   connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_load_custom_pb_,
           &QPushButton::setEnabled);
+
+  connect(camera_params_load_custom_pb_, &QPushButton::clicked,
+          this, &FeatureExtractionWidget::LoadCameraParametersFromFile);
 
   return box;
 }
@@ -342,8 +347,82 @@ void FeatureExtractionWidget::WriteOptions() {
 void FeatureExtractionWidget::SelectCameraModel(const int idx) {
   const int code = camera_model_ids_[idx];
   camera_params_info_->setText(QString::fromStdString(StringPrintf(
-      "<small>Parameters: %s</small>", CameraModelParamsInfo(code).c_str())));
+                                                        "<small>Parameters: %s</small>", CameraModelParamsInfo(code).c_str())));
 }
+
+void FeatureExtractionWidget::LoadCameraParametersFromFile()
+{
+  const std::string camera_parameters_path = "/data2/standalone_undistortion/1017/tiffy_cv_fisheye.cameras.txt";
+//      QFileDialog::getOpenFileName(this, tr("Select cameras file"), "",
+//                                   tr("Project file (*.cameras.txt)"))
+//      .toUtf8()
+//      .constData();
+
+
+  std::ifstream file(camera_parameters_path);
+  CHECK(file.is_open()) << camera_parameters_path;
+
+  std::string line;
+  std::string item;
+
+  while (std::getline(file, line)) {
+    StringTrim(&line);
+
+    if (line.empty() || line[0] == '#') {
+      continue;
+    }
+
+    std::stringstream line_stream(line);
+
+    class Camera camera;
+
+    // ID
+    std::getline(line_stream, item, ' ');
+
+
+    // MODEL
+    std::getline(line_stream, item, ' ');
+    camera.SetModelIdFromName(item);
+    camera_model_cb_->findData(QString::fromStdString(item));
+
+    // WIDTH
+    std::getline(line_stream, item, ' ');
+    camera.SetWidth(std::stoll(item));
+
+    // HEIGHT
+    std::getline(line_stream, item, ' ');
+    camera.SetHeight(std::stoll(item));
+
+    // PARAMS
+    camera.Params().clear();
+    const int num_params = CameraModelNumParams(camera.ModelId());
+    for (size_t i = 0; i < num_params; i++) {
+      std::getline(line_stream, item, ' ');
+      camera.Params().push_back(std::stold(item));
+      camera_params_text_->setText(camera_params_text_->text() + QString::fromStdString(item) + " ");
+    }
+
+    CHECK(camera.VerifyParams());
+  }
+  // TODO set correc item in cbx and fill lineedit
+}
+
+
+
+//  // If selection not canceled
+//  if (camera_parameters_path != "") {
+//    if (options_->ReRead(camera_parameters_path)) {
+//      *options_.project_path = camera_parameters_path;
+//      project_widget_->SetDatabasePath(*options_.database_path);
+//      project_widget_->SetImagePath(*options_.image_path);
+//      UpdateWindowTitle();
+//      return true;
+//    } else {
+//      ShowInvalidProjectError();
+//    }
+//  }
+
+//}
 
 void FeatureExtractionWidget::SelectCameraNonSvpModel(const int idx) {
   const int code = camera_non_svp_model_ids_[idx];
