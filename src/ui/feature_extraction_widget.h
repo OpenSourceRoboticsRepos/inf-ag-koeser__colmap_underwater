@@ -68,6 +68,7 @@ class FeatureExtractionWidget : public QWidget {
   QCheckBox* single_camera_per_folder_cb_;
   QRadioButton* camera_params_exif_rb_;
   QRadioButton* camera_params_custom_rb_;
+  QPushButton* camera_params_load_custom_pb_;
   QLabel* camera_params_info_;
   QLabel* camera_non_svp_params_info_;
   QLineEdit* camera_params_text_;
