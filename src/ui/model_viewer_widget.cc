@@ -195,10 +195,12 @@ void BuildPosePriorImageModel(const Image& image, const Camera& camera,
       static_cast<float>(camera.ImageToWorldThreshold(camera_extent));
   const float focal_length = 2.0f * image_extent / camera_extent_world;
 
-  // Pose prior is already given as the inverse of the projection matrix.
+  // Pose prior is given as the the projection matrix.
+  Eigen::Vector4d inv_qvec;
+  Eigen::Vector3d inv_tvec;
+  InvertPose(image.QvecPrior(), image.TvecPrior(), &inv_qvec, &inv_tvec);
   const Eigen::Matrix<float, 3, 4> inv_proj_matrix =
-      ComposeProjectionMatrix(image.QvecPrior(), image.TvecPrior())
-          .cast<float>();
+      ComposeProjectionMatrix(inv_qvec, inv_tvec).cast<float>();
 
   // Projection center, top-left, top-right, bottom-right, bottom-left corners.
 
@@ -584,7 +586,7 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   // Upload data in selection mode (one color per object).
   UploadImageData(true);
   UploadPointData(true);
-  if(options_->render->render_pose_priors){
+  if (options_->render->render_pose_priors) {
     UploadPosePriorData(true);
   }
 
@@ -642,7 +644,7 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   UploadImageData();
   UploadPointConnectionData();
   UploadImageConnectionData();
-  if(options_->render->render_pose_priors){
+  if (options_->render->render_pose_priors) {
     UploadPosePriorData();
   }
 
@@ -707,7 +709,7 @@ void ModelViewerWidget::SetPointSize(const float point_size) {
 void ModelViewerWidget::SetImageSize(const float image_size) {
   image_size_ = image_size;
   UploadImageData();
-  if(options_->render->render_pose_priors){
+  if (options_->render->render_pose_priors) {
     UploadPosePriorData();
   }
 }

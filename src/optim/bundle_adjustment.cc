@@ -494,21 +494,24 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     }
   }
 
-  /// Add pose center prior constraints to problem. (If pose center prior
-  /// constraint is enabled).
+  // Add pose center prior constraints to problem. (If pose center prior
+  // constraint is enabled).
   if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
     const Eigen::Vector3d pose_center_prior_weight(
         options_.pose_center_prior_weight_x,
         options_.pose_center_prior_weight_y,
         options_.pose_center_prior_weight_z);
+    const Eigen::Vector3d tvec_prior =
+        image.HasQvecPrior()
+            ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
+            : image.TvecPrior();
+
     ceres::CostFunction* cost_function =
-        PoseCenterConstraintCostFunction::Create(image.TvecPrior(),
+        PoseCenterConstraintCostFunction::Create(tvec_prior,
                                                  pose_center_prior_weight);
     const double pose_center_robust_fitting_error =
         config_.PoseCenterRobustFittingError();
-    problem_->AddResidualBlock(
-        cost_function, nullptr,
-        qvec_data, tvec_data);
+    problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
   }
 
   if (num_observations > 0) {

@@ -297,15 +297,14 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
   }
 
   if (options.use_pose_center_prior) {
-    const Eigen::Vector4d& qvec_prior_camera1_to_world = image1.QvecPrior();
-    const Eigen::Vector3d& tvec_prior_camera1_to_world = image1.TvecPrior();
+    const Eigen::Vector3d baseline =
+        CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
+                          image2.QvecPrior(), image2.TvecPrior());
+    const double scale = baseline.norm();
+    // Set Qvec and Tvec of image 1 directly to the pose prior.
+    image1.Qvec() = image1.QvecPrior();
+    image1.Tvec() = image1.TvecPrior();
 
-    const Eigen::Vector3d& tvec_prior_camera2_to_world = image2.TvecPrior();
-    const double scale =
-        (tvec_prior_camera2_to_world - tvec_prior_camera1_to_world).norm();
-
-    InvertPose(qvec_prior_camera1_to_world, tvec_prior_camera1_to_world,
-               &image1.Qvec(), &image1.Tvec());
     Eigen::Vector4d qvec_world_to_camera2;
     Eigen::Vector3d tvec_world_to_camera2;
 
@@ -907,7 +906,12 @@ double IncrementalMapper::ComputePoseCenterFittingError() const {
     const Image& image = reconstruction_->Image(image_id);
     if (!image.HasTvecPrior()) continue;
     camera_centers.emplace_back(image.ProjectionCenter());
-    pose_center_priors.emplace_back(image.TvecPrior());
+    const Eigen::Vector3d tvec_prior =
+        image.HasQvecPrior()
+            ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
+            : image.TvecPrior();
+
+    pose_center_priors.emplace_back(tvec_prior);
   }
   Eigen::VectorXd residual =
       (Eigen::Map<Eigen::Matrix<double, 3, Eigen::Dynamic>>(
