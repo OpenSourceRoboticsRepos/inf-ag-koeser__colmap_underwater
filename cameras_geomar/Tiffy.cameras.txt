@@ -1,0 +1,4 @@
+# Camera list with one line of data per camera: 
+    #  CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[] 
+    # Number of cameras: 1
+1 OPENCV_FISHEYE 4104 3006 2096.43 2096.43 2096.28 1638.78 0.00838007 0.0147234 -0.014786 0
