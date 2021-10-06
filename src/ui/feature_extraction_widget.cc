@@ -352,11 +352,11 @@ void FeatureExtractionWidget::SelectCameraModel(const int idx) {
 
 void FeatureExtractionWidget::LoadCameraParametersFromFile()
 {
-  const std::string camera_parameters_path = "/data2/standalone_undistortion/1017/tiffy_cv_fisheye.cameras.txt";
-//      QFileDialog::getOpenFileName(this, tr("Select cameras file"), "",
-//                                   tr("Project file (*.cameras.txt)"))
-//      .toUtf8()
-//      .constData();
+  const std::string camera_parameters_path = //"/data2/standalone_undistortion/1017/tiffy_cv_fisheye.cameras.txt";
+      QFileDialog::getOpenFileName(this, tr("Select cameras file"), "",
+                                   tr("Project file (*.cameras.txt)"))
+      .toUtf8()
+      .constData();
 
 
   std::ifstream file(camera_parameters_path);
@@ -379,11 +379,25 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
     // ID
     std::getline(line_stream, item, ' ');
 
-
     // MODEL
     std::getline(line_stream, item, ' ');
     camera.SetModelIdFromName(item);
-    camera_model_cb_->findData(QString::fromStdString(item));
+    int model_id = colmap::CameraModelNameToId(item);
+    int count_cameras = camera_model_ids_.size();
+    int model_id_cb = 0;
+    bool found_cb_id = false;
+    for(int i=0;i<count_cameras;i++) {
+      if(camera_model_ids_[i]==model_id){
+        model_id_cb = i;
+        found_cb_id = true;
+        break;
+      }
+    }
+    if(!found_cb_id) {
+      // TODO show error
+      return;
+    }
+    camera_model_cb_->setCurrentIndex(model_id_cb);
 
     // WIDTH
     std::getline(line_stream, item, ' ');
