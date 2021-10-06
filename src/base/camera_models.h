@@ -1616,7 +1616,7 @@ std::vector<size_t> MetashapeFisheyeCameraModel::InitializeExtraParamsIdxs() {
 
 std::vector<double> MetashapeFisheyeCameraModel::InitializeParams(
     const double focal_length, const size_t width, const size_t height) {
-  return {focal_length, focal_length, width / 2.0, height / 2.0, 0, 0, 0, 0, 0};
+  return {focal_length, focal_length, width / 2.0, height / 2.0, 0, 0, 0, 0, 0, 0};
 }
 
 template <typename T>
@@ -1671,14 +1671,13 @@ void MetashapeFisheyeCameraModel::Distortion(const T* extra_params, const T u,
     const T x2 = x * x;
     const T y2 = y * y;
     const T xy = x * y;
-    const T r = sqrt(x * x + y * y);
-    const T r2 = r * r;
+    const T r2 = x2 + y2;
     const T r4 = r2 * r2;
     const T r6 = r4 * r2;
     const T r8 = r4 * r4;
     const T radial = T(1.0) + k1 * r2 + k2 * r4 + k3 * r6 + k4 * r8;
-    *du = u * radial + p1 * (r2 + T(2.0) * x2) + T(2.0) * p2 * xy - u;
-    *dv = v * radial + p2 * (r2 + T(2.0) * y2) + T(2.0) * p1 * xy - v;
+    *du = x * radial + p1 * (r2 + T(2.0) * x2) + T(2.0) * p2 * xy - u;
+    *dv = y * radial + p2 * (r2 + T(2.0) * y2) + T(2.0) * p1 * xy - v;
   } else {
     *du = T(0);
     *dv = T(0);

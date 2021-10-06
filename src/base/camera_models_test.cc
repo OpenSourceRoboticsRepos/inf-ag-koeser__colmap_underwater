@@ -274,5 +274,5 @@ BOOST_AUTO_TEST_CASE(TestMetashapeFisheyeCameraModel) {
                                 -0.014785994963262309,  0.0,
                                 0.00026424893743652632, 0.00054406142309326678};
 
-  TestModelProjectionRobust<MetashapeFisheyeCameraModel>(params);
+  TestModel<MetashapeFisheyeCameraModel>(params);
 }
