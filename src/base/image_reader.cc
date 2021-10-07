@@ -404,10 +404,9 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 
         Eigen::Vector4d qvec_prior_odometry_to_world =
             RotationMatrixToQuaternion(R_odometry_to_world);
-        Eigen::Vector3d tvec_prior_odom_to_world = image->TvecPrior();
 
         ConcatenatePoses(qvec_camera_to_odometry, tvec_camera_to_odometry,
-                         qvec_prior_odometry_to_world, tvec_prior_odom_to_world,
+                         qvec_prior_odometry_to_world, position_prior,
                          &qvec_prior_camera_to_world,
                          &tvec_prior_camera_to_world);
 
