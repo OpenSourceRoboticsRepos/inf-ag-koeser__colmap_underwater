@@ -332,6 +332,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       auto pitch = atof(csv_values.at(iter_pitch).c_str());
       auto roll = atof(csv_values.at(iter_roll).c_str());
 
+      Eigen::Vector3d position_prior;
+
 #ifdef GDAL_ENABLED
 
       // Converting Lat,Long to UTM coordinate system.
@@ -343,13 +345,13 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       geo_conversion.SetUTMZone(utm_zone);
       auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
 
-      Eigen::Vector3d position_prior(position_utm.y(), position_utm.x(),
-                                     position_utm.z());
-
+      position_prior[0] = position_utm.y();
+      position_prior[1] = position_utm.x();
+      position_prior[2] = position_utm.z();
 #else
-      image->TvecPrior(0) = latitude;
-      image->TvecPrior(1) = longitude;
-      image->TvecPrior(2) = depth;
+      position_prior[0] = latitude;
+      position_prior[1] = longitude;
+      position_prior[2] = depth;
 #endif
 
       if (options_.normalize_tvec_priors) {
