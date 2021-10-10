@@ -235,6 +235,10 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.loss_function_scale = 1.0;
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::SOFT_L1;
+  options.use_pose_center_prior = ba_use_pose_center_prior;
+  options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
+  options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
+  options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
   return options;
 }
 

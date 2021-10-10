@@ -644,12 +644,14 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(local_bundle[0]);
       ba_config.SetConstantTvec(image_id, {0});
     } else if (local_bundle.size() > 1) {
-      const image_t image_id1 = local_bundle[local_bundle.size() - 1];
-      const image_t image_id2 = local_bundle[local_bundle.size() - 2];
-      ba_config.SetConstantPose(image_id1);
-      if (!options.fix_existing_images ||
-          !existing_image_ids_.count(image_id2)) {
-        ba_config.SetConstantTvec(image_id2, {0});
+      if (!ba_options.use_pose_center_prior) {
+        const image_t image_id1 = local_bundle[local_bundle.size() - 1];
+        const image_t image_id2 = local_bundle[local_bundle.size() - 2];
+        ba_config.SetConstantPose(image_id1);
+        if (!options.fix_existing_images ||
+            !existing_image_ids_.count(image_id2)) {
+          ba_config.SetConstantTvec(image_id2, {0});
+        }
       }
     }
 
@@ -752,7 +754,6 @@ bool IncrementalMapper::AdjustGlobalBundle(
 
   // If pose center prior constraint is used.
   if (options.use_pose_center_prior) {
-    ba_config.SetPoseCenterPriorUsageStatus(true);
     /// TODO: Compute a outlier threshold for robust estimator
     if (reg_image_ids.size() < 3) {
       ba_config.SetPoseCenterRobustFittingError(0.5);

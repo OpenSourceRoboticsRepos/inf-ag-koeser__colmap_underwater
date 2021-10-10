@@ -161,10 +161,6 @@ class BundleAdjustmentConfig {
   void RemoveVariablePoint(const point3D_t point3D_id);
   void RemoveConstantPoint(const point3D_t point3D_id);
 
-  // Access the pose center prior usage status.
-  void SetPoseCenterPriorUsageStatus(const bool status);
-  bool PoseCenterPriorUsageStatus() const;
-
   // Access the pose center robust fitting error.
   void SetPoseCenterRobustFittingError(
       const double pose_center_robust_fitting_error);
@@ -183,9 +179,6 @@ class BundleAdjustmentConfig {
   std::unordered_set<point3D_t> constant_point3D_ids_;
   std::unordered_set<image_t> constant_poses_;
   std::unordered_map<image_t, std::vector<int>> constant_tvecs_;
-
-  // Whether to use pose center prior constraint.
-  bool pose_center_prior_usage_status_ = false;
 
   // Robust fitting error for setting the weight of the pose center prior
   // constraint.

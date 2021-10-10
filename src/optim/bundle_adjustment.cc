@@ -257,14 +257,6 @@ void BundleAdjustmentConfig::RemoveConstantPoint(const point3D_t point3D_id) {
   constant_point3D_ids_.erase(point3D_id);
 }
 
-void BundleAdjustmentConfig::SetPoseCenterPriorUsageStatus(const bool status) {
-  pose_center_prior_usage_status_ = status;
-}
-
-bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
-  return pose_center_prior_usage_status_;
-}
-
 void BundleAdjustmentConfig::SetPoseCenterRobustFittingError(
     const double pose_center_robust_fitting_error) {
   pose_center_robust_fitting_error_ = pose_center_robust_fitting_error;
@@ -496,7 +488,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
 
   // Add pose center prior constraints to problem. (If pose center prior
   // constraint is enabled).
-  if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
+  if (options_.use_pose_center_prior && (!constant_pose)) {
     const Eigen::Vector3d pose_center_prior_weight(
         options_.pose_center_prior_weight_x,
         options_.pose_center_prior_weight_y,
