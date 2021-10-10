@@ -993,12 +993,12 @@ class PoseCenterConstraintCostFunction {
   const double weight_z_;
 };
 
-// Cost function for pose graph 3D optimization
+// Cost function for pose graph 6-DoF optimization
 //
 // @param qvec12, tvec12    Transformation from pose 1 to pose 2
-class PoseGraph3DCostFunction {
+class PoseGraph6DoFCostFunction {
  public:
-  PoseGraph3DCostFunction(const Eigen::Vector4d& qvec12,
+  PoseGraph6DoFCostFunction(const Eigen::Vector4d& qvec12,
                           const Eigen::Vector3d& tvec12,
                           const Eigen::Matrix<double, 6, 6>& sqrt_information)
       : qw_(qvec12(0)),
@@ -1013,9 +1013,9 @@ class PoseGraph3DCostFunction {
   static ceres::CostFunction* Create(
       const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
       const Eigen::Matrix<double, 6, 6>& sqrt_information) {
-    return new ceres::AutoDiffCostFunction<PoseGraph3DCostFunction, 6, 4, 3, 4,
+    return new ceres::AutoDiffCostFunction<PoseGraph6DoFCostFunction, 6, 4, 3, 4,
                                            3>(
-        new PoseGraph3DCostFunction(qvec12, tvec12, sqrt_information));
+        new PoseGraph6DoFCostFunction(qvec12, tvec12, sqrt_information));
   }
 
   template <typename T>
