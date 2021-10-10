@@ -29,9 +29,9 @@
 //
 // Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
-#include <unordered_map>
-
 #include "base/camera_non_svp_models.h"
+
+#include <unordered_map>
 
 namespace colmap {
 
