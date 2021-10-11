@@ -32,9 +32,7 @@
 #ifndef COLMAP_SRC_OPTIM_POSE_GRAPH_OPTIMIZATION_H_
 #define COLMAP_SRC_OPTIM_POSE_GRAPH_OPTIMIZATION_H_
 
-#include <Eigen/Core>
-
-#include <ceres/ceres.h>
+#include "optim/bundle_adjustment.h"
 
 namespace colmap {
 
@@ -45,6 +43,9 @@ struct PoseGraphOptimizationOptions {
 
   // Scaling factor determines residual at which robustfication takes place.
   double loss_function_scale = 1.0;
+
+  // Whether to use pose priors (requires pose priors).
+  bool use_pose_priors = true;
 
   // Whether to print a final summary.
   bool print_summary = true;
@@ -76,6 +77,53 @@ struct PoseGraphOptimizationOptions {
   ceres::LossFunction* CreateLossFunction() const;
 
   bool Check() const;
+};
+
+// Configuration container to setup pose graph optimization problems.
+class PoseGraphOptimizationConfig {
+ public:
+  PoseGraphOptimizationConfig();
+
+  size_t NumImages() const;
+  size_t NumConstantPoses() const;
+
+  // Add / remove images from the configuration.
+  void AddImage(const image_t image_id);
+  bool HasImage(const image_t image_id) const;
+  void RemoveImage(const image_t image_id);
+
+  // Access configuration data.
+  const std::unordered_set<image_t>& Images() const;
+
+ private:
+  std::unordered_set<image_t> image_ids_;
+  std::unordered_set<image_t> constant_poses_;
+};
+
+// Pose graph optimization based on Ceres-Solver.
+class PoseGraphOptimizer {
+ public:
+  PoseGraphOptimizer(const PoseGraphOptimizationOptions& options,
+                     const PoseGraphOptimizationConfig& config);
+
+  bool Solve(Reconstruction* reconstruction);
+
+  // Get the Ceres Solver summary for the last call to `Solve`.
+  const ceres::Solver::Summary& Summary() const;
+
+ private:
+  void SetUp(Reconstruction* reconstruction,
+             ceres::LossFunction* loss_function);
+
+  void TearDown(Reconstruction* reconstruction);
+
+  void AddConstraintToProblem();
+
+ protected:
+  const PoseGraphOptimizationOptions options_;
+  const PoseGraphOptimizationConfig config_;
+  std::unique_ptr<ceres::Problem> problem_;
+  ceres::Solver::Summary summary_;
 };
 
 }  // namespace colmap

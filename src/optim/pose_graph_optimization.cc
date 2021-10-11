@@ -61,4 +61,57 @@ bool PoseGraphOptimizationOptions::Check() const {
   return true;
 }
 
+////////////////////////////////////////////////////////////////////////////////
+// PoseGraphOptimizationConfig
+////////////////////////////////////////////////////////////////////////////////
+
+PoseGraphOptimizationConfig::PoseGraphOptimizationConfig() {}
+
+size_t PoseGraphOptimizationConfig::NumImages() const {
+  return image_ids_.size();
+}
+
+size_t PoseGraphOptimizationConfig::NumConstantPoses() const {
+  return constant_poses_.size();
+}
+
+void PoseGraphOptimizationConfig::AddImage(const image_t image_id) {
+  image_ids_.insert(image_id);
+}
+
+bool PoseGraphOptimizationConfig::HasImage(const image_t image_id) const {
+  return image_ids_.find(image_id) != image_ids_.end();
+}
+
+void PoseGraphOptimizationConfig::RemoveImage(const image_t image_id) {
+  image_ids_.erase(image_id);
+}
+
+const std::unordered_set<image_t>& PoseGraphOptimizationConfig::Images() const {
+  return image_ids_;
+}
+
+////////////////////////////////////////////////////////////////////////////////
+// PoseGraphOptimizer
+////////////////////////////////////////////////////////////////////////////////
+
+PoseGraphOptimizer::PoseGraphOptimizer(
+    const PoseGraphOptimizationOptions& options,
+    const PoseGraphOptimizationConfig& config)
+    : options_(options), config_(config) {
+  CHECK(options_.Check());
+}
+
+bool PoseGraphOptimizer::Solve(Reconstruction* reconstruction) {
+  CHECK_NOTNULL(reconstruction);
+  CHECK(!problem_) << "Cannot use the same PoseGraphOptimizer multiple times";
+
+  problem_.reset(new ceres::Problem());
+  return true;
+}
+
+const ceres::Solver::Summary& PoseGraphOptimizer::Summary() const {
+  return summary_;
+}
+
 }  // namespace colmap
