@@ -811,6 +811,45 @@ bool IncrementalMapper::AdjustParallelGlobalBundle(
   return true;
 }
 
+bool IncrementalMapper::AdjustGlobalPoseGraph(
+    const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
+  CHECK_NOTNULL(reconstruction_);
+
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
+
+  CHECK_GE(reg_image_ids.size(), 2) << "At least two images must be registered "
+                                       "for global pose graph optimization";
+
+  // Configure pose graph optimization.
+  PoseGraphOptimizationConfig pgo_config;
+  for(const image_t image_id: reg_image_ids){
+    pgo_config.AddImage(image_id);
+  }
+
+  // Fix the existing images, if option specified.
+  if(options.fix_existing_images){
+    for(const image_t image_id: reg_image_ids){
+      if(existing_image_ids_.count(image_id)){
+        pgo_config.SetConstantPose(image_id);
+      }
+    }
+  }
+
+  // The pose graph optimization problem has six DOFs that are not fully
+  // constrained. This is typically referred to as gauge freedom.
+  // This can be done by setting one of the poses
+  // as constant so the optimizer cannot change it.
+  pgo_config.SetConstantPose(reg_image_ids[0]);
+
+  // Run pose graph optimization.
+  PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
+  if(!pose_graph_optimizer.Solve(reconstruction_)){
+    return false;
+  }
+
+  return true;
+}
+
 size_t IncrementalMapper::FilterImages(const Options& options) {
   CHECK_NOTNULL(reconstruction_);
   CHECK(options.Check());

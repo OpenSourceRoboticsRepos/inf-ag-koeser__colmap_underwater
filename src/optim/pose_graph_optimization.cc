@@ -87,6 +87,19 @@ void PoseGraphOptimizationConfig::RemoveImage(const image_t image_id) {
   image_ids_.erase(image_id);
 }
 
+void PoseGraphOptimizationConfig::SetConstantPose(const image_t image_id) {
+  CHECK(HasImage(image_id));
+  constant_poses_.insert(image_id);
+}
+
+void PoseGraphOptimizationConfig::SetVariablePose(const image_t image_id) {
+  constant_poses_.erase(image_id);
+}
+
+bool PoseGraphOptimizationConfig::HasConstantPose(const image_t image_id) {
+  return constant_poses_.find(image_id) != constant_poses_.end();
+}
+
 const std::unordered_set<image_t>& PoseGraphOptimizationConfig::Images() const {
   return image_ids_;
 }
@@ -107,11 +120,26 @@ bool PoseGraphOptimizer::Solve(Reconstruction* reconstruction) {
   CHECK(!problem_) << "Cannot use the same PoseGraphOptimizer multiple times";
 
   problem_.reset(new ceres::Problem());
+
+  if (options_.print_summary) {
+    PrintHeading2("Pose graph optimization report");
+    PrintSolverSummary(summary_);
+  }
+
+  TearDown(reconstruction);
+
   return true;
 }
 
 const ceres::Solver::Summary& PoseGraphOptimizer::Summary() const {
   return summary_;
+}
+
+void PoseGraphOptimizer::SetUp(Reconstruction* reconstruction,
+                               ceres::LossFunction* loss_function) {}
+
+void PoseGraphOptimizer::TearDown(Reconstruction*) {
+  // Nothing to do
 }
 
 }  // namespace colmap

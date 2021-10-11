@@ -92,6 +92,12 @@ class PoseGraphOptimizationConfig {
   bool HasImage(const image_t image_id) const;
   void RemoveImage(const image_t image_id);
 
+  // Set the pose of added images as constant. The pose is defined as the
+  // rotational and translational part of the projection matrix.
+  void SetConstantPose(const image_t image_id);
+  void SetVariablePose(const image_t image_id);
+  bool HasConstantPose(const image_t image_id);
+
   // Access configuration data.
   const std::unordered_set<image_t>& Images() const;
 

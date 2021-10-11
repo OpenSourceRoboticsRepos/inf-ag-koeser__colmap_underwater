@@ -36,6 +36,7 @@
 #include "base/database_cache.h"
 #include "base/reconstruction.h"
 #include "optim/bundle_adjustment.h"
+#include "optim/pose_graph_optimization.h"
 #include "sfm/incremental_triangulator.h"
 #include "util/alignment.h"
 
@@ -224,6 +225,9 @@ class IncrementalMapper {
   bool AdjustParallelGlobalBundle(
       const BundleAdjustmentOptions& ba_options,
       const ParallelBundleAdjuster::Options& parallel_ba_options);
+
+  bool AdjustGlobalPoseGraph(const Options& options,
+                             const PoseGraphOptimizationOptions& pgo_options);
 
   // Filter images and point observations.
   size_t FilterImages(const Options& options);
