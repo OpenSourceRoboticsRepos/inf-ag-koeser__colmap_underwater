@@ -74,6 +74,27 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
   }
 }
 
+void AdjustGlobalPoseGraph(const IncrementalMapperOptions& options,
+                           IncrementalMapper* mapper) {
+  PoseGraphOptimizationOptions pgo_options =
+      options.GlobalPoseGraphOptimization();
+
+  const size_t num_reg_images = mapper->GetReconstruction().NumRegImages();
+
+  // Use stricter convergence criteria for first registered images.
+  const size_t kMinNumRegImagesForFastBA = 10;
+  if (num_reg_images < kMinNumRegImagesForFastBA) {
+    pgo_options.solver_options.function_tolerance /= 10;
+    pgo_options.solver_options.gradient_tolerance /= 10;
+    pgo_options.solver_options.parameter_tolerance /= 10;
+    pgo_options.solver_options.max_num_iterations *= 2;
+    pgo_options.solver_options.max_linear_solver_iterations = 200;
+  }
+
+  PrintHeading1("Global pose graph optimization");
+  mapper->AdjustGlobalPoseGraph(options.Mapper(), pgo_options);
+}
+
 void IterativeLocalRefinement(const IncrementalMapperOptions& options,
                               const image_t image_id,
                               IncrementalMapper* mapper) {
@@ -115,6 +136,9 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
     const size_t num_observations =
         mapper->GetReconstruction().ComputeNumObservations();
     size_t num_changed_observations = 0;
+    AdjustGlobalBundle(options, mapper);
+    AdjustGlobalPoseGraph(options, mapper);
+    /// TODO: Adjust 3D points after global pose graph optimization.
     AdjustGlobalBundle(options, mapper);
     num_changed_observations += CompleteAndMergeTracks(options, mapper);
     num_changed_observations += FilterPoints(options, mapper);
@@ -280,6 +304,28 @@ IncrementalMapperOptions::ParallelGlobalBundleAdjustment() const {
   options.num_threads = num_threads;
   options.min_num_residuals_for_multi_threading =
       ba_min_num_residuals_for_multi_threading;
+  return options;
+}
+
+PoseGraphOptimizationOptions
+IncrementalMapperOptions::GlobalPoseGraphOptimization() const {
+  PoseGraphOptimizationOptions options;
+  // Re-use some of the Bundle Adjustment options.
+  options.solver_options.function_tolerance = ba_global_function_tolerance;
+  options.solver_options.gradient_tolerance = 1.0;
+  options.solver_options.parameter_tolerance = 0.0;
+  options.solver_options.max_num_iterations = ba_global_max_num_iterations;
+  options.solver_options.minimizer_progress_to_stdout = true;
+  options.solver_options.num_threads = num_threads;
+#if CERES_VERSION_MAJOR < 2
+  options.solver_options.num_linear_solver_threads = num_threads;
+#endif  // CERES_VERSION_MAJOR
+  options.print_summary = true;
+  options.loss_function_type =
+      PoseGraphOptimizationOptions::LossFunctionType::TRIVIAL;
+  // Use pose priors for global pose graph adjustment (requires qvec_prior and
+  // tvec_prior for every image).
+  options.use_pose_priors = true;
   return options;
 }
 
@@ -580,7 +626,6 @@ void IncrementalMapperController::Reconstruct(
                   options_->ba_global_points_ratio * ba_prev_num_points ||
               reconstruction.NumPoints3D() >=
                   options_->ba_global_points_freq + ba_prev_num_points) {
-
             IterativeGlobalRefinement(*options_, &mapper);
             ba_prev_num_points = reconstruction.NumPoints3D();
             ba_prev_num_reg_images = reconstruction.NumRegImages();

@@ -102,6 +102,7 @@ class PoseGraphOptimizationConfig {
   const std::unordered_set<image_t>& Images() const;
 
  private:
+  
   std::unordered_set<image_t> image_ids_;
   std::unordered_set<image_t> constant_poses_;
 };
