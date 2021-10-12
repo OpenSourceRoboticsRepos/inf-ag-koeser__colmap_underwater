@@ -102,7 +102,6 @@ class PoseGraphOptimizationConfig {
   const std::unordered_set<image_t>& Images() const;
 
  private:
-  
   std::unordered_set<image_t> image_ids_;
   std::unordered_set<image_t> constant_poses_;
 };
@@ -119,18 +118,34 @@ class PoseGraphOptimizer {
   const ceres::Solver::Summary& Summary() const;
 
  private:
+  struct Constraint {
+    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+    image_t image_id1;
+    image_t image_id2;
+    // Relative transformation from pose 1 to pose 2.
+    Eigen::Vector4d qvec12;
+    Eigen::Vector3d tvec12;
+    // Information matrix for the pose constraint
+    Eigen::Matrix<double, 6, 6> information;
+  };
   void SetUp(Reconstruction* reconstruction,
              ceres::LossFunction* loss_function);
 
-  void TearDown(Reconstruction* reconstruction);
+  void CreateConstraints(Reconstruction* reconstruction);
 
-  void AddConstraintToProblem();
+  void AddConstraintToProblem(const Constraint& constraint,
+                              Reconstruction* reconstruction,
+                              ceres::LossFunction* loss_function);
+
+  void TearDown(Reconstruction* reconstruction);
 
  protected:
   const PoseGraphOptimizationOptions options_;
-  const PoseGraphOptimizationConfig config_;
+  PoseGraphOptimizationConfig config_;
   std::unique_ptr<ceres::Problem> problem_;
   ceres::Solver::Summary summary_;
+  std::unordered_set<Constraint, Eigen::aligned_allocator<Constraint>>
+      constraints_;
 };
 
 }  // namespace colmap

@@ -31,7 +31,9 @@
 
 #include "optim/pose_graph_optimization.h"
 
+#include "base/cost_functions.h"
 #include "util/misc.h"
+#include "util/threading.h"
 
 namespace colmap {
 
@@ -121,6 +123,40 @@ bool PoseGraphOptimizer::Solve(Reconstruction* reconstruction) {
 
   problem_.reset(new ceres::Problem());
 
+  ceres::LossFunction* loss_function = options_.CreateLossFunction();
+  SetUp(reconstruction, loss_function);
+
+  if (problem_->NumResiduals() == 0) {
+    return false;
+  }
+
+  ceres::Solver::Options solver_options = options_.solver_options;
+  solver_options.linear_solver_type = ceres::SPARSE_NORMAL_CHOLESKY;
+
+  if (problem_->NumResiduals() <
+      options_.min_num_residuals_for_multi_threading) {
+    solver_options.num_threads = 1;
+#if CERES_VERSION_MAJOR < 2
+    solver_options.num_linear_solver_threads = 1;
+#endif  // CERES_VERSION_MAJOR
+  } else {
+    solver_options.num_threads =
+        GetEffectiveNumThreads(solver_options.num_threads);
+#if CERES_VERSION_MAJOR < 2
+    solver_options.num_linear_solver_threads =
+        GetEffectiveNumThreads(solver_options.num_linear_solver_threads);
+#endif  // CERES_VERSION_MAJOR
+  }
+
+  std::string solver_error;
+  CHECK(solver_options.IsValid(&solver_error)) << solver_error;
+
+  ceres::Solve(solver_options, problem_.get(), &summary_);
+
+  if (solver_options.minimizer_progress_to_stdout) {
+    std::cout << std::endl;
+  }
+
   if (options_.print_summary) {
     PrintHeading2("Pose graph optimization report");
     PrintSolverSummary(summary_);
@@ -136,7 +172,59 @@ const ceres::Solver::Summary& PoseGraphOptimizer::Summary() const {
 }
 
 void PoseGraphOptimizer::SetUp(Reconstruction* reconstruction,
-                               ceres::LossFunction* loss_function) {}
+                               ceres::LossFunction* loss_function) {
+  CreateConstraints(reconstruction);
+  for (const Constraint& constraint : constraints_) {
+    AddConstraintToProblem(constraint, reconstruction, loss_function);
+  }
+}
+
+void PoseGraphOptimizer::CreateConstraints(Reconstruction* reconstruction) {
+  /// TODO:
+}
+
+void PoseGraphOptimizer::AddConstraintToProblem(
+    const Constraint& constraint, Reconstruction* reconstruction,
+    ceres::LossFunction* loss_function) {
+  Image& image1 = reconstruction->Image(constraint.image_id1);
+  Image& image2 = reconstruction->Image(constraint.image_id2);
+
+  image1.NormalizeQvec();
+  image2.NormalizeQvec();
+
+  double* qvec1_data = image1.Qvec().data();
+  double* tvec1_data = image1.Tvec().data();
+  double* qvec2_data = image2.Qvec().data();
+  double* tvec2_data = image2.Tvec().data();
+
+  const bool constant_pose1 = config_.HasConstantPose(constraint.image_id1);
+  const bool constant_pose2 = config_.HasConstantPose(constraint.image_id2);
+
+  const Eigen::Matrix<double, 6, 6> sqrt_information =
+      constraint.information.llt().matrixL();
+
+  ceres::CostFunction* cost_function = PoseGraph6DoFCostFunction::Create(
+      constraint.qvec12, constraint.tvec12, sqrt_information);
+
+  problem_->AddResidualBlock(cost_function, loss_function, qvec1_data,
+                             tvec1_data, qvec2_data, tvec2_data);
+
+  // Set pose parameterization.
+  ceres::LocalParameterization* quaternion_parameterization =
+      new ceres::QuaternionParameterization;
+  if (constant_pose1) {
+    problem_->SetParameterBlockConstant(qvec1_data);
+    problem_->SetParameterBlockConstant(tvec1_data);
+  } else {
+    problem_->SetParameterization(qvec1_data, quaternion_parameterization);
+  }
+  if (constant_pose2) {
+    problem_->SetParameterBlockConstant(qvec2_data);
+    problem_->SetParameterBlockConstant(tvec2_data);
+  } else {
+    problem_->SetParameterization(qvec2_data, quaternion_parameterization);
+  }
+}
 
 void PoseGraphOptimizer::TearDown(Reconstruction*) {
   // Nothing to do
