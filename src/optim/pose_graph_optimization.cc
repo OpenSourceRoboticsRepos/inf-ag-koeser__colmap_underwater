@@ -184,10 +184,11 @@ void PoseGraphOptimizer::CreateConstraints(Reconstruction* reconstruction) {
   remaining_image_ids_ = config_.Images();
 
   while (!remaining_image_ids_.empty()) {
-    const image_t image_id1 = *remaining_image_ids_.begin();
+    const auto item = remaining_image_ids_.begin();
+    const image_t image_id1 = *item;
     const Image& image1 = reconstruction->Image(image_id1);
     if (!image1.HasQvecPrior() || !image1.HasTvecPrior()) {
-      remaining_image_ids_.erase(image_id1);
+      remaining_image_ids_.erase(item);
       continue;
     }
     // Collect all connected images
