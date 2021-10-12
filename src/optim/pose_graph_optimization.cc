@@ -197,7 +197,9 @@ void PoseGraphOptimizer::CreateConstraints(Reconstruction* reconstruction) {
       if (point2D.HasPoint3D()) {
         const Point3D& point3D = reconstruction->Point3D(point2D.Point3DId());
         for (const auto& track_elem : point3D.Track().Elements()) {
-          conn_image_ids.insert(track_elem.image_id);
+          if (track_elem.image_id != image_id1) {
+            conn_image_ids.insert(track_elem.image_id);
+          }
         }
       }
     }
