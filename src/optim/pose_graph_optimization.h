@@ -144,8 +144,8 @@ class PoseGraphOptimizer {
   PoseGraphOptimizationConfig config_;
   std::unique_ptr<ceres::Problem> problem_;
   ceres::Solver::Summary summary_;
-  std::unordered_set<Constraint, Eigen::aligned_allocator<Constraint>>
-      constraints_;
+  std::unordered_set<image_t> remaining_image_ids_;
+  std::vector<Constraint, Eigen::aligned_allocator<Constraint>> constraints_;
 };
 
 }  // namespace colmap
