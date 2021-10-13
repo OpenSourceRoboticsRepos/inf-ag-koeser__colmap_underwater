@@ -165,12 +165,12 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
     size_t num_changed_observations = 0;
     AdjustGlobalBundle(options, mapper);
     // Adjust global pose graph after the first global bundle adjustment.
-    AdjustGlobalPoseGraph(options, mapper);
+    //AdjustGlobalPoseGraph(options, mapper);
     // Adjust 3D points after global pose graph optimization.
     AdjustGlobalMap(options, mapper);
     // Then, another global bundle adjustment is performed to ensure global
     // consistency.
-    AdjustGlobalBundle(options, mapper);
+    //AdjustGlobalBundle(options, mapper);
     num_changed_observations += CompleteAndMergeTracks(options, mapper);
     num_changed_observations += FilterPoints(options, mapper);
     const double changed =
