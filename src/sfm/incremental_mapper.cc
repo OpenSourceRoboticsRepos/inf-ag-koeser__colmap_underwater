@@ -815,31 +815,20 @@ bool IncrementalMapper::AdjustGlobalPoseGraph(
     const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
   CHECK_NOTNULL(reconstruction_);
 
-  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
+  const size_t num_images = database_cache_->NumImages();
 
-  CHECK_GE(reg_image_ids.size(), 2) << "At least two images must be registered "
-                                       "for global pose graph optimization";
+  CHECK_GE(num_images, 2) << "At least two images are needed "
+                             "for global pose graph optimization";
 
-  // Configure pose graph optimization.
-  PoseGraphOptimizationConfig pgo_config;
-  for (const image_t image_id : reg_image_ids) {
-    // pgo_config.AddImage(image_id);
-  }
-
-  // Fix the existing images, if option specified.
-  if (options.fix_existing_images) {
-    for (const image_t image_id : reg_image_ids) {
-      if (existing_image_ids_.count(image_id)) {
-        pgo_config.SetConstantPose(image_id);
-      }
-    }
-  }
+  // Configure global pose graph optimization.
+  PoseGraphOptimizationConfig pgo_config =
+      ConfigureGlobalPoseGraph(options, pgo_options);
 
   // The pose graph optimization problem has six DOFs that are not fully
   // constrained. This is typically referred to as gauge freedom.
   // This can be done by setting one of the poses
   // as constant so the optimizer cannot change it.
-  pgo_config.SetConstantPose(reg_image_ids[0]);
+  // pgo_config.SetConstantPose(reg_image_ids[0]);
 
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
@@ -1467,6 +1456,22 @@ class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
     target_camera.SetParams(non_svp_camera.Params());
   }
   return target_camera;
+}
+
+PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
+    const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
+  PoseGraphOptimizationConfig pgo_configs;
+  CHECK_NOTNULL(reconstruction_);
+  CHECK(options.Check());
+  CHECK_GE(reconstruction_->NumImagePairs(), 1)
+      << "At least 1 image pair is needed for global pose graph optimization";
+
+  const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
+      image_pairs = reconstruction_->ImagePairs();
+  
+  // Estimate two-view geometry from current initial image pair.
+  
+  return pgo_configs;
 }
 
 }  // namespace colmap

@@ -306,6 +306,10 @@ class IncrementalMapper {
       const class Camera& non_svp_camera, const double min_working_distance,
       const double max_working_distance) const;
 
+  // Configure global pose graph optimization.
+  PoseGraphOptimizationConfig ConfigureGlobalPoseGraph(
+      const Options& options, const PoseGraphOptimizationOptions& pgo_options);
+
   // Class that holds all necessary data from database in memory.
   const DatabaseCache* database_cache_;
 
