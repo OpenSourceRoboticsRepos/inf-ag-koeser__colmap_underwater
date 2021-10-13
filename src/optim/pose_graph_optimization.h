@@ -36,6 +36,31 @@
 
 namespace colmap {
 
+// Pose graph constraints.
+struct PoseGraphConstraint {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  // The type of the pose graph constraint.
+  enum ConstraintType {
+    // Pose prior constraint.
+    POSE_PRIOR = 0,
+
+    // Two-view geometry constraint.
+    TWO_VIEW_GEOMETRY = 1,
+  };
+
+  // Image ID for image 1 and image 2.
+  image_t image_id1;
+  image_t image_id2;
+
+  // Relative transformation from pose 1 to pose 2.
+  Eigen::Vector4d qvec12;
+  Eigen::Vector3d tvec12;
+
+  // Information matrix for the pose constraint
+  Eigen::Matrix<double, 6, 6> information;
+};
+
 struct PoseGraphOptimizationOptions {
   // Loss function types: Trivial (non-robust) and Cauchy (robust) loss.
   enum class LossFunctionType { TRIVIAL, SOFT_L1, CAUCHY };
@@ -44,8 +69,11 @@ struct PoseGraphOptimizationOptions {
   // Scaling factor determines residual at which robustfication takes place.
   double loss_function_scale = 1.0;
 
-  // Whether to use pose priors (requires pose priors).
-  bool use_pose_priors = true;
+  /// TODO: (add a switch) Whether to use pose priors (requires pose priors).
+  // bool use_pose_priors = true;
+
+  /// TODO: (add a switch) Whether to use two-view geometry.
+  // bool use_two_view_geometry = true;
 
   // Whether to print a final summary.
   bool print_summary = true;
@@ -84,13 +112,16 @@ class PoseGraphOptimizationConfig {
  public:
   PoseGraphOptimizationConfig();
 
-  size_t NumImages() const;
+  size_t NumConstraints() const;
   size_t NumConstantPoses() const;
 
-  // Add / remove images from the configuration.
-  void AddImage(const image_t image_id);
-  bool HasImage(const image_t image_id) const;
-  void RemoveImage(const image_t image_id);
+  // Add / remove pose graph constraints.
+  void AddConstraint(const PoseGraphConstraint& constraint);
+
+  // Access const configuration data.
+  const std::vector<PoseGraphConstraint,
+                    Eigen::aligned_allocator<PoseGraphConstraint>>&
+  Constraints();
 
   // Set the pose of added images as constant. The pose is defined as the
   // rotational and translational part of the projection matrix.
@@ -98,11 +129,10 @@ class PoseGraphOptimizationConfig {
   void SetVariablePose(const image_t image_id);
   bool HasConstantPose(const image_t image_id);
 
-  // Access configuration data.
-  const std::unordered_set<image_t>& Images() const;
-
  private:
-  std::unordered_set<image_t> image_ids_;
+  std::vector<PoseGraphConstraint,
+              Eigen::aligned_allocator<PoseGraphConstraint>>
+      constraints_;
   std::unordered_set<image_t> constant_poses_;
 };
 
@@ -118,22 +148,12 @@ class PoseGraphOptimizer {
   const ceres::Solver::Summary& Summary() const;
 
  private:
-  struct Constraint {
-    EIGEN_MAKE_ALIGNED_OPERATOR_NEW
-    image_t image_id1;
-    image_t image_id2;
-    // Relative transformation from pose 1 to pose 2.
-    Eigen::Vector4d qvec12;
-    Eigen::Vector3d tvec12;
-    // Information matrix for the pose constraint
-    Eigen::Matrix<double, 6, 6> information;
-  };
   void SetUp(Reconstruction* reconstruction,
              ceres::LossFunction* loss_function);
 
-  void CreateConstraints(Reconstruction* reconstruction);
+  //void CreateConstraints(Reconstruction* reconstruction);
 
-  void AddConstraintToProblem(const Constraint& constraint,
+  void AddConstraintToProblem(const PoseGraphConstraint& constraint,
                               Reconstruction* reconstruction,
                               ceres::LossFunction* loss_function);
 
@@ -144,8 +164,6 @@ class PoseGraphOptimizer {
   PoseGraphOptimizationConfig config_;
   std::unique_ptr<ceres::Problem> problem_;
   ceres::Solver::Summary summary_;
-  std::unordered_set<image_t> remaining_image_ids_;
-  std::vector<Constraint, Eigen::aligned_allocator<Constraint>> constraints_;
 };
 
 }  // namespace colmap

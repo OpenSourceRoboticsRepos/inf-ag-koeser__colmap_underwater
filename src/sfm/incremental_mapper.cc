@@ -822,14 +822,14 @@ bool IncrementalMapper::AdjustGlobalPoseGraph(
 
   // Configure pose graph optimization.
   PoseGraphOptimizationConfig pgo_config;
-  for(const image_t image_id: reg_image_ids){
-    pgo_config.AddImage(image_id);
+  for (const image_t image_id : reg_image_ids) {
+    // pgo_config.AddImage(image_id);
   }
 
   // Fix the existing images, if option specified.
-  if(options.fix_existing_images){
-    for(const image_t image_id: reg_image_ids){
-      if(existing_image_ids_.count(image_id)){
+  if (options.fix_existing_images) {
+    for (const image_t image_id : reg_image_ids) {
+      if (existing_image_ids_.count(image_id)) {
         pgo_config.SetConstantPose(image_id);
       }
     }
@@ -843,7 +843,7 @@ bool IncrementalMapper::AdjustGlobalPoseGraph(
 
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
-  if(!pose_graph_optimizer.Solve(reconstruction_)){
+  if (!pose_graph_optimizer.Solve(reconstruction_)) {
     return false;
   }
 

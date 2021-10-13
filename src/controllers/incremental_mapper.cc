@@ -163,13 +163,6 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
     const size_t num_observations =
         mapper->GetReconstruction().ComputeNumObservations();
     size_t num_changed_observations = 0;
-    //AdjustGlobalBundle(options, mapper);
-    // Adjust global pose graph after the first global bundle adjustment.
-    AdjustGlobalPoseGraph(options, mapper);
-    // Adjust 3D points after global pose graph optimization.
-    AdjustGlobalMap(options, mapper);
-    // Then, another global bundle adjustment is performed to ensure global
-    // consistency.
     AdjustGlobalBundle(options, mapper);
     num_changed_observations += CompleteAndMergeTracks(options, mapper);
     num_changed_observations += FilterPoints(options, mapper);
@@ -356,7 +349,7 @@ IncrementalMapperOptions::GlobalPoseGraphOptimization() const {
       PoseGraphOptimizationOptions::LossFunctionType::TRIVIAL;
   // Use pose priors for global pose graph adjustment (requires qvec_prior and
   // tvec_prior for every image).
-  options.use_pose_priors = true;
+  // options.use_pose_priors = true;
   return options;
 }
 
