@@ -74,33 +74,6 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
   }
 }
 
-void AdjustGlobalMap(const IncrementalMapperOptions& options,
-                     IncrementalMapper* mapper) {
-  BundleAdjustmentOptions custom_ba_options = options.GlobalBundleAdjustment();
-
-  // Fix cameras and poses, only refine 3D points.
-  custom_ba_options.refine_focal_length = false;
-  custom_ba_options.refine_principal_point = false;
-  custom_ba_options.refine_extra_params = false;
-  custom_ba_options.refine_extrinsics = false;
-  custom_ba_options.use_pose_center_prior = false;
-
-  const size_t num_reg_images = mapper->GetReconstruction().NumRegImages();
-
-  // Use stricter convergence criteria for first registered images.
-  const size_t kMinNumRegImagesForFastBA = 10;
-  if (num_reg_images < kMinNumRegImagesForFastBA) {
-    custom_ba_options.solver_options.function_tolerance /= 10;
-    custom_ba_options.solver_options.gradient_tolerance /= 10;
-    custom_ba_options.solver_options.parameter_tolerance /= 10;
-    custom_ba_options.solver_options.max_num_iterations *= 2;
-    custom_ba_options.solver_options.max_linear_solver_iterations = 200;
-  }
-
-  PrintHeading1("Global map adjustment");
-  mapper->AdjustGlobalBundle(options.Mapper(), custom_ba_options);
-}
-
 void AdjustGlobalPoseGraph(const IncrementalMapperOptions& options,
                            IncrementalMapper* mapper) {
   PoseGraphOptimizationOptions pgo_options =

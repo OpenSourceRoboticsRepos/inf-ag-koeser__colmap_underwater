@@ -999,8 +999,8 @@ class PoseCenterConstraintCostFunction {
 class PoseGraph6DoFCostFunction {
  public:
   PoseGraph6DoFCostFunction(const Eigen::Vector4d& qvec12,
-                          const Eigen::Vector3d& tvec12,
-                          const Eigen::Matrix<double, 6, 6>& sqrt_information)
+                            const Eigen::Vector3d& tvec12,
+                            const Eigen::Matrix<double, 6, 6>& sqrt_information)
       : qw_(qvec12(0)),
         qx_(qvec12(1)),
         qy_(qvec12(2)),
@@ -1013,8 +1013,8 @@ class PoseGraph6DoFCostFunction {
   static ceres::CostFunction* Create(
       const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
       const Eigen::Matrix<double, 6, 6>& sqrt_information) {
-    return new ceres::AutoDiffCostFunction<PoseGraph6DoFCostFunction, 6, 4, 3, 4,
-                                           3>(
+    return new ceres::AutoDiffCostFunction<PoseGraph6DoFCostFunction, 6, 4, 3,
+                                           4, 3>(
         new PoseGraph6DoFCostFunction(qvec12, tvec12, sqrt_information));
   }
 
