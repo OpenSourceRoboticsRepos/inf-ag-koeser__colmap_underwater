@@ -257,12 +257,13 @@ void BundleAdjustmentConfig::RemoveConstantPoint(const point3D_t point3D_id) {
   constant_point3D_ids_.erase(point3D_id);
 }
 
-void BundleAdjustmentConfig::SetPoseCenterPriorUsageStatus(const bool status) {
-  pose_center_prior_usage_status_ = status;
+void BundleAdjustmentConfig::SetPoseCenterRobustFittingError(
+    const double pose_center_robust_fitting_error) {
+  pose_center_robust_fitting_error_ = pose_center_robust_fitting_error;
 }
 
-bool BundleAdjustmentConfig::PoseCenterPriorUsageStatus() const {
-  return pose_center_prior_usage_status_;
+double BundleAdjustmentConfig::PoseCenterRobustFittingError() const {
+  return pose_center_robust_fitting_error_;
 }
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -485,19 +486,24 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     }
   }
 
-  /// Add pose center prior constraints to problem. (If pose center prior
-  /// constraint is enabled).
-  if (config_.PoseCenterPriorUsageStatus() && (!constant_pose)) {
-    /// TODO: convert TvecPrior to UTM coordinate system
+  // Add pose center prior constraints to problem. (If pose center prior
+  // constraint is enabled).
+  if (options_.use_pose_center_prior && (!constant_pose)) {
     const Eigen::Vector3d pose_center_prior_weight(
         options_.pose_center_prior_weight_x,
         options_.pose_center_prior_weight_y,
         options_.pose_center_prior_weight_z);
+    const Eigen::Vector3d tvec_prior =
+        image.HasQvecPrior()
+            ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
+            : image.TvecPrior();
+
     ceres::CostFunction* cost_function =
-        PoseCenterConstraintCostFunction::Create(image.TvecPrior(),
+        PoseCenterConstraintCostFunction::Create(tvec_prior,
                                                  pose_center_prior_weight);
-    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
-                               tvec_data);
+    const double pose_center_robust_fitting_error =
+        config_.PoseCenterRobustFittingError();
+    problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
   }
 
   if (num_observations > 0) {

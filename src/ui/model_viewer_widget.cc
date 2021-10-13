@@ -41,6 +41,9 @@ const Eigen::Vector4f kSelectedPointColor(0.0f, 1.0f, 0.0f, 1.0f);
 const Eigen::Vector4f kSelectedImagePlaneColor(1.0f, 0.0f, 1.0f, 0.6f);
 const Eigen::Vector4f kSelectedImageFrameColor(0.8f, 0.0f, 0.8f, 1.0f);
 
+const Eigen::Vector4f kSelectedPosePriorImagePlaneColor(1.0f, 1.0f, 1.0f, 0.0f);
+const Eigen::Vector4f kSelectedPosePriorImageFrameColor(0.0f, 0.0f, 1.0f, 1.0f);
+
 const Eigen::Vector4f kMovieGrabberImagePlaneColor(0.0f, 1.0f, 1.0f, 0.6f);
 const Eigen::Vector4f kMovieGrabberImageFrameColor(0.0f, 0.8f, 0.8f, 1.0f);
 
@@ -86,6 +89,118 @@ void BuildImageModel(const Image& image, const Camera& camera,
 
   const Eigen::Matrix<float, 3, 4> inv_proj_matrix =
       image.InverseProjectionMatrix().cast<float>();
+
+  // Projection center, top-left, top-right, bottom-right, bottom-left corners.
+
+  const Eigen::Vector3f pc = inv_proj_matrix.rightCols<1>();
+  const Eigen::Vector3f tl =
+      inv_proj_matrix *
+      Eigen::Vector4f(-image_width, image_height, focal_length, 1);
+  const Eigen::Vector3f tr =
+      inv_proj_matrix *
+      Eigen::Vector4f(image_width, image_height, focal_length, 1);
+  const Eigen::Vector3f br =
+      inv_proj_matrix *
+      Eigen::Vector4f(image_width, -image_height, focal_length, 1);
+  const Eigen::Vector3f bl =
+      inv_proj_matrix *
+      Eigen::Vector4f(-image_width, -image_height, focal_length, 1);
+
+  // Image plane as two triangles.
+  if (triangle_data != nullptr) {
+    triangle_data->emplace_back(
+        PointPainter::Data(tl(0), tl(1), tl(2), plane_color(0), plane_color(1),
+                           plane_color(2), plane_color(3)),
+        PointPainter::Data(tr(0), tr(1), tr(2), plane_color(0), plane_color(1),
+                           plane_color(2), plane_color(3)),
+        PointPainter::Data(bl(0), bl(1), bl(2), plane_color(0), plane_color(1),
+                           plane_color(2), plane_color(3)));
+
+    triangle_data->emplace_back(
+        PointPainter::Data(bl(0), bl(1), bl(2), plane_color(0), plane_color(1),
+                           plane_color(2), plane_color(3)),
+        PointPainter::Data(tr(0), tr(1), tr(2), plane_color(0), plane_color(1),
+                           plane_color(2), plane_color(3)),
+        PointPainter::Data(br(0), br(1), br(2), plane_color(0), plane_color(1),
+                           plane_color(2), plane_color(3)));
+  }
+
+  if (line_data != nullptr) {
+    // Frame around image plane and connecting lines to projection center.
+
+    line_data->emplace_back(
+        PointPainter::Data(pc(0), pc(1), pc(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(tl(0), tl(1), tl(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(pc(0), pc(1), pc(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(tr(0), tr(1), tr(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(pc(0), pc(1), pc(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(br(0), br(1), br(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(pc(0), pc(1), pc(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(bl(0), bl(1), bl(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(tl(0), tl(1), tl(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(tr(0), tr(1), tr(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(tr(0), tr(1), tr(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(br(0), br(1), br(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(br(0), br(1), br(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(bl(0), bl(1), bl(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+
+    line_data->emplace_back(
+        PointPainter::Data(bl(0), bl(1), bl(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)),
+        PointPainter::Data(tl(0), tl(1), tl(2), frame_color(0), frame_color(1),
+                           frame_color(2), frame_color(3)));
+  }
+}
+
+void BuildPosePriorImageModel(const Image& image, const Camera& camera,
+                              const float image_size,
+                              const Eigen::Vector4f& plane_color,
+                              const Eigen::Vector4f& frame_color,
+                              std::vector<TrianglePainter::Data>* triangle_data,
+                              std::vector<LinePainter::Data>* line_data) {
+  // Generate camera dimensions in OpenGL (world) coordinate space.
+  const float kBaseCameraWidth = 1024.0f;
+  const float image_width = image_size * camera.Width() / kBaseCameraWidth;
+  const float image_height = image_width * static_cast<float>(camera.Height()) /
+                             static_cast<float>(camera.Width());
+  const float image_extent = std::max(image_width, image_height);
+  const float camera_extent = std::max(camera.Width(), camera.Height());
+  const float camera_extent_world =
+      static_cast<float>(camera.ImageToWorldThreshold(camera_extent));
+  const float focal_length = 2.0f * image_extent / camera_extent_world;
+
+  // Pose prior is given as the the projection matrix.
+  Eigen::Vector4d inv_qvec;
+  Eigen::Vector3d inv_tvec;
+  InvertPose(image.QvecPrior(), image.TvecPrior(), &inv_qvec, &inv_tvec);
+  const Eigen::Matrix<float, 3, 4> inv_proj_matrix =
+      ComposeProjectionMatrix(inv_qvec, inv_tvec).cast<float>();
 
   // Projection center, top-left, top-right, bottom-right, bottom-left corners.
 
@@ -254,6 +369,10 @@ void ModelViewerWidget::paintGL() {
   image_line_painter_.Render(pmv_matrix, width(), height(), 1);
   image_triangle_painter_.Render(pmv_matrix);
   image_connection_painter_.Render(pmv_matrix, width(), height(), 1);
+
+  // Pose priors
+  pose_prior_image_line_painter_.Render(pmv_matrix, width(), height(), 1);
+  pose_prior_image_triangle_painter_.Render(pmv_matrix);
 
   // Movie grabber cameras
   movie_grabber_path_painter_.Render(pmv_matrix, width(), height(), 1.5);
@@ -435,6 +554,9 @@ void ModelViewerWidget::ChangeCameraSize(const float delta) {
   image_size_ = std::max(kMinImageSize, std::min(kMaxImageSize, image_size_));
   UploadImageData();
   UploadMovieGrabberData();
+  if (options_->render->render_pose_priors) {
+    UploadPosePriorData();
+  }
   update();
 }
 
@@ -464,6 +586,9 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   // Upload data in selection mode (one color per object).
   UploadImageData(true);
   UploadPointData(true);
+  if (options_->render->render_pose_priors) {
+    UploadPosePriorData(true);
+  }
 
   // Render in selection mode, with larger points to improve selection accuracy.
   const QMatrix4x4 pmv_matrix = projection_matrix_ * model_view_matrix_;
@@ -519,6 +644,9 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   UploadImageData();
   UploadPointConnectionData();
   UploadImageConnectionData();
+  if (options_->render->render_pose_priors) {
+    UploadPosePriorData();
+  }
 
   update();
 }
@@ -581,6 +709,9 @@ void ModelViewerWidget::SetPointSize(const float point_size) {
 void ModelViewerWidget::SetImageSize(const float image_size) {
   image_size_ = image_size;
   UploadImageData();
+  if (options_->render->render_pose_priors) {
+    UploadPosePriorData();
+  }
 }
 
 void ModelViewerWidget::SetBackgroundColor(const float r, const float g,
@@ -653,6 +784,9 @@ void ModelViewerWidget::SetupPainters() {
   image_triangle_painter_.Setup();
   image_connection_painter_.Setup();
 
+  pose_prior_image_line_painter_.Setup();
+  pose_prior_image_triangle_painter_.Setup();
+
   movie_grabber_path_painter_.Setup();
   movie_grabber_line_painter_.Setup();
   movie_grabber_triangle_painter_.Setup();
@@ -679,6 +813,9 @@ void ModelViewerWidget::Upload() {
   UploadMovieGrabberData();
   UploadPointConnectionData();
   UploadImageConnectionData();
+  if (options_->render->render_pose_priors) {
+    UploadPosePriorData();
+  }
 
   update();
 }
@@ -1013,6 +1150,51 @@ void ModelViewerWidget::UploadMovieGrabberData() {
   movie_grabber_path_painter_.Upload(path_data);
   movie_grabber_line_painter_.Upload(line_data);
   movie_grabber_triangle_painter_.Upload(triangle_data);
+}
+
+void ModelViewerWidget::UploadPosePriorData(const bool selection_mode) {
+  makeCurrent();
+
+  std::vector<LinePainter::Data> line_data;
+  line_data.reserve(8 * reg_image_ids.size());
+
+  std::vector<TrianglePainter::Data> triangle_data;
+  triangle_data.reserve(2 * reg_image_ids.size());
+
+  for (const image_t image_id : reg_image_ids) {
+    const Image& image = images[image_id];
+    const Camera& camera = cameras[image.CameraId()];
+
+    if (!image.HasQvecPrior() || !image.HasTvecPrior()) {
+      continue;
+    }
+
+    Eigen::Vector4f plane_color;
+    Eigen::Vector4f frame_color;
+    if (selection_mode) {
+      const size_t index = selection_buffer_.size();
+      selection_buffer_.push_back(
+          std::make_pair(image_id, SELECTION_BUFFER_IMAGE_IDX));
+      plane_color = frame_color = IndexToRGB(index);
+    } else {
+      if (image_id == selected_image_id_) {
+        plane_color = kSelectedPosePriorImagePlaneColor;
+        frame_color = kSelectedPosePriorImageFrameColor;
+      } else {
+        plane_color = kSelectedPosePriorImagePlaneColor;
+        frame_color = kSelectedPosePriorImageFrameColor;
+      }
+    }
+
+    // Lines are not colored with the indexed color in selection mode, so do not
+    // show them, so they do not block the selection process
+    BuildPosePriorImageModel(image, camera, image_size_, plane_color,
+                             frame_color, &triangle_data,
+                             selection_mode ? nullptr : &line_data);
+  }
+
+  pose_prior_image_line_painter_.Upload(line_data);
+  pose_prior_image_triangle_painter_.Upload(triangle_data);
 }
 
 void ModelViewerWidget::ComposeProjectionMatrix() {

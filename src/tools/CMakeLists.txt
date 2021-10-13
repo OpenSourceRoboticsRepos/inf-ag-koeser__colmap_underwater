@@ -33,3 +33,4 @@ set(FOLDER_NAME "tools")
 
 COLMAP_ADD_EXECUTABLE(example example.cc)
 COLMAP_ADD_EXECUTABLE(test_bed test_bed.cc)
+COLMAP_ADD_EXECUTABLE(test_g2o test_g2o.cc)

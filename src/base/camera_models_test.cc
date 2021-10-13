@@ -266,3 +266,13 @@ BOOST_AUTO_TEST_CASE(TestOpenCV3RadialCameraModel) {
   TestModel<OpenCV3RadialCameraModel>(params);
   TestModelProjectionRobust<OpenCV3RadialCameraModel>(params2);
 }
+
+BOOST_AUTO_TEST_CASE(TestMetashapeFisheyeCameraModel) {
+  std::vector<double> params = {2096.4338617402564,     2096.4338617402564,
+                                2096.2827499694954,     1638.7848283641324,
+                                0.0083800657418360396,  0.014723378299071261,
+                                -0.014785994963262309,  0.0,
+                                0.00026424893743652632, 0.00054406142309326678};
+
+  TestModel<MetashapeFisheyeCameraModel>(params);
+}

@@ -131,6 +131,9 @@ class IncrementalMapper {
     // Number of threads.
     int num_threads = -1;
 
+    // Whether to use pose center prior (requires GPS data).
+    bool use_pose_center_prior = false;
+
     // Method to find and select next best image to register.
     enum class ImageSelectionMethod {
       MAX_VISIBLE_POINTS_NUM,
@@ -245,6 +248,10 @@ class IncrementalMapper {
   // priors
   bool EstimateSimilarityTransformToPoseCenterPriors(
       SimilarityTransform3* tform);
+
+  // Compute fitting residuals from the current reconstruction to the pose
+  // center priors.
+  double ComputePoseCenterFittingError() const;
 
   // If Non-SVP camera is enabled, compute thier closest SVP camera models using
   // min and max working distances.

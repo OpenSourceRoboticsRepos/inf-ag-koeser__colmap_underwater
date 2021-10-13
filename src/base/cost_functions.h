@@ -401,6 +401,53 @@ class BundleAdjustmentConstantPoseConstantPoint3DCostFunction {
 };
 
 // Standard bundle adjustment cost function for
+// Non-Single-View-Point cameras using reprojection error
+// Variables include camera poses and calibration and point parameters
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraCostFunction(
+      const Eigen::Vector2d& point2D)
+      : observed_x_(point2D(0)), observed_y_(point2D(1)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraCostFunction<CameraNonSvpModel,
+                                                     CameraModel>,
+            2, 4, 3, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraCostFunction(point2D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* qvec, const T* tvec, const T* const point3D,
+                  const T* const camera_params, const T* const non_svp_params,
+                  T* residuals) const {
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += tvec[0];
+    point3D_camera[1] += tvec[1];
+    point3D_camera[2] += tvec[2];
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+};
+
+// Standard bundle adjustment cost function for
 // Non-Single-View-Point cameras using back-projected 3D error function
 // Variables include camera poses and calibration and point parameters
 template <typename CameraNonSvpModel, typename CameraModel>
@@ -434,7 +481,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionBackProjection {
                                 point3D_camera[1] * point3D_camera[1] +
                                 point3D_camera[2] * point3D_camera[2]);
 
-    // compute back-projected 3D point given depth
+    // Compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
@@ -481,7 +528,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
     point3D_camera[1] += tvec[1];
     point3D_camera[2] += tvec[2];
 
-    // compute back-projected 3D ray
+    // Compute back-projected 3D ray
     Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
     Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
     ray_dir(2) = T(1.0);
@@ -489,7 +536,7 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), &ray_ori,
         &ray_dir);
 
-    // compute point-ray distance
+    // Compute point-ray distance
     const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
                                        point3D_camera[2]);
     residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
@@ -498,6 +545,74 @@ class BundleAdjustmentNonSvpCameraCostFunctionPointRayDistance {
   }
 
  private:
+  const double observed_x_;
+  const double observed_y_;
+};
+
+// Bundle adjustment cost function for Non-Single-View-Point cameras
+// using reprojection error function.
+// Variables include camera calibration, non-SVP camera parameters and point
+// parameters
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraConstantPoseCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraConstantPoseCostFunction(
+      const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
+      const Eigen::Vector2d& point2D)
+      : qw_(qvec(0)),
+        qx_(qvec(1)),
+        qy_(qvec(2)),
+        qz_(qvec(3)),
+        tx_(tvec(0)),
+        ty_(tvec(1)),
+        tz_(tvec(2)),
+        observed_x_(point2D(0)),
+        observed_y_(point2D(1)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector4d& qvec,
+                                     const Eigen::Vector3d& tvec,
+                                     const Eigen::Vector2d& point2D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraConstantPoseCostFunction<
+                CameraNonSvpModel, CameraModel>,
+            3, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraConstantPoseCostFunction(qvec, tvec,
+                                                                 point2D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const point3D, const T* const camera_params,
+                  const T* const non_svp_params, T* residuals) const {
+    const T qvec[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += T(tx_);
+    point3D_camera[1] += T(ty_);
+    point3D_camera[2] += T(tz_);
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
   const double observed_x_;
   const double observed_y_;
 };
@@ -645,6 +760,65 @@ class BundleAdjustmentNonSvpCameraConstantPoseCostFunctionPointRayDistance {
 };
 
 // Bundle adjustment cost function for Non-Single-View-Point cameras
+// using reprojection error function.
+// Variables include camera calibration, non-SVP camera parameters and camera
+// pose
+template <typename CameraNonSvpModel, typename CameraModel>
+class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction {
+ public:
+  explicit BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(
+      const Eigen::Vector2d& point2D, const Eigen::Vector3d& point3D)
+      : observed_x_(point2D(0)),
+        observed_y_(point2D(1)),
+        point3D_x_(point3D(0)),
+        point3D_y_(point3D(1)),
+        point3D_z_(point3D(2)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
+                                     const Eigen::Vector3d& point3D) {
+    return (new ceres::AutoDiffCostFunction<
+            BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction<
+                CameraNonSvpModel, CameraModel>,
+            2, 4, 3, CameraModel::kNumParams, CameraNonSvpModel::kNumParams>(
+        new BundleAdjustmentNonSvpCameraConstantPoint3DCostFunction(point2D,
+                                                                    point3D)));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec, const T* const tvec,
+                  const T* const camera_params, const T* const non_svp_params,
+                  T* residuals) const {
+    const T point3D[3] = {T(point3D_x_), T(point3D_y_), T(point3D_z_)};
+
+    // Rotate and translate
+    T point3D_camera[3];
+    ceres::UnitQuaternionRotatePoint(qvec, point3D, point3D_camera);
+    point3D_camera[0] += tvec[0];
+    point3D_camera[1] += tvec[1];
+    point3D_camera[2] += tvec[2];
+
+    Eigen::Map<Eigen::Matrix<T, 3, 1> const> const world_point(point3D_camera);
+
+    // Project to image plane.
+    T projection[2];
+    CameraNonSvpModel::template WorldToImage<CameraModel, T>(
+        non_svp_params, camera_params, world_point, &projection[0],
+        &projection[1]);
+
+    residuals[0] = projection[0] - T(observed_x_);
+    residuals[1] = projection[1] - T(observed_y_);
+    return true;
+  }
+
+ private:
+  const double observed_x_;
+  const double observed_y_;
+  const double point3D_x_;
+  const double point3D_y_;
+  const double point3D_z_;
+};
+
+// Bundle adjustment cost function for Non-Single-View-Point cameras
 // using back-projected 3D error function.
 // Variables include camera calibration, non-SVP camera parameters and camera
 // pose
@@ -687,7 +861,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionBackProjection {
                                 point3D_camera[1] * point3D_camera[1] +
                                 point3D_camera[2] * point3D_camera[2]);
 
-    // compute back-projected 3D point given depth
+    // Compute back-projected 3D point given depth
     Eigen::Matrix<T, 3, 1> back_projection;
     CameraNonSvpModel::template ImageToWorldPoint<CameraModel, T>(
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), depth,
@@ -746,7 +920,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
     point3D_camera[1] += tvec[1];
     point3D_camera[2] += tvec[2];
 
-    // compute back-projected 3D ray
+    // Compute back-projected 3D ray
     Eigen::Matrix<T, 3, 1> ray_ori = Eigen::Matrix<T, 3, 1>::Zero();
     Eigen::Matrix<T, 3, 1> ray_dir = Eigen::Matrix<T, 3, 1>::Zero();
     ray_dir(2) = T(1.0);
@@ -754,7 +928,7 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
         non_svp_params, camera_params, T(observed_x_), T(observed_y_), &ray_ori,
         &ray_dir);
 
-    // compute point-ray distance
+    // Compute point-ray distance
     const Eigen::Matrix<T, 3, 1> point(point3D_camera[0], point3D_camera[1],
                                        point3D_camera[2]);
     residuals[0] = PointToRayDistance(point, ray_ori, ray_dir);
@@ -792,15 +966,21 @@ class PoseCenterConstraintCostFunction {
   template <typename T>
   bool operator()(const T* const qvec, const T* const tvec,
                   T* residuals) const {
-    const T qvec_c2w[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
-    T pose_center[3];
-    ceres::UnitQuaternionRotatePoint(qvec_c2w, tvec, pose_center);
-    pose_center[0] *= T(-1.0);
-    pose_center[1] *= T(-1.0);
-    pose_center[2] *= T(-1.0);
-    residuals[0] = T(weight_x_) * (pose_center[0] - T(pose_center_x_));
-    residuals[1] = T(weight_y_) * (pose_center[1] - T(pose_center_y_));
-    residuals[2] = T(weight_z_) * (pose_center[2] - T(pose_center_z_));
+    const T qvec_camera_to_world[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
+    T tvec_negative[3];
+    tvec_negative[0] = T(-1.0) * tvec[0];
+    tvec_negative[1] = T(-1.0) * tvec[1];
+    tvec_negative[2] = T(-1.0) * tvec[2];
+    T tvec_camera_to_world[3];
+    ceres::UnitQuaternionRotatePoint(qvec_camera_to_world, tvec_negative,
+                                     tvec_camera_to_world);
+    // R, t
+    // C = -R.T * t
+
+    residuals[0] = T(weight_x_) * (tvec_camera_to_world[0] - T(pose_center_x_));
+    residuals[1] = T(weight_y_) * (tvec_camera_to_world[1] - T(pose_center_y_));
+    residuals[2] = T(weight_z_) * (tvec_camera_to_world[2] - T(pose_center_z_));
+    // residual = C - TvecPrior()
     return true;
   }
 
@@ -812,6 +992,84 @@ class PoseCenterConstraintCostFunction {
   const double weight_y_;
   const double weight_z_;
 };
+
+// Cost function for pose graph 6-DoF optimization
+//
+// @param qvec12, tvec12    Transformation from pose 1 to pose 2
+class PoseGraph6DoFCostFunction {
+ public:
+  PoseGraph6DoFCostFunction(const Eigen::Vector4d& qvec12,
+                          const Eigen::Vector3d& tvec12,
+                          const Eigen::Matrix<double, 6, 6>& sqrt_information)
+      : qw_(qvec12(0)),
+        qx_(qvec12(1)),
+        qy_(qvec12(2)),
+        qz_(qvec12(3)),
+        tx_(tvec12(0)),
+        ty_(tvec12(1)),
+        tz_(tvec12(2)),
+        sqrt_information_(sqrt_information) {}
+
+  static ceres::CostFunction* Create(
+      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<PoseGraph6DoFCostFunction, 6, 4, 3, 4,
+                                           3>(
+        new PoseGraph6DoFCostFunction(qvec12, tvec12, sqrt_information));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec1, const T* const tvec1,
+                  const T* const qvec2, const T* const tvec2,
+                  T* residuals) const {
+    // Compute estimated relative pose from pose 1 to pose 2.
+    const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                            T(-1.0) * qvec1[3]};
+    T qvec12_estimate[4];
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12_estimate);
+
+    T tvec12_estimate[3];
+    ceres::UnitQuaternionRotatePoint(qvec12_estimate, tvec1, tvec12_estimate);
+
+    tvec12_estimate[0] = tvec2[0] - tvec12_estimate[0];
+    tvec12_estimate[1] = tvec2[1] - tvec12_estimate[1];
+    tvec12_estimate[2] = tvec2[2] - tvec12_estimate[2];
+
+    // Compute the residuals.
+    // [ translation residuals];
+    // [ orientation (3x1) reisduals]
+
+    // Compute the error between the two orientation estimates.
+    const T inv_qvec12[4] = {T(qw_), T(-qx_), T(-qy_), T(-qz_)};
+    T qvec12_residuals[4];
+
+    ceres::QuaternionProduct(inv_qvec12, qvec12_estimate, qvec12_residuals);
+
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    residuals_map[0] = tvec12_estimate[0] - T(tx_);
+    residuals_map[1] = tvec12_estimate[1] - T(ty_);
+    residuals_map[2] = tvec12_estimate[2] - T(tz_);
+    residuals_map[3] = T(2.0) * qvec12_residuals[1];
+    residuals_map[4] = T(2.0) * qvec12_residuals[2];
+    residuals_map[5] = T(2.0) * qvec12_residuals[3];
+
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
+
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
+  const Eigen::Matrix<double, 6, 6> sqrt_information_;
+};
+
 }  // namespace colmap
 
 #endif  // COLMAP_SRC_BASE_COST_FUNCTIONS_H_

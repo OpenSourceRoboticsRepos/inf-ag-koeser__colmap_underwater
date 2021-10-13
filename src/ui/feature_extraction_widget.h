@@ -53,6 +53,7 @@ class FeatureExtractionWidget : public QWidget {
 
   QGroupBox* CreateCameraModelBox();
   QGroupBox* CreateCameraNonSvpModelbox();
+  QGroupBox* CreateReadPosePriorBox();
 
   void SelectCameraModel(const int code);
   void LoadCameraParametersFromFile();
@@ -74,6 +75,11 @@ class FeatureExtractionWidget : public QWidget {
   QLabel* camera_non_svp_params_info_;
   QLineEdit* camera_params_text_;
   QLineEdit* camera_non_svp_params_text_;
+
+  QRadioButton* read_pose_prior_from_csv_rb_;
+  QCheckBox* normalize_tvec_priors_cb_;
+  QLineEdit* transform_camera_to_odometry_text_;
+  QLabel* transform_camera_to_odometry_info_;
 
   std::vector<int> camera_model_ids_;
   std::vector<int> camera_non_svp_model_ids_;

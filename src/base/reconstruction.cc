@@ -443,18 +443,6 @@ void Reconstruction::TransformRegisteredImages(
   }
 }
 
-void Reconstruction::NormalizePoseCenterPriors(const image_t& ref_image_id) {
-  CHECK(Image(ref_image_id).HasTvecPrior());
-  global_pose_center_prior_ref_image_id_ = ref_image_id;
-
-  const Eigen::Vector3d& tvec_prior_ref = Image(ref_image_id).TvecPrior();
-
-  for (auto& image_el : images_) {
-    class Image& image = image_el.second;
-    image.TvecPrior() = image.TvecPrior() - tvec_prior_ref;
-  }
-}
-
 Reconstruction Reconstruction::Crop(
     const std::pair<Eigen::Vector3d, Eigen::Vector3d>& bbox) const {
   // add all cameras and images. Only the registered images will be used.

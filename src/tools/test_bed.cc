@@ -32,6 +32,8 @@
 
 #include <Eigen/Dense>
 
+#include "base/pose.h"
+#include <glog/logging.h>
 #include "util/logging.h"
 #include "util/math.h"
 #include "util/misc.h"
@@ -46,18 +48,19 @@ int main(int argc, char** argv) {
   InitializeGlog(argv);
   PrintHeading1("Test bed");
 
-#ifdef GDAL_ENABLED
+  Eigen::Vector4d qvec(0.525322, 0.0, 0.0, -0.8509035);
 
-  double latitude = 54.443025;
-  double longitude = 10.200404;
-  double depth = 7.106475;
-  GeoConversion geo_conversion;
-  int utm_zone = geo_conversion.ComputeUTMZone(longitude);
-  geo_conversion.SetUTMZone(utm_zone);
-  auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
+  Eigen::Matrix3d R = QuaternionToRotationMatrix(NormalizeQuaternion(qvec));
 
-  std::cout << "North: " << position_utm.y() << std::endl;
-  std::cout << "East: " << position_utm.x() << std::endl;
-  std::cout << "Down: " << position_utm.z() << std::endl;
-#endif
+  const double det = R.determinant();
+
+  std::cout << "det: " << det << std::endl;
+
+  CHECK_NEAR(det, 1.0, 1e-6);
+
+
+  
+
+
+
 }

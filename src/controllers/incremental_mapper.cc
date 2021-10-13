@@ -192,6 +192,7 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   options.abs_pose_refine_focal_length = ba_refine_focal_length;
   options.abs_pose_refine_extra_params = ba_refine_extra_params;
   options.enable_non_svp_camera_model = enable_non_svp_camera_model;
+  options.use_pose_center_prior = ba_use_pose_center_prior;
 
   options.min_focal_length_ratio = min_focal_length_ratio;
   options.max_focal_length_ratio = max_focal_length_ratio;
@@ -234,6 +235,10 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.loss_function_scale = 1.0;
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::SOFT_L1;
+  options.use_pose_center_prior = ba_use_pose_center_prior;
+  options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
+  options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
+  options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
   return options;
 }
 
@@ -509,11 +514,6 @@ void IncrementalMapperController::Reconstruct(
         }
       }
 
-      // If pose center prior constraint is used, normalize pose center priors with the first regisrered image
-      if(options_->ba_use_pose_center_prior){
-        reconstruction.NormalizePoseCenterPriors(image_id1);
-      }
-
       if (options_->extract_colors) {
         ExtractColors(image_path_, image_id1, &reconstruction);
       }
@@ -580,22 +580,6 @@ void IncrementalMapperController::Reconstruct(
                   options_->ba_global_points_ratio * ba_prev_num_points ||
               reconstruction.NumPoints3D() >=
                   options_->ba_global_points_freq + ba_prev_num_points) {
-            if (options_->ba_use_pose_center_prior &&
-                reconstruction.NumRegImages() > 2) {
-              // Estimate similarity transform between current SFM camera
-              // centers to pose center priors and then apply similarity
-              // transform.
-              PrintHeading1(
-                  StringPrintf("Performing similarity transformation using "
-                               "pose center priors"));
-              SimilarityTransform3 tform(1, Eigen::Vector4d(1, 0, 0, 0),
-                                         Eigen::Vector3d::Zero());
-              bool good =
-                  mapper.EstimateSimilarityTransformToPoseCenterPriors(&tform);
-              if (good) {
-                reconstruction.Transform(tform);
-              }
-            }
 
             IterativeGlobalRefinement(*options_, &mapper);
             ba_prev_num_points = reconstruction.NumPoints3D();
