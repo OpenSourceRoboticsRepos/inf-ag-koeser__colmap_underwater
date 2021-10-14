@@ -1474,46 +1474,43 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   // Estimate two-view geometry from current initial image pair.
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
-  size_t counter = 0;
+
   for (const auto& image_pair : image_pairs) {
-    counter++;
-    std::cout << "workingon pair: " << counter << std::endl;
     image_t image_id1, image_id2;
     Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-    if (!EstimateInitialTwoViewGeometry(options, image_id1, image_id2)) {
-      std::cout << "skipping pair: " << counter << std::endl;
-      continue;
-    }
     const Image& image1 = reconstruction_->Image(image_id1);
     const Image& image2 = reconstruction_->Image(image_id2);
-    PoseGraphConstraint constraint_two_view_geometry, constraint_pose_prior;
-    constraint_two_view_geometry.type = PoseGraphConstraint::TWO_VIEW_GEOMETRY;
-    constraint_two_view_geometry.image_id1 = image_id1;
-    constraint_two_view_geometry.image_id2 = image_id2;
+    if (EstimateInitialTwoViewGeometry(options, image_id1, image_id2)) {
+      PoseGraphConstraint two_view_geometry_constraint;
+      two_view_geometry_constraint.type = PoseGraphConstraint::POSE_PRIOR;
+      two_view_geometry_constraint.image_id1 = image_id1;
+      two_view_geometry_constraint.image_id2 = image_id2;
 
-    constraint_two_view_geometry.qvec12 = prev_init_two_view_geometry_.qvec;
-    constraint_two_view_geometry.tvec12 = prev_init_two_view_geometry_.tvec;
-    constraint_two_view_geometry.information.setIdentity();
+      two_view_geometry_constraint.qvec12 = prev_init_two_view_geometry_.qvec;
+      two_view_geometry_constraint.tvec12 = prev_init_two_view_geometry_.tvec;
+      two_view_geometry_constraint.information.setIdentity();
 
-    // calculate baseline
-    const Eigen::Vector3d baseline =
-        CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
-                          image2.QvecPrior(), image2.TvecPrior());
+      // calculate baseline
+      const Eigen::Vector3d baseline =
+          CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
+                            image2.QvecPrior(), image2.TvecPrior());
 
-    constraint_two_view_geometry.tvec12 *= baseline.norm();
+      two_view_geometry_constraint.tvec12 *= baseline.norm();
+      pgo_configs.AddConstraint(two_view_geometry_constraint);
+    }
 
-    constraint_pose_prior.type = PoseGraphConstraint::POSE_PRIOR;
-    constraint_pose_prior.image_id1 = image_id1;
-    constraint_pose_prior.image_id2 = image_id2;
+    PoseGraphConstraint pose_prior_constraint;
+
+    pose_prior_constraint.type = PoseGraphConstraint::POSE_PRIOR;
+    pose_prior_constraint.image_id1 = image_id1;
+    pose_prior_constraint.image_id2 = image_id2;
     ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
                         image2.QvecPrior(), image2.TvecPrior(),
-                        &constraint_pose_prior.qvec12,
-                        &constraint_pose_prior.tvec12);
+                        &pose_prior_constraint.qvec12,
+                        &pose_prior_constraint.tvec12);
 
-    constraint_pose_prior.information.setIdentity();
-
-    pgo_configs.AddConstraint(constraint_two_view_geometry);
-    pgo_configs.AddConstraint(constraint_pose_prior);
+    pose_prior_constraint.information.setIdentity();
+    pgo_configs.AddConstraint(pose_prior_constraint);
   }
 
   return pgo_configs;

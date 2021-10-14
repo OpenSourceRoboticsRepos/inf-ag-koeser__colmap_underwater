@@ -1075,21 +1075,25 @@ class PoseGraph6DoFCostFunction {
 // @param qvec12, tvec12    Transformation from pose 1 to pose 2
 class PoseGraphTwoViewGeometryConstraint {
  public:
-  PoseGraphTwoViewGeometryConstraint(const Eigen::Vector4d& qvec12,
-                                     const Eigen::Vector3d& tvec12)
+  PoseGraphTwoViewGeometryConstraint(
+      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information)
       : qw_(qvec12(0)),
         qx_(qvec12(1)),
         qy_(qvec12(2)),
         qz_(qvec12(3)),
         tx_(tvec12(0)),
         ty_(tvec12(1)),
-        tz_(tvec12(2)) {}
+        tz_(tvec12(2)),
+        sqrt_information_(sqrt_information) {}
 
-  static ceres::CostFunction* Create(const Eigen::Vector4d& qvec12,
-                                     const Eigen::Vector3d& tvec12) {
+  static ceres::CostFunction* Create(
+      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
     return new ceres::AutoDiffCostFunction<PoseGraphTwoViewGeometryConstraint,
                                            6, 4, 3, 4, 3>(
-        new PoseGraphTwoViewGeometryConstraint(qvec12, tvec12));
+        new PoseGraphTwoViewGeometryConstraint(qvec12, tvec12,
+                                               sqrt_information));
   }
 
   template <typename T>
@@ -1130,16 +1134,16 @@ class PoseGraphTwoViewGeometryConstraint {
 
     ceres::QuaternionProduct(inv_qvec12, qvec12_estimate, qvec12_residuals);
 
-    // residuals[0] =
-    //     ceres::sqrt(tvec12_estimate[0] * T(tx_) + tvec12_estimate[1] * T(ty_)
-    //     +
-    //                 tvec12_estimate[2] * T(tz_));
-    residuals[0] = tvec12_estimate[0] - T(tx_);
-    residuals[1] = tvec12_estimate[1] - T(ty_);
-    residuals[2] = tvec12_estimate[2] - T(tz_);
-    residuals[1] = T(2.0) * qvec12_residuals[1];
-    residuals[2] = T(2.0) * qvec12_residuals[2];
-    residuals[3] = T(2.0) * qvec12_residuals[3];
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    residuals_map[0] = tvec12_estimate[0] - T(tx_);
+    residuals_map[1] = tvec12_estimate[1] - T(ty_);
+    residuals_map[2] = tvec12_estimate[2] - T(tz_);
+    residuals_map[3] = T(2.0) * qvec12_residuals[1];
+    residuals_map[4] = T(2.0) * qvec12_residuals[2];
+    residuals_map[5] = T(2.0) * qvec12_residuals[3];
+
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
 
     return true;
   }
@@ -1152,6 +1156,7 @@ class PoseGraphTwoViewGeometryConstraint {
   const double tx_;
   const double ty_;
   const double tz_;
+  const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
 
 }  // namespace colmap

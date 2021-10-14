@@ -208,7 +208,7 @@ void PoseGraphOptimizer::AddConstraintToProblem(
       break;
     case PoseGraphConstraint::TWO_VIEW_GEOMETRY:
       cost_function = PoseGraphTwoViewGeometryConstraint::Create(
-          constraint.qvec12, constraint.tvec12);
+          constraint.qvec12, constraint.tvec12, sqrt_information);
       break;
   }
 
