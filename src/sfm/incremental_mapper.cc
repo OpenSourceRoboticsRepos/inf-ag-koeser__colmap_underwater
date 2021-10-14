@@ -1469,13 +1469,17 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
       image_pairs = reconstruction_->ImagePairs();
 
-  std::cout << "Number of pairs for pose graph" << std::endl;
+  std::cout << "Number of pairs for pose graph: "
+            << reconstruction_->NumImagePairs() << std::endl;
 
   // Estimate two-view geometry from current initial image pair.
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
-
+  size_t counter = 0;
   for (const auto& image_pair : image_pairs) {
+    counter++;
+    std::cout << "working on: " << counter
+              << ", image pair ID: " << image_pair.first << std::endl;
     image_t image_id1, image_id2;
     Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
     const Image& image1 = reconstruction_->Image(image_id1);
