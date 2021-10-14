@@ -49,6 +49,9 @@ struct PoseGraphConstraint {
     TWO_VIEW_GEOMETRY = 1,
   };
 
+  // One of the ConstraintType
+  ConstraintType type;
+
   // Image ID for image 1 and image 2.
   image_t image_id1;
   image_t image_id2;
@@ -122,6 +125,7 @@ class PoseGraphOptimizationConfig {
   const std::vector<PoseGraphConstraint,
                     Eigen::aligned_allocator<PoseGraphConstraint>>&
   Constraints();
+  const PoseGraphConstraint& Constraint(const size_t index);
 
   // Set the pose of added images as constant. The pose is defined as the
   // rotational and translational part of the projection matrix.
@@ -150,8 +154,6 @@ class PoseGraphOptimizer {
  private:
   void SetUp(Reconstruction* reconstruction,
              ceres::LossFunction* loss_function);
-
-  //void CreateConstraints(Reconstruction* reconstruction);
 
   void AddConstraintToProblem(const PoseGraphConstraint& constraint,
                               Reconstruction* reconstruction,

@@ -88,6 +88,11 @@ PoseGraphOptimizationConfig::Constraints() {
   return constraints_;
 }
 
+const PoseGraphConstraint& PoseGraphOptimizationConfig::Constraint(
+    const size_t index) {
+  return constraints_[index];
+}
+
 void PoseGraphOptimizationConfig::SetConstantPose(const image_t image_id) {
   constant_poses_.insert(image_id);
 }
@@ -175,58 +180,6 @@ void PoseGraphOptimizer::SetUp(Reconstruction* reconstruction,
   }
 }
 
-// void PoseGraphOptimizer::CreateConstraints(Reconstruction* reconstruction) {
-//   constraints_.clear();
-//   remaining_image_ids_ = config_.Images();
-
-//   while (!remaining_image_ids_.empty()) {
-//     const auto item = remaining_image_ids_.begin();
-//     const image_t image_id1 = *item;
-//     const Image& image1 = reconstruction->Image(image_id1);
-//     if (!image1.HasQvecPrior() || !image1.HasTvecPrior()) {
-//       remaining_image_ids_.erase(item);
-//       continue;
-//     }
-//     // Collect all connected images
-//     std::unordered_set<image_t> conn_image_ids;
-//     for (const Point2D& point2D : image1.Points2D()) {
-//       if (point2D.HasPoint3D()) {
-//         const Point3D& point3D =
-//         reconstruction->Point3D(point2D.Point3DId()); for (const auto&
-//         track_elem : point3D.Track().Elements()) {
-//           if (track_elem.image_id != image_id1) {
-//             conn_image_ids.insert(track_elem.image_id);
-//           }
-//         }
-//       }
-//     }
-
-//     // Iterate over all connected images and create a constraint.
-//     for (const image_t conn_image_id : conn_image_ids) {
-//       const image_t image_id2 = conn_image_id;
-//       if (remaining_image_ids_.find(image_id2) == remaining_image_ids_.end())
-//       {
-//         // Constraint has been added already, skip it.
-//         continue;
-//       }
-//       const Image& image2 = reconstruction->Image(image_id2);
-//       if (!image2.HasQvecPrior() || !image2.HasTvecPrior()) {
-//         continue;
-//       }
-//       Constraint constraint;
-//       constraint.image_id1 = image_id1;
-//       constraint.image_id2 = image_id2;
-//       ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
-//                           image2.QvecPrior(), image2.TvecPrior(),
-//                           &constraint.qvec12, &constraint.tvec12);
-//       constraint.information.setIdentity();
-//       constraints_.push_back(constraint);
-//     }
-//     // Remove image_id1 in remaining_image_ids_.
-//     remaining_image_ids_.erase(image_id1);
-//   }
-// }
-
 void PoseGraphOptimizer::AddConstraintToProblem(
     const PoseGraphConstraint& constraint, Reconstruction* reconstruction,
     ceres::LossFunction* loss_function) {
@@ -247,8 +200,17 @@ void PoseGraphOptimizer::AddConstraintToProblem(
   const Eigen::Matrix<double, 6, 6> sqrt_information =
       constraint.information.llt().matrixL();
 
-  ceres::CostFunction* cost_function = PoseGraph6DoFCostFunction::Create(
-      constraint.qvec12, constraint.tvec12, sqrt_information);
+  ceres::CostFunction* cost_function = nullptr;
+  switch (constraint.type) {
+    case PoseGraphConstraint::POSE_PRIOR:
+      cost_function = PoseGraph6DoFCostFunction::Create(
+          constraint.qvec12, constraint.tvec12, sqrt_information);
+      break;
+    case PoseGraphConstraint::TWO_VIEW_GEOMETRY:
+      cost_function = PoseGraphTwoViewGeometryConstraint::Create(
+          constraint.qvec12, constraint.tvec12);
+      break;
+  }
 
   problem_->AddResidualBlock(cost_function, loss_function, qvec1_data,
                              tvec1_data, qvec2_data, tvec2_data);

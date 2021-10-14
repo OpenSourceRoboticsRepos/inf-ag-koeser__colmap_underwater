@@ -1070,6 +1070,90 @@ class PoseGraph6DoFCostFunction {
   const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
 
+// Cost function for pose graph optimization using two-view geometry constraint
+//
+// @param qvec12, tvec12    Transformation from pose 1 to pose 2
+class PoseGraphTwoViewGeometryConstraint {
+ public:
+  PoseGraphTwoViewGeometryConstraint(const Eigen::Vector4d& qvec12,
+                                     const Eigen::Vector3d& tvec12)
+      : qw_(qvec12(0)),
+        qx_(qvec12(1)),
+        qy_(qvec12(2)),
+        qz_(qvec12(3)),
+        tx_(tvec12(0)),
+        ty_(tvec12(1)),
+        tz_(tvec12(2)) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector4d& qvec12,
+                                     const Eigen::Vector3d& tvec12) {
+    return new ceres::AutoDiffCostFunction<PoseGraphTwoViewGeometryConstraint,
+                                           6, 4, 3, 4, 3>(
+        new PoseGraphTwoViewGeometryConstraint(qvec12, tvec12));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec1, const T* const tvec1,
+                  const T* const qvec2, const T* const tvec2,
+                  T* residuals) const {
+    const T norm1 = ceres::sqrt(tvec1[0] * tvec1[0] + tvec1[1] * tvec1[1] +
+                                tvec1[2] * tvec1[2]);
+    const T norm2 = ceres::sqrt(tvec2[0] * tvec2[0] + tvec2[1] * tvec2[1] +
+                                tvec2[2] * tvec2[2]);
+
+    const T tvec1_norm[3] = {tvec1[0] / norm1, tvec1[1] / norm1,
+                             tvec1[2] / norm2};
+    const T tvec2_norm[3] = {tvec2[0] / norm2, tvec2[1] / norm2,
+                             tvec2[2] / norm2};
+
+    // Compute estimated relative pose from pose 1 to pose 2.
+    const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                            T(-1.0) * qvec1[3]};
+    T qvec12_estimate[4];
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12_estimate);
+
+    T tvec12_estimate[3];
+    ceres::UnitQuaternionRotatePoint(qvec12_estimate, tvec1_norm,
+                                     tvec12_estimate);
+
+    tvec12_estimate[0] = tvec2_norm[0] - tvec12_estimate[0];
+    tvec12_estimate[1] = tvec2_norm[1] - tvec12_estimate[1];
+    tvec12_estimate[2] = tvec2_norm[2] - tvec12_estimate[2];
+
+    // Compute the residuals.
+    // [ translation direction residual];
+    // [ orientation (3x1) reisduals]
+
+    // Compute the error between the two orientation estimates.
+    const T inv_qvec12[4] = {T(qw_), T(-qx_), T(-qy_), T(-qz_)};
+    T qvec12_residuals[4];
+
+    ceres::QuaternionProduct(inv_qvec12, qvec12_estimate, qvec12_residuals);
+
+    // residuals[0] =
+    //     ceres::sqrt(tvec12_estimate[0] * T(tx_) + tvec12_estimate[1] * T(ty_)
+    //     +
+    //                 tvec12_estimate[2] * T(tz_));
+    residuals[0] = tvec12_estimate[0] - T(tx_);
+    residuals[1] = tvec12_estimate[1] - T(ty_);
+    residuals[2] = tvec12_estimate[2] - T(tz_);
+    residuals[1] = T(2.0) * qvec12_residuals[1];
+    residuals[2] = T(2.0) * qvec12_residuals[2];
+    residuals[3] = T(2.0) * qvec12_residuals[3];
+
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
+};
+
 }  // namespace colmap
 
 #endif  // COLMAP_SRC_BASE_COST_FUNCTIONS_H_
