@@ -40,11 +40,9 @@ int main(int argc, char* argv[]) {
 
   // Set all images in reconstruction as registered
   PrintHeading2("Initializing pose graph");
-  for (image_t image_id = 1; image_id < reconstruction.NumImages() + 1;
-       image_id++) {
-    Image& image = reconstruction.Image(image_id);
-    image.SetQvec(image.QvecPrior());
-    
+  for (const auto& image_iter: reconstruction.Images()) {
+    Image& image = reconstruction.Image(image_iter.first);
+    image.SetQvec(image.QvecPrior()); 
     image.SetRegistered(true);
   }
 
