@@ -36,8 +36,8 @@
 
 namespace colmap {
 
-// Pose graph constraints.
-struct PoseGraphConstraint {
+// Pose graph edge constraint.
+struct PoseGraphEdgeConstraint {
   EIGEN_MAKE_ALIGNED_OPERATOR_NEW
 
   // The type of the pose graph constraint.
@@ -60,7 +60,22 @@ struct PoseGraphConstraint {
   Eigen::Vector4d qvec12;
   Eigen::Vector3d tvec12;
 
-  // Information matrix for the pose constraint
+  // Information matrix for the pose constraint.
+  Eigen::Matrix<double, 6, 6> information;
+};
+
+// Pose graph vertex constraint.
+struct PoseGraphVertexConstraint {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  // Image ID
+  image_t image_id;
+
+  // Pose constraint.
+  Eigen::Vector4d qvec;
+  Eigen::Vector3d tvec;
+
+  // Information matrix for the pose constraint.
   Eigen::Matrix<double, 6, 6> information;
 };
 
@@ -118,14 +133,23 @@ class PoseGraphOptimizationConfig {
   size_t NumConstraints() const;
   size_t NumConstantPoses() const;
 
-  // Add / remove pose graph constraints.
-  void AddConstraint(const PoseGraphConstraint& constraint);
+  // Add pose graph edge constraint.
+  void AddEdgeConstraint(const PoseGraphEdgeConstraint& constraint);
 
-  // Access const configuration data.
-  const std::vector<PoseGraphConstraint,
-                    Eigen::aligned_allocator<PoseGraphConstraint>>&
-  Constraints();
-  const PoseGraphConstraint& Constraint(const size_t index);
+  // Add pose graph vertex constraint.
+  void AddVertexConstraint(const PoseGraphVertexConstraint& constraint);
+
+  // Access const edge constraint data.
+  const std::vector<PoseGraphEdgeConstraint,
+                    Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
+  EdgeConstraints();
+  const PoseGraphEdgeConstraint& EdgeConstraint(const size_t index);
+
+  // Access const vertex constraint data.
+  const std::vector<PoseGraphVertexConstraint,
+                    Eigen::aligned_allocator<PoseGraphVertexConstraint>>&
+  VertexConstraints();
+  const PoseGraphVertexConstraint& VertexConstraint(const size_t index);
 
   // Set the pose of added images as constant. The pose is defined as the
   // rotational and translational part of the projection matrix.
@@ -134,9 +158,12 @@ class PoseGraphOptimizationConfig {
   bool HasConstantPose(const image_t image_id);
 
  private:
-  std::vector<PoseGraphConstraint,
-              Eigen::aligned_allocator<PoseGraphConstraint>>
-      constraints_;
+  std::vector<PoseGraphEdgeConstraint,
+              Eigen::aligned_allocator<PoseGraphEdgeConstraint>>
+      edge_constraints_;
+  std::vector<PoseGraphVertexConstraint,
+              Eigen::aligned_allocator<PoseGraphVertexConstraint>>
+      vertex_constraints_;
   std::unordered_set<image_t> constant_poses_;
 };
 
@@ -155,9 +182,12 @@ class PoseGraphOptimizer {
   void SetUp(Reconstruction* reconstruction,
              ceres::LossFunction* loss_function);
 
-  void AddConstraintToProblem(const PoseGraphConstraint& constraint,
-                              Reconstruction* reconstruction,
-                              ceres::LossFunction* loss_function);
+  void AddEdgeConstraintToProblem(const PoseGraphEdgeConstraint& constraint,
+                                  Reconstruction* reconstruction,
+                                  ceres::LossFunction* loss_function);
+  void AddVertexConstraintToProblem(const PoseGraphVertexConstraint& constraint,
+                                    Reconstruction* reconstruction,
+                                    ceres::LossFunction* loss_function);
 
   void TearDown(Reconstruction* reconstruction);
 

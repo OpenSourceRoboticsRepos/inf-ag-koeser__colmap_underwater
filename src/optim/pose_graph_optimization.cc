@@ -70,27 +70,43 @@ bool PoseGraphOptimizationOptions::Check() const {
 PoseGraphOptimizationConfig::PoseGraphOptimizationConfig() {}
 
 size_t PoseGraphOptimizationConfig::NumConstraints() const {
-  return constraints_.size();
+  return edge_constraints_.size();
 }
 
 size_t PoseGraphOptimizationConfig::NumConstantPoses() const {
   return constant_poses_.size();
 }
 
-void PoseGraphOptimizationConfig::AddConstraint(
-    const PoseGraphConstraint& constraint) {
-  constraints_.push_back(constraint);
+void PoseGraphOptimizationConfig::AddEdgeConstraint(
+    const PoseGraphEdgeConstraint& constraint) {
+  edge_constraints_.push_back(constraint);
 }
 
-const std::vector<PoseGraphConstraint,
-                  Eigen::aligned_allocator<PoseGraphConstraint>>&
-PoseGraphOptimizationConfig::Constraints() {
-  return constraints_;
+void PoseGraphOptimizationConfig::AddVertexConstraint(
+    const PoseGraphVertexConstraint& constraint) {
+  vertex_constraints_.push_back(constraint);
 }
 
-const PoseGraphConstraint& PoseGraphOptimizationConfig::Constraint(
+const std::vector<PoseGraphEdgeConstraint,
+                  Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
+PoseGraphOptimizationConfig::EdgeConstraints() {
+  return edge_constraints_;
+}
+
+const PoseGraphEdgeConstraint& PoseGraphOptimizationConfig::EdgeConstraint(
     const size_t index) {
-  return constraints_[index];
+  return edge_constraints_[index];
+}
+
+const std::vector<PoseGraphVertexConstraint,
+                  Eigen::aligned_allocator<PoseGraphVertexConstraint>>&
+PoseGraphOptimizationConfig::VertexConstraints() {
+  return vertex_constraints_;
+}
+
+const PoseGraphVertexConstraint& PoseGraphOptimizationConfig::VertexConstraint(
+    const size_t index) {
+  return vertex_constraints_[index];
 }
 
 void PoseGraphOptimizationConfig::SetConstantPose(const image_t image_id) {
@@ -172,16 +188,22 @@ const ceres::Solver::Summary& PoseGraphOptimizer::Summary() const {
 
 void PoseGraphOptimizer::SetUp(Reconstruction* reconstruction,
                                ceres::LossFunction* loss_function) {
-  const std::vector<PoseGraphConstraint,
-                    Eigen::aligned_allocator<PoseGraphConstraint>>&
-      constraints = config_.Constraints();
-  for (const PoseGraphConstraint& constraint : constraints) {
-    AddConstraintToProblem(constraint, reconstruction, loss_function);
+  const std::vector<PoseGraphVertexConstraint,
+                    Eigen::aligned_allocator<PoseGraphVertexConstraint>>
+      vertex_constraints;
+  const std::vector<PoseGraphEdgeConstraint,
+                    Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
+      edge_constraints = config_.EdgeConstraints();
+  for (const PoseGraphVertexConstraint& constraint : vertex_constraints) {
+    AddVertexConstraintToProblem(constraint, reconstruction, loss_function);
+  }
+  for (const PoseGraphEdgeConstraint& constraint : edge_constraints) {
+    AddEdgeConstraintToProblem(constraint, reconstruction, loss_function);
   }
 }
 
-void PoseGraphOptimizer::AddConstraintToProblem(
-    const PoseGraphConstraint& constraint, Reconstruction* reconstruction,
+void PoseGraphOptimizer::AddEdgeConstraintToProblem(
+    const PoseGraphEdgeConstraint& constraint, Reconstruction* reconstruction,
     ceres::LossFunction* loss_function) {
   Image& image1 = reconstruction->Image(constraint.image_id1);
   Image& image2 = reconstruction->Image(constraint.image_id2);
@@ -202,11 +224,11 @@ void PoseGraphOptimizer::AddConstraintToProblem(
 
   ceres::CostFunction* cost_function = nullptr;
   switch (constraint.type) {
-    case PoseGraphConstraint::POSE_PRIOR:
+    case PoseGraphEdgeConstraint::POSE_PRIOR:
       cost_function = PoseGraph6DoFCostFunction::Create(
           constraint.qvec12, constraint.tvec12, sqrt_information);
       break;
-    case PoseGraphConstraint::TWO_VIEW_GEOMETRY:
+    case PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY:
       cost_function = PoseGraphTwoViewGeometryConstraint::Create(
           constraint.qvec12, constraint.tvec12, sqrt_information);
       break;
@@ -229,6 +251,37 @@ void PoseGraphOptimizer::AddConstraintToProblem(
     problem_->SetParameterBlockConstant(tvec2_data);
   } else {
     problem_->SetParameterization(qvec2_data, quaternion_parameterization);
+  }
+}
+
+void PoseGraphOptimizer::AddVertexConstraintToProblem(
+    const PoseGraphVertexConstraint& constraint, Reconstruction* reconstruction,
+    ceres::LossFunction* loss_function) {
+  Image& image = reconstruction->Image(constraint.image_id);
+
+  image.NormalizeQvec();
+
+  double* qvec_data = image.Qvec().data();
+  double* tvec_data = image.Tvec().data();
+
+  const bool constant_pose = config_.HasConstantPose(constraint.image_id);
+
+  const Eigen::Matrix<double, 6, 6> sqrt_information =
+      constraint.information.llt().matrixL();
+
+  ceres::CostFunction* cost_function = PosePriorConstraintCostFunction::Create(
+      image.QvecPrior(), image.TvecPrior(), sqrt_information);
+  problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                             tvec_data);
+
+  // Set pose parameterization.
+  ceres::LocalParameterization* quaternion_parameterization =
+      new ceres::QuaternionParameterization;
+  if (constant_pose) {
+    problem_->SetParameterBlockConstant(qvec_data);
+    problem_->SetParameterBlockConstant(tvec_data);
+  } else {
+    problem_->SetParameterization(qvec_data, quaternion_parameterization);
   }
 }
 

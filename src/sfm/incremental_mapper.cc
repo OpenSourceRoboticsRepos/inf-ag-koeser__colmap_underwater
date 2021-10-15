@@ -811,34 +811,6 @@ bool IncrementalMapper::AdjustParallelGlobalBundle(
   return true;
 }
 
-bool IncrementalMapper::AdjustGlobalPoseGraph(
-    const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
-  CHECK_NOTNULL(reconstruction_);
-
-  const size_t num_images = database_cache_->NumImages();
-
-  CHECK_GE(num_images, 2) << "At least two images are needed "
-                             "for global pose graph optimization";
-
-  // Configure global pose graph optimization.
-  PoseGraphOptimizationConfig pgo_config =
-      ConfigureGlobalPoseGraph(options, pgo_options);
-
-  // The pose graph optimization problem has six DOFs that are not fully
-  // constrained. This is typically referred to as gauge freedom.
-  // This can be done by setting one of the poses
-  // as constant so the optimizer cannot change it.
-  pgo_config.SetConstantPose(pgo_config.Constraint(0).image_id1);
-
-  // Run pose graph optimization.
-  PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
-  if (!pose_graph_optimizer.Solve(reconstruction_)) {
-    return false;
-  }
-
-  return true;
-}
-
 size_t IncrementalMapper::FilterImages(const Options& options) {
   CHECK_NOTNULL(reconstruction_);
   CHECK(options.Check());
@@ -988,6 +960,34 @@ void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction() {
   BundleAdjusterOptimizeClosestSvpCameras bundle_adjuster_closest_svp(
       ba_options, ba_config);
   bundle_adjuster_closest_svp.Solve(reconstruction_);
+}
+
+bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
+    const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
+  CHECK_NOTNULL(reconstruction_);
+
+  const size_t num_images = database_cache_->NumImages();
+
+  CHECK_GE(num_images, 2) << "At least two images are needed "
+                             "for global pose graph optimization";
+
+  // Configure global pose graph optimization.
+  PoseGraphOptimizationConfig pgo_config =
+      ConfigureGlobalPoseGraph(options, pgo_options);
+
+  // The pose graph optimization problem has six DOFs that are not fully
+  // constrained. This is typically referred to as gauge freedom.
+  // This can be done by setting one of the poses
+  // as constant so the optimizer cannot change it.
+  pgo_config.SetConstantPose(pgo_config.EdgeConstraint(0).image_id1);
+
+  // Run pose graph optimization.
+  PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
+  if (!pose_graph_optimizer.Solve(reconstruction_)) {
+    return false;
+  }
+
+  return true;
 }
 
 std::vector<image_t> IncrementalMapper::FindFirstInitialImage(
@@ -1466,56 +1466,48 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   CHECK_GE(reconstruction_->NumImagePairs(), 1)
       << "At least 1 image pair is needed for global pose graph optimization";
 
-  const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
-      image_pairs = reconstruction_->ImagePairs();
-
   std::cout << "Number of pairs for pose graph: "
             << reconstruction_->NumImagePairs() << std::endl;
 
+  // Add pose graph vertex constraints.
+  for (const auto& image : reconstruction_->Images()) {
+    PoseGraphVertexConstraint constraint;
+    constraint.image_id = image.first;
+    constraint.qvec = image.second.QvecPrior();
+    constraint.tvec = image.second.TvecPrior();
+    constraint.information.setIdentity();
+    pgo_configs.AddVertexConstraint(constraint);
+  }
+
+  // Add pose graph edge constraints.
   // Estimate two-view geometry from current initial image pair.
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
   size_t counter = 0;
-  for (const auto& image_pair : image_pairs) {
+  for (const auto& image_pair : reconstruction_->ImagePairs()) {
     counter++;
     std::cout << "working on: " << counter
               << ", image pair ID: " << image_pair.first << std::endl;
     image_t image_id1, image_id2;
     Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-    const Image& image1 = reconstruction_->Image(image_id1);
-    const Image& image2 = reconstruction_->Image(image_id2);
+
     if (EstimateInitialTwoViewGeometry(options, image_id1, image_id2)) {
-      PoseGraphConstraint two_view_geometry_constraint;
-      two_view_geometry_constraint.type = PoseGraphConstraint::POSE_PRIOR;
-      two_view_geometry_constraint.image_id1 = image_id1;
-      two_view_geometry_constraint.image_id2 = image_id2;
+      PoseGraphEdgeConstraint constraint;
+      constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
+      constraint.image_id1 = image_id1;
+      constraint.image_id2 = image_id2;
 
-      two_view_geometry_constraint.qvec12 = prev_init_two_view_geometry_.qvec;
-      two_view_geometry_constraint.tvec12 = prev_init_two_view_geometry_.tvec;
-      two_view_geometry_constraint.information.setIdentity();
+      constraint.qvec12 = prev_init_two_view_geometry_.qvec;
+      constraint.tvec12 = prev_init_two_view_geometry_.tvec;
+      constraint.information.setIdentity();
 
-      // calculate baseline
-      const Eigen::Vector3d baseline =
-          CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
-                            image2.QvecPrior(), image2.TvecPrior());
-
-      two_view_geometry_constraint.tvec12 *= baseline.norm();
-      pgo_configs.AddConstraint(two_view_geometry_constraint);
+      pgo_configs.AddEdgeConstraint(constraint);
     }
-
-    PoseGraphConstraint pose_prior_constraint;
-
-    pose_prior_constraint.type = PoseGraphConstraint::POSE_PRIOR;
-    pose_prior_constraint.image_id1 = image_id1;
-    pose_prior_constraint.image_id2 = image_id2;
-    ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
-                        image2.QvecPrior(), image2.TvecPrior(),
-                        &pose_prior_constraint.qvec12,
-                        &pose_prior_constraint.tvec12);
-
-    pose_prior_constraint.information.setIdentity();
-    pgo_configs.AddConstraint(pose_prior_constraint);
   }
+
+  // Set init_two_view_geometry back to empty.
+  prev_init_image_pair_id_ = kInvalidImagePairId;
+  prev_init_two_view_geometry_ = TwoViewGeometry();
 
   return pgo_configs;
 }

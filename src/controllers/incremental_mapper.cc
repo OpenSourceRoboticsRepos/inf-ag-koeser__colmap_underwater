@@ -95,7 +95,7 @@ void AdjustGlobalPoseGraph(const IncrementalMapperOptions& options,
   IncrementalMapper::Options pgo_mapper_options = options.Mapper();
   pgo_mapper_options.init_min_tri_angle = 0.0;
   pgo_mapper_options.init_max_forward_motion = 1.0;
-  mapper->AdjustGlobalPoseGraph(pgo_mapper_options, pgo_options);
+  mapper->EstimateInitialGlobalPoseGraph(pgo_mapper_options, pgo_options);
 }
 
 void IterativeLocalRefinement(const IncrementalMapperOptions& options,

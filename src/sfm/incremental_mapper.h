@@ -226,9 +226,6 @@ class IncrementalMapper {
       const BundleAdjustmentOptions& ba_options,
       const ParallelBundleAdjuster::Options& parallel_ba_options);
 
-  bool AdjustGlobalPoseGraph(const Options& options,
-                             const PoseGraphOptimizationOptions& pgo_options);
-
   // Filter images and point observations.
   size_t FilterImages(const Options& options);
   size_t FilterPoints(const Options& options);
@@ -267,6 +264,9 @@ class IncrementalMapper {
   // inititialized already (it can be initialized by i.e.
   // ComputeClosestSvpCameraMinMaxDistance)
   void ComputeClosestSvpCamerasFromReconstruction();
+
+  bool EstimateInitialGlobalPoseGraph(
+      const Options& options, const PoseGraphOptimizationOptions& pgo_options);
 
  private:
   // Find seed images for incremental reconstruction. Suitable seed images have
