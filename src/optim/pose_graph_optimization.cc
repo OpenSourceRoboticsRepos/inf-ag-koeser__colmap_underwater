@@ -190,7 +190,7 @@ void PoseGraphOptimizer::SetUp(Reconstruction* reconstruction,
                                ceres::LossFunction* loss_function) {
   const std::vector<PoseGraphVertexConstraint,
                     Eigen::aligned_allocator<PoseGraphVertexConstraint>>
-      vertex_constraints;
+      vertex_constraints = config_.VertexConstraints();
   const std::vector<PoseGraphEdgeConstraint,
                     Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
       edge_constraints = config_.EdgeConstraints();

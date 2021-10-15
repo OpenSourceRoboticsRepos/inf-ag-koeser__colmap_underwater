@@ -43,6 +43,7 @@ int main(int argc, char* argv[]) {
   for (const auto& image_iter : reconstruction.Images()) {
     Image& image = reconstruction.Image(image_iter.first);
     image.SetQvec(image.QvecPrior());
+    //image.SetQvec(Eigen::Vector4d(1.0, 0.0, 0.0, 0.0));
     image.SetTvec(image.TvecPrior());
     image.SetRegistered(true);
   }
