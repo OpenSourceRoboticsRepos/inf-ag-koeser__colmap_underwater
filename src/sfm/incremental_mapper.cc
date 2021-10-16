@@ -971,6 +971,13 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   CHECK_GE(num_images, 2) << "At least two images are needed "
                              "for global pose graph optimization";
 
+  // Initialize all camera poses as pose priors.
+  for (const auto& image_iter : reconstruction_->Images()) {
+    Image& image = reconstruction_->Image(image_iter.first);
+    image.SetQvec(image.QvecPrior());
+    image.SetTvec(image.TvecPrior());
+  }
+
   // Configure global pose graph optimization.
   PoseGraphOptimizationConfig pgo_config =
       ConfigureGlobalPoseGraph(options, pgo_options);
@@ -979,12 +986,19 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   // constrained. This is typically referred to as gauge freedom.
   // This can be done by setting one of the poses
   // as constant so the optimizer cannot change it.
-  pgo_config.SetConstantPose(pgo_config.EdgeConstraint(0).image_id1);
+  // pgo_config.SetConstantPose(pgo_config.EdgeConstraint(0).image_id1);
 
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
   if (!pose_graph_optimizer.Solve(reconstruction_)) {
     return false;
+  }
+
+  // Update QvecPriors and TvecPriors.
+  for (const auto& image_iter : reconstruction_->Images()) {
+    Image& image = reconstruction_->Image(image_iter.first);
+    image.SetQvecPrior(image.QvecPrior());
+    image.SetTvecPrior(image.TvecPrior());
   }
 
   return true;

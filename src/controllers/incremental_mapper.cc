@@ -74,30 +74,6 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
   }
 }
 
-void AdjustGlobalPoseGraph(const IncrementalMapperOptions& options,
-                           IncrementalMapper* mapper) {
-  PoseGraphOptimizationOptions pgo_options =
-      options.GlobalPoseGraphOptimization();
-
-  const size_t num_reg_images = mapper->GetReconstruction().NumRegImages();
-
-  // Use stricter convergence criteria for first registered images.
-  const size_t kMinNumRegImagesForFastBA = 10;
-  if (num_reg_images < kMinNumRegImagesForFastBA) {
-    pgo_options.solver_options.function_tolerance /= 10;
-    pgo_options.solver_options.gradient_tolerance /= 10;
-    pgo_options.solver_options.parameter_tolerance /= 10;
-    pgo_options.solver_options.max_num_iterations *= 2;
-    pgo_options.solver_options.max_linear_solver_iterations = 200;
-  }
-
-  PrintHeading1("Global pose graph optimization");
-  IncrementalMapper::Options pgo_mapper_options = options.Mapper();
-  pgo_mapper_options.init_min_tri_angle = 0.0;
-  pgo_mapper_options.init_max_forward_motion = 1.0;
-  mapper->EstimateInitialGlobalPoseGraph(pgo_mapper_options, pgo_options);
-}
-
 void IterativeLocalRefinement(const IncrementalMapperOptions& options,
                               const image_t image_id,
                               IncrementalMapper* mapper) {
@@ -152,6 +128,24 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
   }
 
   FilterImages(options, mapper);
+}
+
+void EstimateInitialGlobalPoseGraph(const IncrementalMapperOptions& options,
+                                    IncrementalMapper* mapper) {
+  PrintHeading1("Estimate initial global pose graph");
+
+  PoseGraphOptimizationOptions pgo_options =
+      options.GlobalPoseGraphOptimization();
+
+  // Use stricter convergence criteria for initial global pose graph
+  // optimization.
+  pgo_options.solver_options.function_tolerance /= 1e6;
+  pgo_options.solver_options.gradient_tolerance /= 1e6;
+  pgo_options.solver_options.parameter_tolerance /= 10;
+  pgo_options.solver_options.max_num_iterations = 200;
+  pgo_options.solver_options.max_linear_solver_iterations = 200;
+
+  mapper->EstimateInitialGlobalPoseGraph(options.Mapper(), pgo_options);
 }
 
 void ExtractColors(const std::string& image_path, const image_t image_id,
@@ -323,9 +317,6 @@ IncrementalMapperOptions::GlobalPoseGraphOptimization() const {
   options.print_summary = true;
   options.loss_function_type =
       PoseGraphOptimizationOptions::LossFunctionType::TRIVIAL;
-  // Use pose priors for global pose graph adjustment (requires qvec_prior and
-  // tvec_prior for every image).
-  // options.use_pose_priors = true;
   return options;
 }
 
@@ -481,6 +472,8 @@ void IncrementalMapperController::Reconstruct(
         reconstruction_manager_->Get(reconstruction_idx);
 
     mapper.BeginReconstruction(&reconstruction);
+
+    EstimateInitialGlobalPoseGraph(*options_, &mapper);
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {
