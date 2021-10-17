@@ -986,7 +986,7 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   // constrained. This is typically referred to as gauge freedom.
   // This can be done by setting one of the poses
   // as constant so the optimizer cannot change it.
-  // pgo_config.SetConstantPose(pgo_config.EdgeConstraint(0).image_id1);
+  pgo_config.SetConstantPose(pgo_config.EdgeConstraint(0).image_id1);
 
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
