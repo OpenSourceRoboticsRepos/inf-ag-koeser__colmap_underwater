@@ -645,6 +645,7 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   UploadImageData();
   UploadPointConnectionData();
   UploadImageConnectionData();
+  UploadImageConnectionPoseGraphData();
   if (options_->render->render_pose_priors) {
     UploadPosePriorData();
   }
