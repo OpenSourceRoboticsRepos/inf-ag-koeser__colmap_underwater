@@ -127,6 +127,8 @@ class ModelViewerWidget : public QOpenGLWidget,
   EIGEN_STL_UMAP(image_t, Image) images;
   EIGEN_STL_UMAP(point3D_t, Point3D) points3D;
   std::vector<image_t> reg_image_ids;
+  std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>
+      image_pair_stats;
 
   QLabel* statusbar_status_label;
 
@@ -151,7 +153,8 @@ class ModelViewerWidget : public QOpenGLWidget,
   void UploadImageData(const bool selection_mode = false);
   void UploadImageConnectionData();
   void UploadMovieGrabberData();
-  void UploadPosePriorData(const bool selection_mode =false);
+  void UploadPosePriorData(const bool selection_mode = false);
+  void UploadImageConnectionPoseGraphData();
 
   void ComposeProjectionMatrix();
 
@@ -178,6 +181,8 @@ class ModelViewerWidget : public QOpenGLWidget,
 
   LinePainter pose_prior_image_line_painter_;
   TrianglePainter pose_prior_image_triangle_painter_;
+
+  LinePainter image_connection_pose_graph_painter_;
 
   LinePainter movie_grabber_path_painter_;
   LinePainter movie_grabber_line_painter_;

@@ -394,6 +394,7 @@ void ModelViewerWidget::ReloadReconstruction() {
   cameras = reconstruction->Cameras();
   points3D = reconstruction->Points3D();
   reg_image_ids = reconstruction->RegImageIds();
+  image_pair_stats = reconstruction->ImagePairs();
 
   images.clear();
   for (const image_t image_id : reg_image_ids) {
@@ -1195,6 +1196,44 @@ void ModelViewerWidget::UploadPosePriorData(const bool selection_mode) {
 
   pose_prior_image_line_painter_.Upload(line_data);
   pose_prior_image_triangle_painter_.Upload(triangle_data);
+}
+
+void ModelViewerWidget::UploadImageConnectionPoseGraphData() {
+  makeCurrent();
+
+  std::vector<LinePainter::Data> line_data;
+
+  if (options_->render->image_connections_pose_graph) {
+    for (const auto& image_pair : image_pair_stats) {
+      image_t image_id1, image_id2;
+      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+      const Image& image1 = images.at(image_id1);
+      const Image& image2 = images.at(image_id2);
+
+      const Eigen::Vector3f proj_center1 =
+          image1.ProjectionCenter().cast<float>();
+      const Eigen::Vector3f proj_center2 =
+          image2.ProjectionCenter().cast<float>();
+
+      LinePainter::Data line;
+      line.point1 = PointPainter::Data(
+          proj_center1(0), proj_center1(1), proj_center1(2),
+          kSelectedImageFrameColor(0), kSelectedImageFrameColor(1),
+          kSelectedImageFrameColor(2), 0.8f);
+
+      line.point2 = PointPainter::Data(
+          proj_center2(0), proj_center2(1), proj_center2(2),
+          kSelectedImageFrameColor(0), kSelectedImageFrameColor(1),
+          kSelectedImageFrameColor(2), 0.8f);
+      line_data.push_back(line);
+    }
+
+    image_connection_pose_graph_painter_.Upload(line_data);
+  } else {  // Disabled, so upload empty data
+    image_connection_pose_graph_painter_.Upload(line_data);
+    return;
+  }
 }
 
 void ModelViewerWidget::ComposeProjectionMatrix() {
