@@ -1490,6 +1490,13 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.qvec = image.second.QvecPrior();
     constraint.tvec = image.second.TvecPrior();
     constraint.information.setIdentity();
+    // Set vertex constrinat information weights
+    constraint.information(0,0) = 40000;
+    constraint.information(1,1) = 40000;
+    constraint.information(2,2) = 40000;
+    constraint.information(3,3) = 40000 * 4 * 4;
+    constraint.information(4,4) = 40000 * 4 * 4;
+    constraint.information(5,5) = 40000 * 4 * 4; 
     pgo_configs.AddVertexConstraint(constraint);
   }
 
@@ -1514,7 +1521,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.qvec12 = prev_init_two_view_geometry_.qvec;
       constraint.tvec12 = prev_init_two_view_geometry_.tvec;
       constraint.information.setIdentity();
-
+      constraint.information(0,0) = 10000;
+      constraint.information(1,1) = 10000;
+      constraint.information(2,2) = 10000;
+      constraint.information(3,3) = 10000 * 4;
+      constraint.information(4,4) = 10000 * 4;
+      constraint.information(5,5) = 10000 * 4;
       pgo_configs.AddEdgeConstraint(constraint);
     }
   }
