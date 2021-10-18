@@ -35,15 +35,14 @@ int main(int argc, char* argv[]) {
   mapper.BeginReconstruction(&reconstruction);
 
   IncrementalMapper::Options mapper_options;
-  mapper_options.init_min_tri_angle = 0.0;
-  mapper_options.init_max_forward_motion = 1.0;
+  // mapper_options.init_min_tri_angle = 0.0;
+  // mapper_options.init_max_forward_motion = 1.0;
 
   // Set all images in reconstruction as registered
   PrintHeading2("Initializing pose graph");
   for (const auto& image_iter : reconstruction.Images()) {
     Image& image = reconstruction.Image(image_iter.first);
     image.SetQvec(image.QvecPrior());
-    //image.SetQvec(Eigen::Vector4d(1.0, 0.0, 0.0, 0.0));
     image.SetTvec(image.TvecPrior());
     image.SetRegistered(true);
   }

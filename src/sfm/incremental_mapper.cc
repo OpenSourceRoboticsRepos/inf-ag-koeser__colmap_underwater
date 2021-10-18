@@ -982,12 +982,6 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   PoseGraphOptimizationConfig pgo_config =
       ConfigureGlobalPoseGraph(options, pgo_options);
 
-  // The pose graph optimization problem has six DOFs that are not fully
-  // constrained. This is typically referred to as gauge freedom.
-  // This can be done by setting one of the poses
-  // as constant so the optimizer cannot change it.
-  pgo_config.SetConstantPose(pgo_config.EdgeConstraint(0).image_id1);
-
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
   if (!pose_graph_optimizer.Solve(reconstruction_)) {
@@ -1491,12 +1485,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.tvec = image.second.TvecPrior();
     constraint.information.setIdentity();
     // Set vertex constrinat information weights
-    constraint.information(0,0) = 80000;
-    constraint.information(1,1) = 80000;
-    constraint.information(2,2) = 80000;
-    constraint.information(3,3) = 80000 * 4 * 4;
-    constraint.information(4,4) = 80000 * 4 * 4;
-    constraint.information(5,5) = 80000 * 4 * 4; 
+    constraint.information(0, 0) = 10000;
+    constraint.information(1, 1) = 10000;
+    constraint.information(2, 2) = 10000;
+    constraint.information(3, 3) = 40000 * 4;
+    constraint.information(4, 4) = 40000 * 4;
+    constraint.information(5, 5) = 40000 * 4;
     pgo_configs.AddVertexConstraint(constraint);
   }
 
@@ -1521,14 +1515,36 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.qvec12 = prev_init_two_view_geometry_.qvec;
       constraint.tvec12 = prev_init_two_view_geometry_.tvec;
       constraint.information.setIdentity();
-      constraint.information(0,0) = 10000;
-      constraint.information(1,1) = 10000;
-      constraint.information(2,2) = 10000;
-      constraint.information(3,3) = 10000 * 4;
-      constraint.information(4,4) = 10000 * 4;
-      constraint.information(5,5) = 10000 * 4;
+      constraint.information(0, 0) = 40000;
+      constraint.information(1, 1) = 40000;
+      constraint.information(2, 2) = 40000;
+      constraint.information(3, 3) = 40000 * 4;
+      constraint.information(4, 4) = 40000 * 4;
+      constraint.information(5, 5) = 40000 * 4;
       pgo_configs.AddEdgeConstraint(constraint);
     }
+
+    // Add relative pose edge constraint.
+    PoseGraphEdgeConstraint constraint_pose_prior;
+    constraint_pose_prior.type = PoseGraphEdgeConstraint::POSE_PRIOR;
+    constraint_pose_prior.image_id1 = image_id1;
+    constraint_pose_prior.image_id2 = image_id2;
+
+    const Image& image1 = reconstruction_->Image(image_id1);
+    const Image& image2 = reconstruction_->Image(image_id2);
+
+    ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
+                        image2.QvecPrior(), image2.TvecPrior(),
+                        &constraint_pose_prior.qvec12,
+                        &constraint_pose_prior.tvec12);
+    constraint_pose_prior.information.setIdentity();
+    constraint_pose_prior.information(0, 0) = 10000;
+    constraint_pose_prior.information(1, 1) = 10000;
+    constraint_pose_prior.information(2, 2) = 10000;
+    constraint_pose_prior.information(3, 3) = 40000 * 4;
+    constraint_pose_prior.information(4, 4) = 40000 * 4;
+    constraint_pose_prior.information(5, 5) = 40000 * 4;
+    pgo_configs.AddEdgeConstraint(constraint_pose_prior);
   }
 
   // Set init_two_view_geometry back to empty.
