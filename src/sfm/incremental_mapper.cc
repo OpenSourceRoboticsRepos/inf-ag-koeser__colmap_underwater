@@ -1474,13 +1474,13 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   CHECK_GE(reconstruction_->NumImagePairs(), 1)
       << "At least 1 image pair is needed for global pose graph optimization";
 
-  std::cout << "Adding vertex constraints to pose graph" << std::endl;
+  std::cout << "Adding vertex constraints to pose graph:" << std::endl;
   // Add pose graph vertex constraints.
   size_t counter = 0;
   for (const auto& image : reconstruction_->Images()) {
     counter++;
     if (counter % 100 == 0) {
-      std::cout << StringPrintf("Adding image [%d / %d]", counter,
+      std::cout << StringPrintf("Image [%d / %d]", counter,
                                 reconstruction_->NumImages())
                 << std::endl;
     }
@@ -1502,7 +1502,7 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
 
   // Add pose graph edge constraints.
   // Estimate two-view geometry from current initial image pair.
-  std::cout << "Adding edge constraints to pose graph" << std::endl;
+  std::cout << "Adding edge constraints to pose graph:" << std::endl;
   const size_t num_image_pairs = reconstruction_->NumImagePairs();
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
@@ -1510,7 +1510,7 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   for (const auto& image_pair : reconstruction_->ImagePairs()) {
     counter++;
     if (counter % 100 == 0) {
-      std::cout << StringPrintf("Adding image pair [%d / %d]", counter,
+      std::cout << StringPrintf("Image pair [%d / %d]", counter,
                                 num_image_pairs)
                 << std::endl;
     }
