@@ -1529,6 +1529,7 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.information(4, 4) = 10000 * 4;
       constraint.information(5, 5) = 10000 * 4;
       pgo_configs.AddEdgeConstraint(constraint);
+      reconstruction_->AddImagePairForPoseGraph(image_pair);
     }
 
     // Add relative pose edge constraint.

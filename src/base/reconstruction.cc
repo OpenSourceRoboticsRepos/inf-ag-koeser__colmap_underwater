@@ -124,6 +124,19 @@ void Reconstruction::TearDown() {
   correspondence_graph_ = nullptr;
   image_pair_stats_.clear();
 
+  // Remove image pairs for pose graph which were not registered.
+  for (auto it = image_pair_stats_for_pose_graph_.begin();
+       it != image_pair_stats_for_pose_graph_.end();) {
+    image_t image_id1;
+    image_t image_id2;
+    Database::PairIdToImagePair(it->first, &image_id1, &image_id2);
+    if (images_.at(image_id1).IsRegistered() &&
+        images_.at(image_id2).IsRegistered()) {
+      ++it;
+    } else {
+      it = image_pair_stats_for_pose_graph_.erase(it);
+    }
+  }
   // Remove all not yet registered images.
   std::unordered_set<camera_t> keep_camera_ids;
   for (auto it = images_.begin(); it != images_.end();) {
@@ -205,6 +218,11 @@ void Reconstruction::AddObservation(const point3D_t point3D_id,
   const bool kIsContinuedPoint3D = true;
   SetObservationAsTriangulated(track_el.image_id, track_el.point2D_idx,
                                kIsContinuedPoint3D);
+}
+
+void Reconstruction::AddImagePairForPoseGraph(
+    const std::pair<image_pair_t, Reconstruction::ImagePairStat>& image_pair) {
+  image_pair_stats_for_pose_graph_.insert(image_pair);
 }
 
 point3D_t Reconstruction::MergePoints3D(const point3D_t point3D_id1,

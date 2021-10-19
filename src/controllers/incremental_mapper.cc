@@ -473,7 +473,7 @@ void IncrementalMapperController::Reconstruct(
 
     mapper.BeginReconstruction(&reconstruction);
 
-    //EstimateInitialGlobalPoseGraph(*options_, &mapper);
+    EstimateInitialGlobalPoseGraph(*options_, &mapper);
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {

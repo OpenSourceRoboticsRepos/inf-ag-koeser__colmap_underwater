@@ -397,7 +397,7 @@ void ModelViewerWidget::ReloadReconstruction() {
   cameras = reconstruction->Cameras();
   points3D = reconstruction->Points3D();
   reg_image_ids = reconstruction->RegImageIds();
-  image_pair_stats = reconstruction->ImagePairs();
+  image_pair_stats_for_pose_graph = reconstruction->ImagePairsForPoseGraph();
 
   images.clear();
   for (const image_t image_id : reg_image_ids) {
@@ -416,7 +416,7 @@ void ModelViewerWidget::ClearReconstruction() {
   images.clear();
   points3D.clear();
   reg_image_ids.clear();
-  image_pair_stats.clear();
+  image_pair_stats_for_pose_graph.clear();
   reconstruction = nullptr;
   Upload();
 }
@@ -1212,7 +1212,7 @@ void ModelViewerWidget::UploadImageConnectionPoseGraphData() {
   std::vector<LinePainter::Data> line_data;
 
   if (options_->render->image_connections_pose_graph) {
-    for (const auto& image_pair : image_pair_stats) {
+    for (const auto& image_pair : image_pair_stats_for_pose_graph) {
       image_t image_id1, image_id2;
       Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
 

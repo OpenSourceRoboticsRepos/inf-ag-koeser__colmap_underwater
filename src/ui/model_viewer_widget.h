@@ -128,7 +128,7 @@ class ModelViewerWidget : public QOpenGLWidget,
   EIGEN_STL_UMAP(point3D_t, Point3D) points3D;
   std::vector<image_t> reg_image_ids;
   std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>
-      image_pair_stats;
+      image_pair_stats_for_pose_graph;
 
   QLabel* statusbar_status_label;
 
