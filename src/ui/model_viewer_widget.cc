@@ -370,6 +370,9 @@ void ModelViewerWidget::paintGL() {
   image_triangle_painter_.Render(pmv_matrix);
   image_connection_painter_.Render(pmv_matrix, width(), height(), 1);
 
+  // Image connections for pose graph
+  image_connection_pose_graph_painter_.Render(pmv_matrix, width(), height(), 1);
+
   // Pose priors
   pose_prior_image_line_painter_.Render(pmv_matrix, width(), height(), 1);
   pose_prior_image_triangle_painter_.Render(pmv_matrix);
@@ -413,6 +416,7 @@ void ModelViewerWidget::ClearReconstruction() {
   images.clear();
   points3D.clear();
   reg_image_ids.clear();
+  image_pair_stats.clear();
   reconstruction = nullptr;
   Upload();
 }
@@ -786,6 +790,8 @@ void ModelViewerWidget::SetupPainters() {
   image_triangle_painter_.Setup();
   image_connection_painter_.Setup();
 
+  image_connection_pose_graph_painter_.Setup();
+
   pose_prior_image_line_painter_.Setup();
   pose_prior_image_triangle_painter_.Setup();
 
@@ -815,6 +821,7 @@ void ModelViewerWidget::Upload() {
   UploadMovieGrabberData();
   UploadPointConnectionData();
   UploadImageConnectionData();
+  UploadImageConnectionPoseGraphData();
   if (options_->render->render_pose_priors) {
     UploadPosePriorData();
   }
@@ -1208,6 +1215,12 @@ void ModelViewerWidget::UploadImageConnectionPoseGraphData() {
     for (const auto& image_pair : image_pair_stats) {
       image_t image_id1, image_id2;
       Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+      if (images.find(image_id1) == images.end() ||
+          images.find(image_id2) == images.end()) {
+        // Images are not registered.
+        continue;
+      }
 
       const Image& image1 = images.at(image_id1);
       const Image& image2 = images.at(image_id2);

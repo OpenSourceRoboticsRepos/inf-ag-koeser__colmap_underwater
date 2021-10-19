@@ -139,8 +139,8 @@ void EstimateInitialGlobalPoseGraph(const IncrementalMapperOptions& options,
 
   // Use stricter convergence criteria for initial global pose graph
   // optimization.
-  pgo_options.solver_options.function_tolerance /= 1e6;
-  pgo_options.solver_options.gradient_tolerance /= 1e6;
+  pgo_options.solver_options.function_tolerance /= 10;
+  pgo_options.solver_options.gradient_tolerance /= 10;
   pgo_options.solver_options.parameter_tolerance /= 10;
   pgo_options.solver_options.max_num_iterations = 200;
   pgo_options.solver_options.max_linear_solver_iterations = 200;
@@ -473,7 +473,7 @@ void IncrementalMapperController::Reconstruct(
 
     mapper.BeginReconstruction(&reconstruction);
 
-    EstimateInitialGlobalPoseGraph(*options_, &mapper);
+    //EstimateInitialGlobalPoseGraph(*options_, &mapper);
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {
