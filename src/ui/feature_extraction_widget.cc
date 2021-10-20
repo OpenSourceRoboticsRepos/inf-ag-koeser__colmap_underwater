@@ -461,6 +461,26 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
     }
 
     CHECK(camera.VerifyParams());
+
+
+    // NON_SVP_MODEL
+    bool moreParamsToCome = false;
+    std::string oldLastParam = item;
+    std::getline(line_stream, item, ' ');
+    if(item!=oldLastParam) {
+      moreParamsToCome = true;
+    }
+
+    if (moreParamsToCome && item != "NONE") {
+      camera.SetNonSvpModelIdFromName(item);
+      camera.NonSvpParams().clear();
+      while (!line_stream.eof()) {
+        std::getline(line_stream, item, ' ');
+        camera.NonSvpParams().push_back(std::stold(item));
+      }
+      CHECK(camera.VerifyNonSvpParams());
+
+    }
   }
   // TODO set correc item in cbx and fill lineedit
 }

@@ -1603,8 +1603,14 @@ void Reconstruction::ReadCamerasText(const std::string& path) {
     CHECK(camera.VerifyParams());
 
     // NON_SVP_MODEL
+    bool moreParamsToCome = false;
+    std::string oldLastParam = item;
     std::getline(line_stream, item, ' ');
-    if (item != "NONE") {
+    if(item!=oldLastParam) {
+      moreParamsToCome = true;
+    }
+
+    if (moreParamsToCome && item != "NONE") {
       camera.SetNonSvpModelIdFromName(item);
       camera.NonSvpParams().clear();
       while (!line_stream.eof()) {
