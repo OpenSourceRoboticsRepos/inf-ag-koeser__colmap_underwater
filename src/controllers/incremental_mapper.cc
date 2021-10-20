@@ -145,7 +145,11 @@ void EstimateInitialGlobalPoseGraph(const IncrementalMapperOptions& options,
   pgo_options.solver_options.max_num_iterations = 200;
   pgo_options.solver_options.max_linear_solver_iterations = 200;
 
-  mapper->EstimateInitialGlobalPoseGraph(options.Mapper(), pgo_options);
+  IncrementalMapper::Options custom_mapper_options = options.Mapper();
+  custom_mapper_options.init_max_forward_motion = 1.0;
+  custom_mapper_options.init_min_tri_angle = 0.0;
+
+  mapper->EstimateInitialGlobalPoseGraph(custom_mapper_options, pgo_options);
 }
 
 void ExtractColors(const std::string& image_path, const image_t image_id,
