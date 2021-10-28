@@ -101,7 +101,7 @@ struct ImageReaderOptions {
   // Read pose prior from CSV files. (Yaw, Pitch Roll, Latitude, Longitude,
   // Depth). If CSV file is provided, it should have the same filename with the
   // corresponding image name.
-  bool read_pose_prior_from_csv = false;
+  bool read_pose_prior_from_csv = true;
 
   // Whether to normalize the tvec priors by subtracting the first tvec prior.
   // (For data like GPS, this helps to remove big numbers).

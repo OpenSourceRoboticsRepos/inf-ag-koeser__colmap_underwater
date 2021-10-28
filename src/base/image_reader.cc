@@ -319,7 +319,10 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
                         std::find(csv_header_values.begin(),
                                   csv_header_values.end(), "roll"));
 
-      // TODO check if existent
+      bool read_yaw_pitch_roll = true;
+      if(iter_yaw == iter_pitch && iter_pitch == iter_roll) {
+        read_yaw_pitch_roll = false;
+      }
 
       getline(fileStream, csv);
 
@@ -328,10 +331,13 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       auto latitude = atof(csv_values.at(iter_lat).c_str());
       auto longitude = atof(csv_values.at(iter_long).c_str());
       auto depth = atof(csv_values.at(iter_depth).c_str());
-      auto yaw = atof(csv_values.at(iter_yaw).c_str());
-      auto pitch = atof(csv_values.at(iter_pitch).c_str());
-      auto roll = atof(csv_values.at(iter_roll).c_str());
+      double yaw, pitch, roll;
+      if(read_yaw_pitch_roll) {
+        yaw = atof(csv_values.at(iter_yaw).c_str());
+        pitch = atof(csv_values.at(iter_pitch).c_str());
+        roll = atof(csv_values.at(iter_roll).c_str());
 
+      }
       Eigen::Vector3d position_prior;
 
 #ifdef GDAL_ENABLED
@@ -377,7 +383,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // If apply camera-odometry transformation?
       bool apply_camera_odometry_transform =
           options_.transform_camera_to_odometry.empty() ? false : true;
-      if (!apply_camera_odometry_transform) {
+      if (!apply_camera_odometry_transform && read_yaw_pitch_roll) {
         const Eigen::Vector4d qvec_odometry_to_world =
             RotationMatrixToQuaternion(R_odometry_to_world);
         Eigen::Vector4d qvec_prior;
