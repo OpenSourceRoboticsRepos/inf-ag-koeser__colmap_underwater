@@ -962,6 +962,42 @@ void IncrementalMapper::ComputeClosestSvpCamerasFromReconstruction() {
   bundle_adjuster_closest_svp.Solve(reconstruction_);
 }
 
+bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
+    const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
+  CHECK_NOTNULL(reconstruction_);
+
+  const size_t num_images = database_cache_->NumImages();
+
+  CHECK_GE(num_images, 2) << "At least two images are needed "
+                             "for global pose graph optimization";
+
+  // Initialize all camera poses as pose priors.
+  for (const auto& image_iter : reconstruction_->Images()) {
+    Image& image = reconstruction_->Image(image_iter.first);
+    image.SetQvec(image.QvecPrior());
+    image.SetTvec(image.TvecPrior());
+  }
+
+  // Configure global pose graph optimization.
+  PoseGraphOptimizationConfig pgo_config =
+      ConfigureGlobalPoseGraph(options, pgo_options);
+
+  // Run pose graph optimization.
+  PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
+  if (!pose_graph_optimizer.Solve(reconstruction_)) {
+    return false;
+  }
+
+  // Update QvecPriors and TvecPriors.
+  for (const auto& image_iter : reconstruction_->Images()) {
+    Image& image = reconstruction_->Image(image_iter.first);
+    image.SetQvecPrior(image.Qvec());
+    image.SetTvecPrior(image.Tvec());
+  }
+
+  return true;
+}
+
 std::vector<image_t> IncrementalMapper::FindFirstInitialImage(
     const Options& options) const {
   // Struct to hold meta-data for ranking images.
@@ -1428,6 +1464,106 @@ class Camera IncrementalMapper::GetClosestSvpCameraModelMinMaxDistance(
     target_camera.SetParams(non_svp_camera.Params());
   }
   return target_camera;
+}
+
+PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
+    const Options& options, const PoseGraphOptimizationOptions& pgo_options) {
+  PoseGraphOptimizationConfig pgo_configs;
+  CHECK_NOTNULL(reconstruction_);
+  CHECK(options.Check());
+  CHECK_GE(reconstruction_->NumImagePairs(), 1)
+      << "At least 1 image pair is needed for global pose graph optimization";
+
+  std::cout << "Adding vertex constraints to pose graph:" << std::endl;
+  // Add pose graph vertex constraints.
+  size_t counter = 0;
+  for (const auto& image : reconstruction_->Images()) {
+    counter++;
+    if (counter % 100 == 0) {
+      std::cout << StringPrintf("Image [%d / %d]", counter,
+                                reconstruction_->NumImages())
+                << std::endl;
+    }
+
+    PoseGraphVertexConstraint constraint;
+    constraint.image_id = image.first;
+    constraint.qvec = image.second.QvecPrior();
+    constraint.tvec = image.second.TvecPrior();
+    constraint.information.setIdentity();
+    // Set vertex constrinat information weights
+    constraint.information(0, 0) = 10000;
+    constraint.information(1, 1) = 10000;
+    constraint.information(2, 2) = 10000;
+    constraint.information(3, 3) = 10000 * 4;
+    constraint.information(4, 4) = 10000 * 4;
+    constraint.information(5, 5) = 10000 * 4;
+    pgo_configs.AddVertexConstraint(constraint);
+  }
+
+  // Add pose graph edge constraints.
+  // Estimate two-view geometry from current initial image pair.
+  std::cout << "Adding edge constraints to pose graph:" << std::endl;
+  const size_t num_image_pairs = reconstruction_->NumImagePairs();
+  prev_init_image_pair_id_ = kInvalidImagePairId;
+  prev_init_two_view_geometry_ = TwoViewGeometry();
+  counter = 0;
+  for (const auto& image_pair : reconstruction_->ImagePairs()) {
+    counter++;
+    if (counter % 100 == 0) {
+      std::cout << StringPrintf("Image pair [%d / %d]", counter,
+                                num_image_pairs)
+                << std::endl;
+    }
+    image_t image_id1, image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+    if (EstimateInitialTwoViewGeometry(options, image_id1, image_id2)) {
+      PoseGraphEdgeConstraint constraint;
+      constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
+      constraint.image_id1 = image_id1;
+      constraint.image_id2 = image_id2;
+
+      constraint.qvec12 = prev_init_two_view_geometry_.qvec;
+      constraint.tvec12 = prev_init_two_view_geometry_.tvec;
+      constraint.information.setIdentity();
+      constraint.information(0, 0) = 10000;
+      constraint.information(1, 1) = 10000;
+      constraint.information(2, 2) = 10000;
+      constraint.information(3, 3) = 10000 * 4;
+      constraint.information(4, 4) = 10000 * 4;
+      constraint.information(5, 5) = 10000 * 4;
+      pgo_configs.AddEdgeConstraint(constraint);
+      reconstruction_->AddImagePairForPoseGraph(image_pair);
+    }
+
+    // Add relative pose edge constraint.
+    // PoseGraphEdgeConstraint constraint_pose_prior;
+    // constraint_pose_prior.type = PoseGraphEdgeConstraint::POSE_PRIOR;
+    // constraint_pose_prior.image_id1 = image_id1;
+    // constraint_pose_prior.image_id2 = image_id2;
+
+    // const Image& image1 = reconstruction_->Image(image_id1);
+    // const Image& image2 = reconstruction_->Image(image_id2);
+
+    // ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
+    //                     image2.QvecPrior(), image2.TvecPrior(),
+    //                     &constraint_pose_prior.qvec12,
+    //                     &constraint_pose_prior.tvec12);
+    // constraint_pose_prior.information.setIdentity();
+    // constraint_pose_prior.information(0, 0) = 10000;
+    // constraint_pose_prior.information(1, 1) = 10000;
+    // constraint_pose_prior.information(2, 2) = 10000;
+    // constraint_pose_prior.information(3, 3) = 10000 * 4;
+    // constraint_pose_prior.information(4, 4) = 10000 * 4;
+    // constraint_pose_prior.information(5, 5) = 10000 * 4;
+    // pgo_configs.AddEdgeConstraint(constraint_pose_prior);
+  }
+
+  // Set init_two_view_geometry back to empty.
+  prev_init_image_pair_id_ = kInvalidImagePairId;
+  prev_init_two_view_geometry_ = TwoViewGeometry();
+
+  return pgo_configs;
 }
 
 }  // namespace colmap

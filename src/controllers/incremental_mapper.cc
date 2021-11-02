@@ -130,6 +130,28 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
   FilterImages(options, mapper);
 }
 
+void EstimateInitialGlobalPoseGraph(const IncrementalMapperOptions& options,
+                                    IncrementalMapper* mapper) {
+  PrintHeading1("Estimate initial global pose graph");
+
+  PoseGraphOptimizationOptions pgo_options =
+      options.GlobalPoseGraphOptimization();
+
+  // Use stricter convergence criteria for initial global pose graph
+  // optimization.
+  pgo_options.solver_options.function_tolerance /= 10;
+  pgo_options.solver_options.gradient_tolerance /= 10;
+  pgo_options.solver_options.parameter_tolerance /= 10;
+  pgo_options.solver_options.max_num_iterations = 200;
+  pgo_options.solver_options.max_linear_solver_iterations = 200;
+
+  IncrementalMapper::Options custom_mapper_options = options.Mapper();
+  custom_mapper_options.init_max_forward_motion = 1.0;
+  custom_mapper_options.init_min_tri_angle = 0.0;
+
+  mapper->EstimateInitialGlobalPoseGraph(custom_mapper_options, pgo_options);
+}
+
 void ExtractColors(const std::string& image_path, const image_t image_id,
                    Reconstruction* reconstruction) {
   if (!reconstruction->ExtractColorsForImage(image_id, image_path)) {
@@ -280,6 +302,25 @@ IncrementalMapperOptions::ParallelGlobalBundleAdjustment() const {
   options.num_threads = num_threads;
   options.min_num_residuals_for_multi_threading =
       ba_min_num_residuals_for_multi_threading;
+  return options;
+}
+
+PoseGraphOptimizationOptions
+IncrementalMapperOptions::GlobalPoseGraphOptimization() const {
+  PoseGraphOptimizationOptions options;
+  // Re-use some of the Bundle Adjustment options.
+  options.solver_options.function_tolerance = ba_global_function_tolerance;
+  options.solver_options.gradient_tolerance = 1.0;
+  options.solver_options.parameter_tolerance = 0.0;
+  options.solver_options.max_num_iterations = ba_global_max_num_iterations;
+  options.solver_options.minimizer_progress_to_stdout = true;
+  options.solver_options.num_threads = num_threads;
+#if CERES_VERSION_MAJOR < 2
+  options.solver_options.num_linear_solver_threads = num_threads;
+#endif  // CERES_VERSION_MAJOR
+  options.print_summary = true;
+  options.loss_function_type =
+      PoseGraphOptimizationOptions::LossFunctionType::TRIVIAL;
   return options;
 }
 
@@ -436,6 +477,8 @@ void IncrementalMapperController::Reconstruct(
 
     mapper.BeginReconstruction(&reconstruction);
 
+    // EstimateInitialGlobalPoseGraph(*options_, &mapper);
+
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {
       reconstruction.SetEnableNonSvpCameraModel(
@@ -580,7 +623,6 @@ void IncrementalMapperController::Reconstruct(
                   options_->ba_global_points_ratio * ba_prev_num_points ||
               reconstruction.NumPoints3D() >=
                   options_->ba_global_points_freq + ba_prev_num_points) {
-
             IterativeGlobalRefinement(*options_, &mapper);
             ba_prev_num_points = reconstruction.NumPoints3D();
             ba_prev_num_reg_images = reconstruction.NumRegImages();

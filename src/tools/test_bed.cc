@@ -32,35 +32,24 @@
 
 #include <Eigen/Dense>
 
-#include "base/pose.h"
-#include <glog/logging.h>
-#include "util/logging.h"
-#include "util/math.h"
-#include "util/misc.h"
+#include <unordered_set>
 
-#ifdef GDAL_ENABLED
-#include "util/geo_conversion.h"
-#endif
-
-using namespace colmap;
 
 int main(int argc, char** argv) {
-  InitializeGlog(argv);
-  PrintHeading1("Test bed");
-
-  Eigen::Vector4d qvec(0.525322, 0.0, 0.0, -0.8509035);
-
-  Eigen::Matrix3d R = QuaternionToRotationMatrix(NormalizeQuaternion(qvec));
-
-  const double det = R.determinant();
-
-  std::cout << "det: " << det << std::endl;
-
-  CHECK_NEAR(det, 1.0, 1e-6);
-
-
   
+  std::unordered_set<int> test_set = {1, 2, 3};
 
-
+  while (!test_set.empty())
+  {
+    int item = *test_set.begin();
+    std::cout << "Current item: " << item << " all items: ";
+    for(const int& it: test_set){
+      std::cout << it << " ";
+    }
+    std::cout << std::endl;
+    test_set.erase(item);
+  }
+  
+  return 0;
 
 }

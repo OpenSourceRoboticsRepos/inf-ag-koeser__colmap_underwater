@@ -36,6 +36,7 @@
 #include "base/database_cache.h"
 #include "base/reconstruction.h"
 #include "optim/bundle_adjustment.h"
+#include "optim/pose_graph_optimization.h"
 #include "sfm/incremental_triangulator.h"
 #include "util/alignment.h"
 
@@ -264,6 +265,9 @@ class IncrementalMapper {
   // ComputeClosestSvpCameraMinMaxDistance)
   void ComputeClosestSvpCamerasFromReconstruction();
 
+  bool EstimateInitialGlobalPoseGraph(
+      const Options& options, const PoseGraphOptimizationOptions& pgo_options);
+
  private:
   // Find seed images for incremental reconstruction. Suitable seed images have
   // a large number of correspondences and have camera calibration priors. The
@@ -301,6 +305,10 @@ class IncrementalMapper {
   class Camera GetClosestSvpCameraModelMinMaxDistance(
       const class Camera& non_svp_camera, const double min_working_distance,
       const double max_working_distance) const;
+
+  // Configure global pose graph optimization.
+  PoseGraphOptimizationConfig ConfigureGlobalPoseGraph(
+      const Options& options, const PoseGraphOptimizationOptions& pgo_options);
 
   // Class that holds all necessary data from database in memory.
   const DatabaseCache* database_cache_;

@@ -143,15 +143,16 @@ struct IncrementalMapperOptions {
   bool ba_use_pose_center_prior = false;
 
   // Pose center prior weight when using pose center prior constraint.
-  double ba_pose_center_prior_weight_x = 1.0;
-  double ba_pose_center_prior_weight_y = 1.0;
-  double ba_pose_center_prior_weight_z = 1.0;
+  double ba_pose_center_prior_weight_x = 100.0;
+  double ba_pose_center_prior_weight_y = 100.0;
+  double ba_pose_center_prior_weight_z = 100.0;
 
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;
   BundleAdjustmentOptions LocalBundleAdjustment() const;
   BundleAdjustmentOptions GlobalBundleAdjustment() const;
   ParallelBundleAdjuster::Options ParallelGlobalBundleAdjustment() const;
+  PoseGraphOptimizationOptions GlobalPoseGraphOptimization() const;
 
   bool Check() const;
 
