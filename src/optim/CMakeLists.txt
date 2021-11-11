@@ -39,6 +39,7 @@ COLMAP_ADD_SOURCES(
     random_sampler.h random_sampler.cc
     sprt.h sprt.cc
     support_measurement.h support_measurement.cc
+    pose_graph_optimization.h pose_graph_optimization.cc
 )
 
 COLMAP_ADD_TEST(bundle_adjustment_test bundle_adjustment_test.cc)

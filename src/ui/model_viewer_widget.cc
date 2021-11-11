@@ -47,6 +47,8 @@ const Eigen::Vector4f kSelectedPosePriorImageFrameColor(0.0f, 0.0f, 1.0f, 1.0f);
 const Eigen::Vector4f kMovieGrabberImagePlaneColor(0.0f, 1.0f, 1.0f, 0.6f);
 const Eigen::Vector4f kMovieGrabberImageFrameColor(0.0f, 0.8f, 0.8f, 1.0f);
 
+const Eigen::Vector4d kImageConnectionPoseGraphColor(0.0f, 0.9f, 0.0f, 1.0f);
+
 const Eigen::Vector4f kGridColor(0.2f, 0.2f, 0.2f, 0.6f);
 const Eigen::Vector4f kXAxisColor(0.9f, 0.0f, 0.0f, 0.5f);
 const Eigen::Vector4f kYAxisColor(0.0f, 0.9f, 0.0f, 0.5f);
@@ -370,6 +372,9 @@ void ModelViewerWidget::paintGL() {
   image_triangle_painter_.Render(pmv_matrix);
   image_connection_painter_.Render(pmv_matrix, width(), height(), 1);
 
+  // Image connections for pose graph
+  image_connection_pose_graph_painter_.Render(pmv_matrix, width(), height(), 1);
+
   // Pose priors
   pose_prior_image_line_painter_.Render(pmv_matrix, width(), height(), 1);
   pose_prior_image_triangle_painter_.Render(pmv_matrix);
@@ -394,6 +399,7 @@ void ModelViewerWidget::ReloadReconstruction() {
   cameras = reconstruction->Cameras();
   points3D = reconstruction->Points3D();
   reg_image_ids = reconstruction->RegImageIds();
+  image_pair_stats_for_pose_graph = reconstruction->ImagePairsForPoseGraph();
 
   images.clear();
   for (const image_t image_id : reg_image_ids) {
@@ -412,6 +418,7 @@ void ModelViewerWidget::ClearReconstruction() {
   images.clear();
   points3D.clear();
   reg_image_ids.clear();
+  image_pair_stats_for_pose_graph.clear();
   reconstruction = nullptr;
   Upload();
 }
@@ -554,9 +561,7 @@ void ModelViewerWidget::ChangeCameraSize(const float delta) {
   image_size_ = std::max(kMinImageSize, std::min(kMaxImageSize, image_size_));
   UploadImageData();
   UploadMovieGrabberData();
-  if (options_->render->render_pose_priors) {
-    UploadPosePriorData();
-  }
+  UploadPosePriorData();
   update();
 }
 
@@ -586,9 +591,7 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   // Upload data in selection mode (one color per object).
   UploadImageData(true);
   UploadPointData(true);
-  if (options_->render->render_pose_priors) {
-    UploadPosePriorData(true);
-  }
+  UploadPosePriorData(true);
 
   // Render in selection mode, with larger points to improve selection accuracy.
   const QMatrix4x4 pmv_matrix = projection_matrix_ * model_view_matrix_;
@@ -644,9 +647,8 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   UploadImageData();
   UploadPointConnectionData();
   UploadImageConnectionData();
-  if (options_->render->render_pose_priors) {
-    UploadPosePriorData();
-  }
+  UploadImageConnectionPoseGraphData();
+  UploadPosePriorData();
 
   update();
 }
@@ -709,9 +711,7 @@ void ModelViewerWidget::SetPointSize(const float point_size) {
 void ModelViewerWidget::SetImageSize(const float image_size) {
   image_size_ = image_size;
   UploadImageData();
-  if (options_->render->render_pose_priors) {
-    UploadPosePriorData();
-  }
+  UploadPosePriorData();
 }
 
 void ModelViewerWidget::SetBackgroundColor(const float r, const float g,
@@ -784,6 +784,8 @@ void ModelViewerWidget::SetupPainters() {
   image_triangle_painter_.Setup();
   image_connection_painter_.Setup();
 
+  image_connection_pose_graph_painter_.Setup();
+
   pose_prior_image_line_painter_.Setup();
   pose_prior_image_triangle_painter_.Setup();
 
@@ -813,9 +815,8 @@ void ModelViewerWidget::Upload() {
   UploadMovieGrabberData();
   UploadPointConnectionData();
   UploadImageConnectionData();
-  if (options_->render->render_pose_priors) {
-    UploadPosePriorData();
-  }
+  UploadImageConnectionPoseGraphData();
+  UploadPosePriorData();
 
   update();
 }
@@ -1165,7 +1166,8 @@ void ModelViewerWidget::UploadPosePriorData(const bool selection_mode) {
     const Image& image = images[image_id];
     const Camera& camera = cameras[image.CameraId()];
 
-    if (!image.HasQvecPrior() || !image.HasTvecPrior()) {
+    if (!options_->render->render_pose_priors || !image.HasQvecPrior() ||
+        !image.HasTvecPrior()) {
       continue;
     }
 
@@ -1195,6 +1197,50 @@ void ModelViewerWidget::UploadPosePriorData(const bool selection_mode) {
 
   pose_prior_image_line_painter_.Upload(line_data);
   pose_prior_image_triangle_painter_.Upload(triangle_data);
+}
+
+void ModelViewerWidget::UploadImageConnectionPoseGraphData() {
+  makeCurrent();
+
+  std::vector<LinePainter::Data> line_data;
+
+  if (options_->render->image_connections_pose_graph) {
+    for (const auto& image_pair : image_pair_stats_for_pose_graph) {
+      image_t image_id1, image_id2;
+      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+      if (images.find(image_id1) == images.end() ||
+          images.find(image_id2) == images.end()) {
+        // Images are not registered.
+        continue;
+      }
+
+      const Image& image1 = images.at(image_id1);
+      const Image& image2 = images.at(image_id2);
+
+      const Eigen::Vector3f proj_center1 =
+          image1.ProjectionCenter().cast<float>();
+      const Eigen::Vector3f proj_center2 =
+          image2.ProjectionCenter().cast<float>();
+
+      LinePainter::Data line;
+      line.point1 = PointPainter::Data(
+          proj_center1(0), proj_center1(1), proj_center1(2),
+          kImageConnectionPoseGraphColor(0), kImageConnectionPoseGraphColor(1),
+          kImageConnectionPoseGraphColor(2), 0.8f);
+
+      line.point2 = PointPainter::Data(
+          proj_center2(0), proj_center2(1), proj_center2(2),
+          kImageConnectionPoseGraphColor(0), kImageConnectionPoseGraphColor(1),
+          kImageConnectionPoseGraphColor(2), 0.8f);
+      line_data.push_back(line);
+    }
+
+    image_connection_pose_graph_painter_.Upload(line_data);
+  } else {  // Disabled, so upload empty data
+    image_connection_pose_graph_painter_.Upload(line_data);
+    return;
+  }
 }
 
 void ModelViewerWidget::ComposeProjectionMatrix() {

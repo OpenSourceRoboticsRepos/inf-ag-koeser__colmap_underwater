@@ -163,6 +163,7 @@ void BuildPoseGraphOptimizationProblem(const VectorOfConstraints& constraints,
     MapOfPoses::iterator pose_end_iter = poses->find(constraint.id_end);
     CHECK(pose_end_iter != poses->end());
 
+    std::cout << "edge information matrix: \n" << constraint.information << std::endl;
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         constraint.information.llt().matrixL();
 

@@ -58,6 +58,9 @@ struct RenderOptions {
   // Whether to visualize image connections.
   bool image_connections = false;
 
+  // Whether to visualize image connections for pose graph.
+  bool image_connections_pose_graph = false;
+
   // Whether to visualize pose prior data.
   bool render_pose_priors = true;
 

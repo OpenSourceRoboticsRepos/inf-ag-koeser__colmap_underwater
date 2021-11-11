@@ -161,6 +161,8 @@ RenderOptionsWidget::RenderOptionsWidget(QWidget* parent,
   AddSpacer();
 
   AddOptionBool(&options->render->image_connections, "Image connections");
+  AddOptionBool(&options->render->image_connections_pose_graph,
+                "Image connection pose graph");
   AddOptionBool(&options->render->render_pose_priors, "Render Pose Priors");
 
   AddSpacer();

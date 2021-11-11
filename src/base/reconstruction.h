@@ -106,7 +106,8 @@ class Reconstruction {
       CamerasClosestSvp() const;
   inline const std::unordered_map<image_pair_t, ImagePairStat>& ImagePairs()
       const;
-
+  inline const std::unordered_map<image_pair_t, ImagePairStat>&
+  ImagePairsForPoseGraph() const;
   // Get mutable to all closest svp cameras.
   inline EIGEN_STL_UMAP(camera_t, class Camera) & CamerasClosestSvp();
 
@@ -156,6 +157,9 @@ class Reconstruction {
 
   // Add observation to existing 3D point.
   void AddObservation(const point3D_t point3D_id, const TrackElement& track_el);
+
+  // Add image pair for pose graph.
+  void AddImagePairForPoseGraph(const std::pair<image_pair_t, ImagePairStat>& image_pair);
 
   // Merge two 3D points and return new identifier of new 3D point.
   // The location of the merged 3D point is a weighted average of the two
@@ -449,6 +453,10 @@ class Reconstruction {
 
   std::unordered_map<image_pair_t, ImagePairStat> image_pair_stats_;
 
+  // Image pairs that were actually used for pose graph.
+  std::unordered_map<image_pair_t, ImagePairStat>
+      image_pair_stats_for_pose_graph_;
+
   // { image_id, ... } where `images_.at(image_id).registered == true`.
   std::vector<image_t> reg_image_ids_;
 
@@ -557,6 +565,11 @@ const EIGEN_STL_UMAP(point3D_t, Point3D) & Reconstruction::Points3D() const {
 const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
 Reconstruction::ImagePairs() const {
   return image_pair_stats_;
+}
+
+const std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>&
+Reconstruction::ImagePairsForPoseGraph() const {
+  return image_pair_stats_for_pose_graph_;
 }
 
 EIGEN_STL_UMAP(camera_t, class Camera) & Reconstruction::CamerasClosestSvp() {

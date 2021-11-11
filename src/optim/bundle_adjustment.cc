@@ -489,20 +489,35 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
   // Add pose center prior constraints to problem. (If pose center prior
   // constraint is enabled).
   if (options_.use_pose_center_prior && (!constant_pose)) {
-    const Eigen::Vector3d pose_center_prior_weight(
-        options_.pose_center_prior_weight_x,
-        options_.pose_center_prior_weight_y,
-        options_.pose_center_prior_weight_z);
-    const Eigen::Vector3d tvec_prior =
-        image.HasQvecPrior()
-            ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
-            : image.TvecPrior();
+    // const Eigen::Vector3d pose_center_prior_weight(
+    //     options_.pose_center_prior_weight_x,
+    //     options_.pose_center_prior_weight_y,
+    //     options_.pose_center_prior_weight_z);
+    // const Eigen::Vector3d tvec_prior =
+    //     image.HasQvecPrior()
+    //         ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
+    //         : image.TvecPrior();
 
+    // ceres::CostFunction* cost_function =
+    //     PoseCenterConstraintCostFunction::Create(tvec_prior,
+    //                                              pose_center_prior_weight);
+    // const double pose_center_robust_fitting_error =
+    //     config_.PoseCenterRobustFittingError();
+    // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
+    Eigen::Matrix<double, 6, 6> information =
+        Eigen::Matrix<double, 6, 6>::Identity();
+    information(0, 0) = 100;
+    information(1, 1) = 100;
+    information(2, 2) = 100;
+    information(3, 3) = 100 * 4;
+    information(4, 4) = 100 * 4;
+    information(5, 5) = 100 * 4;
+    const Eigen::Matrix<double, 6, 6> sqrt_information =
+        information.llt().matrixL();
     ceres::CostFunction* cost_function =
-        PoseCenterConstraintCostFunction::Create(tvec_prior,
-                                                 pose_center_prior_weight);
-    const double pose_center_robust_fitting_error =
-        config_.PoseCenterRobustFittingError();
+        PosePriorConstraintCostFunction::Create(
+            image.QvecPrior(), image.TvecPrior(), sqrt_information);
+
     problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
   }
 
