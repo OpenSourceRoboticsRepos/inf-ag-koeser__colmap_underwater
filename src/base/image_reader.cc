@@ -179,9 +179,9 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   //////////////////////////////////////////////////////////////////////////////
 
   if (mask && !options_.mask_path.empty()) {
-    const std::string mask_path =
-        JoinPaths(options_.mask_path,
-                  GetRelativePath(options_.image_path, image_path) + ".png");
+    const std::string mask_path = "/data2/200_SO242/mask_10/20150816_043007_IMG_19683.jpg.png";
+//        JoinPaths(options_.mask_path,
+//                  GetRelativePath(options_.image_path, image_path) + ".png");
     if (ExistsFile(mask_path) && !mask->Read(mask_path, false)) {
       // NOTE: Maybe introduce a separate error type MASK_ERROR?
       return Status::BITMAP_ERROR;
