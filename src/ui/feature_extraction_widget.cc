@@ -453,11 +453,15 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
 
     // PARAMS
     camera.Params().clear();
+    camera_params_text_->clear();
     const int num_params = CameraModelNumParams(camera.ModelId());
     for (size_t i = 0; i < num_params; i++) {
       std::getline(line_stream, item, ' ');
       camera.Params().push_back(std::stold(item));
-      camera_params_text_->setText(camera_params_text_->text() + QString::fromStdString(item) + " ");
+      camera_params_text_->setText(camera_params_text_->text() + QString::fromStdString(item));
+      if(i<num_params-1) {
+        camera_params_text_->setText(camera_params_text_->text() + ", ");
+      }
     }
 
     CHECK(camera.VerifyParams());
@@ -482,7 +486,6 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
 
     }
   }
-  // TODO set correc item in cbx and fill lineedit
 }
 
 
