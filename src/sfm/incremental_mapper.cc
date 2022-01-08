@@ -318,6 +318,8 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
 
     image2.Qvec() = qvec_world_to_camera2;
     image2.Tvec() = tvec_world_to_camera2;
+    // image2.Qvec() = image2.QvecPrior();
+    // image2.Tvec() = image2.TvecPrior();
 
   } else {
     image1.Qvec() = ComposeIdentityQuaternion();
@@ -644,14 +646,12 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(local_bundle[0]);
       ba_config.SetConstantTvec(image_id, {0});
     } else if (local_bundle.size() > 1) {
-      if (!ba_options.use_pose_center_prior) {
-        const image_t image_id1 = local_bundle[local_bundle.size() - 1];
-        const image_t image_id2 = local_bundle[local_bundle.size() - 2];
-        ba_config.SetConstantPose(image_id1);
-        if (!options.fix_existing_images ||
-            !existing_image_ids_.count(image_id2)) {
-          ba_config.SetConstantTvec(image_id2, {0});
-        }
+      const image_t image_id1 = local_bundle[local_bundle.size() - 1];
+      const image_t image_id2 = local_bundle[local_bundle.size() - 2];
+      ba_config.SetConstantPose(image_id1);
+      if (!options.fix_existing_images ||
+          !existing_image_ids_.count(image_id2)) {
+        ba_config.SetConstantTvec(image_id2, {0});
       }
     }
 
