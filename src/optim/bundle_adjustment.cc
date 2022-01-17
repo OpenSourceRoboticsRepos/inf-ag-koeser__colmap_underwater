@@ -509,9 +509,9 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     information(0, 0) = 1000;
     information(1, 1) = 1000;
     information(2, 2) = 1000;
-    information(3, 3) = 4000;
-    information(4, 4) = 4000;
-    information(5, 5) = 4000;
+    information(3, 3) = 1000;
+    information(4, 4) = 1000;
+    information(5, 5) = 1000;
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         information.llt().matrixL();
     ceres::CostFunction* cost_function =

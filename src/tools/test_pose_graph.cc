@@ -42,8 +42,6 @@ int main(int argc, char* argv[]) {
   PrintHeading2("Initializing pose graph");
   for (const auto& image_iter : reconstruction.Images()) {
     Image& image = reconstruction.Image(image_iter.first);
-    image.SetQvec(image.QvecPrior());
-    image.SetTvec(image.TvecPrior());
     image.SetRegistered(true);
   }
 

@@ -1491,12 +1491,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.tvec = image.second.TvecPrior();
     constraint.information.setIdentity();
     // Set vertex constrinat information weights
-    constraint.information(0, 0) = 10000;
-    constraint.information(1, 1) = 10000;
-    constraint.information(2, 2) = 10000;
-    constraint.information(3, 3) = 10000 * 4;
-    constraint.information(4, 4) = 10000 * 4;
-    constraint.information(5, 5) = 10000 * 4;
+    constraint.information(0, 0) = 15000;
+    constraint.information(1, 1) = 15000;
+    constraint.information(2, 2) = 15000;
+    constraint.information(3, 3) = 15000;
+    constraint.information(4, 4) = 15000;
+    constraint.information(5, 5) = 15000;
     pgo_configs.AddVertexConstraint(constraint);
   }
 
@@ -1506,6 +1506,7 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   const size_t num_image_pairs = reconstruction_->NumImagePairs();
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
+
   counter = 0;
   for (const auto& image_pair : reconstruction_->ImagePairs()) {
     counter++;
@@ -1526,37 +1527,15 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.qvec12 = prev_init_two_view_geometry_.qvec;
       constraint.tvec12 = prev_init_two_view_geometry_.tvec;
       constraint.information.setIdentity();
-      constraint.information(0, 0) = 10000;
-      constraint.information(1, 1) = 10000;
-      constraint.information(2, 2) = 10000;
-      constraint.information(3, 3) = 10000 * 4;
-      constraint.information(4, 4) = 10000 * 4;
-      constraint.information(5, 5) = 10000 * 4;
+      constraint.information(0, 0) = 1e-5;
+      constraint.information(1, 1) = 1e-5;
+      constraint.information(2, 2) = 1e-5;
+      constraint.information(3, 3) = 1e-5;
+      constraint.information(4, 4) = 1e-5;
+      constraint.information(5, 5) = 1e-5;
       pgo_configs.AddEdgeConstraint(constraint);
       reconstruction_->AddImagePairForPoseGraph(image_pair);
     }
-
-    // Add relative pose edge constraint.
-    // PoseGraphEdgeConstraint constraint_pose_prior;
-    // constraint_pose_prior.type = PoseGraphEdgeConstraint::POSE_PRIOR;
-    // constraint_pose_prior.image_id1 = image_id1;
-    // constraint_pose_prior.image_id2 = image_id2;
-
-    // const Image& image1 = reconstruction_->Image(image_id1);
-    // const Image& image2 = reconstruction_->Image(image_id2);
-
-    // ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
-    //                     image2.QvecPrior(), image2.TvecPrior(),
-    //                     &constraint_pose_prior.qvec12,
-    //                     &constraint_pose_prior.tvec12);
-    // constraint_pose_prior.information.setIdentity();
-    // constraint_pose_prior.information(0, 0) = 10000;
-    // constraint_pose_prior.information(1, 1) = 10000;
-    // constraint_pose_prior.information(2, 2) = 10000;
-    // constraint_pose_prior.information(3, 3) = 10000 * 4;
-    // constraint_pose_prior.information(4, 4) = 10000 * 4;
-    // constraint_pose_prior.information(5, 5) = 10000 * 4;
-    // pgo_configs.AddEdgeConstraint(constraint_pose_prior);
   }
 
   // Set init_two_view_geometry back to empty.

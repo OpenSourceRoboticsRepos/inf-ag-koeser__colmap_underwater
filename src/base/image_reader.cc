@@ -340,23 +340,23 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // image->TvecPrior(0) = UTM_northing (utm.y)
       // image->TvecPrior(1) = UTM_easting (utm.x)
       // image->TvecPrior(2) = depth or (AVERAGE_WATER_DEPTH - altitude)
-      // GeoConversion geo_conversion;  // todo set zone
-      // int utm_zone = geo_conversion.ComputeUTMZone(longitude);
-      // geo_conversion.SetUTMZone(utm_zone);
-      // auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude,
-      // depth);
+      GeoConversion geo_conversion;  // todo set zone
+      int utm_zone = geo_conversion.ComputeUTMZone(longitude);
+      geo_conversion.SetUTMZone(utm_zone);
+      auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
 
-      // position_prior[0] = position_utm.y();
-      // position_prior[1] = position_utm.x();
-      // position_prior[2] = position_utm.z();
-      // mshe debug: no UTM conversion
+      tvec_prior_o2w[0] = position_utm.y();
+      tvec_prior_o2w[1] = position_utm.x();
+      tvec_prior_o2w[2] = position_utm.z();
+      // (mshe Debug): direct set tvec prior as the latitude, longitude and
+      // depth
+      // tvec_prior_o2w[0] = latitude;
+      // tvec_prior_o2w[1] = longitude;
+      // tvec_prior_o2w[2] = depth;
+#else
       tvec_prior_o2w[0] = latitude;
       tvec_prior_o2w[1] = longitude;
       tvec_prior_o2w[2] = depth;
-#else
-      position_prior[0] = latitude;
-      position_prior[1] = longitude;
-      position_prior[2] = depth;
 #endif
 
       if (options_.normalize_tvec_priors) {
