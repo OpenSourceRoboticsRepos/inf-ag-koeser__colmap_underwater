@@ -41,6 +41,17 @@
 
 namespace colmap {
 
+// Compute the 6-DoF absolute difference between pose1 and pose2.
+// The error has 6 dimensions as the following:
+// [ translation residuals];
+// [ orientation (3x1) reisduals]
+//
+// ref pose_graph_3d from Ceres-Solver:
+// http://ceres-solver.org/nnls_tutorial.html#other-examples
+template <typename T>
+void ComputePose6DoFError(const T* const qvec1, const T* const tvec1,
+                          const T* const qvec2, const T* const tvec2, T* error);
+
 // Standard bundle adjustment cost function for variable
 // camera pose and calibration and point parameters.
 template <typename CameraModel>
@@ -944,59 +955,57 @@ class BundleAdjustmentNonSvpCameraConstantPoint3DCostFunctionPointRayDistance {
   const double point3D_z_;
 };
 
-// Cost function for SfM camera center to GPS pose center minimization
-class PoseCenterConstraintCostFunction {
+// Cost function for minimizing the absolute difference between the camera
+// projection center and the tvec prior.
+class ProjectionCenterCostFunction {
  public:
-  PoseCenterConstraintCostFunction(const Eigen::Vector3d& pose_center,
-                                   const Eigen::Vector3d& weight)
-      : pose_center_x_(pose_center(0)),
-        pose_center_y_(pose_center(1)),
-        pose_center_z_(pose_center(2)),
+  ProjectionCenterCostFunction(const Eigen::Vector3d& projection_center,
+                               const Eigen::Vector3d& weight)
+      : projection_center_x_(projection_center(0)),
+        projection_center_y_(projection_center(1)),
+        projection_center_z_(projection_center(2)),
         weight_x_(weight(0)),
         weight_y_(weight(1)),
         weight_z_(weight(2)) {}
 
-  static ceres::CostFunction* Create(const Eigen::Vector3d& pose_center,
+  static ceres::CostFunction* Create(const Eigen::Vector3d& projection_center,
                                      const Eigen::Vector3d& weight) {
-    return (new ceres::AutoDiffCostFunction<PoseCenterConstraintCostFunction, 3,
-                                            4, 3>(
-        new PoseCenterConstraintCostFunction(pose_center, weight)));
+    return (
+        new ceres::AutoDiffCostFunction<ProjectionCenterCostFunction, 3, 4, 3>(
+            new ProjectionCenterCostFunction(projection_center, weight)));
   }
 
   template <typename T>
   bool operator()(const T* const qvec, const T* const tvec,
                   T* residuals) const {
-    const T qvec_camera_to_world[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
-    T tvec_negative[3];
-    tvec_negative[0] = T(-1.0) * tvec[0];
-    tvec_negative[1] = T(-1.0) * tvec[1];
-    tvec_negative[2] = T(-1.0) * tvec[2];
-    T tvec_camera_to_world[3];
-    ceres::UnitQuaternionRotatePoint(qvec_camera_to_world, tvec_negative,
-                                     tvec_camera_to_world);
     // R, t
     // C = -R.T * t
+    const T qvec_c2w[4] = {qvec[0], -qvec[1], -qvec[2], -qvec[3]};
+    T tvec_c2w[3];
+    ceres::UnitQuaternionRotatePoint(qvec_c2w, tvec, tvec_c2w);
+    tvec_c2w[0] = T(-1.0) * tvec_c2w[0];
+    tvec_c2w[1] = T(-1.0) * tvec_c2w[1];
+    tvec_c2w[2] = T(-1.0) * tvec_c2w[2];
 
-    residuals[0] = T(weight_x_) * (tvec_camera_to_world[0] - T(pose_center_x_));
-    residuals[1] = T(weight_y_) * (tvec_camera_to_world[1] - T(pose_center_y_));
-    residuals[2] = T(weight_z_) * (tvec_camera_to_world[2] - T(pose_center_z_));
-    // residual = C - TvecPrior()
+    residuals[0] = T(weight_x_) * (tvec_c2w[0] - T(projection_center_x_));
+    residuals[1] = T(weight_y_) * (tvec_c2w[1] - T(projection_center_y_));
+    residuals[2] = T(weight_z_) * (tvec_c2w[2] - T(projection_center_z_));
     return true;
   }
 
  private:
-  const double pose_center_x_;
-  const double pose_center_y_;
-  const double pose_center_z_;
+  const double projection_center_x_;
+  const double projection_center_y_;
+  const double projection_center_z_;
   const double weight_x_;
   const double weight_y_;
   const double weight_z_;
 };
 
-// Cost function for absolute pose prior constraint.
-class PosePriorConstraintCostFunction {
+// Cost function for the absolute difference of a pose with 6-DoF.
+class AbsolutePose6DoFCostFunction {
  public:
-  PosePriorConstraintCostFunction(
+  AbsolutePose6DoFCostFunction(
       const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
       const Eigen::Matrix<double, 6, 6>& sqrt_information)
       : qw_(qvec(0)),
@@ -1010,32 +1019,20 @@ class PosePriorConstraintCostFunction {
   static ceres::CostFunction* Create(
       const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
       const Eigen::Matrix<double, 6, 6>& sqrt_information) {
-    return new ceres::AutoDiffCostFunction<PosePriorConstraintCostFunction, 6,
-                                           4, 3>(
-        new PosePriorConstraintCostFunction(qvec, tvec, sqrt_information));
+    return new ceres::AutoDiffCostFunction<AbsolutePose6DoFCostFunction, 6, 4,
+                                           3>(
+        new AbsolutePose6DoFCostFunction(qvec, tvec, sqrt_information));
   }
 
   template <typename T>
   bool operator()(const T* const qvec, const T* const tvec,
                   T* residuals) const {
-    const T inv_qvec[4] = {qvec[0], T(-1.0) * qvec[1], T(-1.0) * qvec[2],
-                           T(-1.0) * qvec[3]};
-    T qvec_measured[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
-
-    T qvec_residuals[4];
-    ceres::QuaternionProduct(inv_qvec, qvec_measured, qvec_residuals);
-    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
-    residuals_map[0] = tvec[0] - T(tx_);
-    residuals_map[1] = tvec[1] - T(ty_);
-    residuals_map[2] = tvec[2] - T(tz_);
-    residuals_map[3] = T(2.0) * qvec_residuals[1];
-    residuals_map[4] = T(2.0) * qvec_residuals[2];
-    residuals_map[5] = T(2.0) * qvec_residuals[3];
+    const T qvec_ref[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+    const T tvec_ref[3] = {T(tx_), T(ty_), T(tz_)};
 
     // Compute the residuals.
-    // [translation residuals]
-    // [orientation (3x1) residuals]
-
+    ComputePose6DoFError(qvec, tvec, qvec_ref, tvec_ref, residuals);
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
     // Scale the residuals by the measurement uncertainty.
     residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
 
@@ -1053,89 +1050,12 @@ class PosePriorConstraintCostFunction {
   const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
 
-// Cost function for pose graph 6-DoF optimization
+// Cost function for relative pose with 6-DoF.
 //
 // @param qvec12, tvec12    Transformation from pose 1 to pose 2
-class PoseGraph6DoFCostFunction {
+class RelativePose6DoFCostFunction {
  public:
-  PoseGraph6DoFCostFunction(const Eigen::Vector4d& qvec12,
-                            const Eigen::Vector3d& tvec12,
-                            const Eigen::Matrix<double, 6, 6>& sqrt_information)
-      : qw_(qvec12(0)),
-        qx_(qvec12(1)),
-        qy_(qvec12(2)),
-        qz_(qvec12(3)),
-        tx_(tvec12(0)),
-        ty_(tvec12(1)),
-        tz_(tvec12(2)),
-        sqrt_information_(sqrt_information) {}
-
-  static ceres::CostFunction* Create(
-      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
-      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
-    return new ceres::AutoDiffCostFunction<PoseGraph6DoFCostFunction, 6, 4, 3,
-                                           4, 3>(
-        new PoseGraph6DoFCostFunction(qvec12, tvec12, sqrt_information));
-  }
-
-  template <typename T>
-  bool operator()(const T* const qvec1, const T* const tvec1,
-                  const T* const qvec2, const T* const tvec2,
-                  T* residuals) const {
-    // Compute estimated relative pose from pose 1 to pose 2.
-    const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
-                            T(-1.0) * qvec1[3]};
-    T qvec12_estimate[4];
-    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12_estimate);
-
-    T tvec12_estimate[3];
-    ceres::UnitQuaternionRotatePoint(qvec12_estimate, tvec1, tvec12_estimate);
-
-    tvec12_estimate[0] = tvec2[0] - tvec12_estimate[0];
-    tvec12_estimate[1] = tvec2[1] - tvec12_estimate[1];
-    tvec12_estimate[2] = tvec2[2] - tvec12_estimate[2];
-
-    // Compute the residuals.
-    // [ translation residuals];
-    // [ orientation (3x1) reisduals]
-
-    // Compute the error between the two orientation estimates.
-    const T inv_qvec12[4] = {T(qw_), T(-qx_), T(-qy_), T(-qz_)};
-    T qvec12_residuals[4];
-
-    ceres::QuaternionProduct(inv_qvec12, qvec12_estimate, qvec12_residuals);
-
-    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
-    residuals_map[0] = tvec12_estimate[0] - T(tx_);
-    residuals_map[1] = tvec12_estimate[1] - T(ty_);
-    residuals_map[2] = tvec12_estimate[2] - T(tz_);
-    residuals_map[3] = T(2.0) * qvec12_residuals[1];
-    residuals_map[4] = T(2.0) * qvec12_residuals[2];
-    residuals_map[5] = T(2.0) * qvec12_residuals[3];
-
-    // Scale the residuals by the measurement uncertainty.
-    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
-
-    return true;
-  }
-
- private:
-  const double qw_;
-  const double qx_;
-  const double qy_;
-  const double qz_;
-  const double tx_;
-  const double ty_;
-  const double tz_;
-  const Eigen::Matrix<double, 6, 6> sqrt_information_;
-};
-
-// Cost function for pose graph optimization using two-view geometry constraint
-//
-// @param qvec12, tvec12    Transformation from pose 1 to pose 2
-class PoseGraphTwoViewGeometryConstraint {
- public:
-  PoseGraphTwoViewGeometryConstraint(
+  RelativePose6DoFCostFunction(
       const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
       const Eigen::Matrix<double, 6, 6>& sqrt_information)
       : qw_(qvec12(0)),
@@ -1150,10 +1070,9 @@ class PoseGraphTwoViewGeometryConstraint {
   static ceres::CostFunction* Create(
       const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
       const Eigen::Matrix<double, 6, 6>& sqrt_information) {
-    return new ceres::AutoDiffCostFunction<PoseGraphTwoViewGeometryConstraint,
-                                           6, 4, 3, 4, 3>(
-        new PoseGraphTwoViewGeometryConstraint(qvec12, tvec12,
-                                               sqrt_information));
+    return new ceres::AutoDiffCostFunction<RelativePose6DoFCostFunction, 6, 4,
+                                           3, 4, 3>(
+        new RelativePose6DoFCostFunction(qvec12, tvec12, sqrt_information));
   }
 
   template <typename T>
@@ -1163,42 +1082,20 @@ class PoseGraphTwoViewGeometryConstraint {
     // Compute estimated relative pose from pose 1 to pose 2.
     const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
                             T(-1.0) * qvec1[3]};
-    T qvec12_estimate[4];
-    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12_estimate);
+    T qvec12[4];
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+    T tvec12[3];
+    ceres::UnitQuaternionRotatePoint(qvec12, tvec1, tvec12);
+    tvec12[0] = tvec2[0] - tvec12[0];
+    tvec12[1] = tvec2[1] - tvec12[1];
+    tvec12[2] = tvec2[2] - tvec12[2];
 
-    T tvec12_estimate[3];
-    ceres::UnitQuaternionRotatePoint(qvec12_estimate, tvec1, tvec12_estimate);
-
-    tvec12_estimate[0] = tvec2[0] - tvec12_estimate[0];
-    tvec12_estimate[1] = tvec2[1] - tvec12_estimate[1];
-    tvec12_estimate[2] = tvec2[2] - tvec12_estimate[2];
-
-    const T norm = ceres::sqrt(tvec12_estimate[0] * tvec12_estimate[0] +
-                               tvec12_estimate[1] * tvec12_estimate[1] +
-                               tvec12_estimate[2] * tvec12_estimate[2]);
-
-    const T tvec12_estimate_normalize[3] = {tvec12_estimate[0] / norm,
-                                            tvec12_estimate[1] / norm,
-                                            tvec12_estimate[2] / norm};
+    const T qvec12_ref[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+    const T tvec12_ref[3] = {T(tx_), T(ty_), T(tz_)};
 
     // Compute the residuals.
-    // [ translation direction residual];
-    // [ orientation (3x1) reisduals]
-
-    // Compute the error between the two orientation estimates.
-    const T inv_qvec12[4] = {T(qw_), T(-qx_), T(-qy_), T(-qz_)};
-    T qvec12_residuals[4];
-
-    ceres::QuaternionProduct(inv_qvec12, qvec12_estimate, qvec12_residuals);
-
+    ComputePose6DoFError(qvec12, tvec12, qvec12_ref, tvec12_ref, residuals);
     Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
-    residuals_map[0] = tvec12_estimate_normalize[0] - T(tx_);
-    residuals_map[1] = tvec12_estimate_normalize[1] - T(ty_);
-    residuals_map[2] = tvec12_estimate_normalize[2] - T(tz_);
-    residuals_map[3] = T(2.0) * qvec12_residuals[1];
-    residuals_map[4] = T(2.0) * qvec12_residuals[2];
-    residuals_map[5] = T(2.0) * qvec12_residuals[3];
-
     // Scale the residuals by the measurement uncertainty.
     residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
 
@@ -1215,6 +1112,104 @@ class PoseGraphTwoViewGeometryConstraint {
   const double tz_;
   const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
+
+// Cost function for relative pose with 5-DoF using the two-view geometry.
+//
+// @param qvec12, tvec12    Transformation from pose 1 to pose 2
+class RelativePose5DoFCostFunction {
+ public:
+  RelativePose5DoFCostFunction(
+      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information)
+      : qw_(qvec12(0)),
+        qx_(qvec12(1)),
+        qy_(qvec12(2)),
+        qz_(qvec12(3)),
+        tx_(tvec12(0)),
+        ty_(tvec12(1)),
+        tz_(tvec12(2)),
+        sqrt_information_(sqrt_information) {}
+
+  static ceres::CostFunction* Create(
+      const Eigen::Vector4d& qvec12, const Eigen::Vector3d& tvec12,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<RelativePose5DoFCostFunction, 6, 4,
+                                           3, 4, 3>(
+        new RelativePose5DoFCostFunction(qvec12, tvec12, sqrt_information));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec1, const T* const tvec1,
+                  const T* const qvec2, const T* const tvec2,
+                  T* residuals) const {
+    // Compute estimated relative pose from pose 1 to pose 2.
+    const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                            T(-1.0) * qvec1[3]};
+    T qvec12[4];
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+    T tvec12[3];
+    ceres::UnitQuaternionRotatePoint(qvec12, tvec1, tvec12);
+    tvec12[0] = tvec2[0] - tvec12[0];
+    tvec12[1] = tvec2[1] - tvec12[1];
+    tvec12[2] = tvec2[2] - tvec12[2];
+
+    const T norm = ceres::sqrt(tvec12[0] * tvec12[0] + tvec12[1] * tvec12[1] +
+                               tvec12[2] * tvec12[2]);
+    tvec12[0] = tvec12[0] / norm;
+    tvec12[1] = tvec12[1] / norm;
+    tvec12[2] = tvec12[2] / norm;
+
+    const T qvec12_ref[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+    const T tvec12_ref[3] = {T(tx_), T(ty_), T(tz_)};
+
+    // Compute the residuals.
+    ComputePose6DoFError(qvec12, tvec12, qvec12_ref, tvec12_ref, residuals);
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
+
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
+  const Eigen::Matrix<double, 6, 6> sqrt_information_;
+};
+
+////////////////////////////////////////////////////////////////////////////////
+// Implementation
+////////////////////////////////////////////////////////////////////////////////
+
+template <typename T>
+void ComputePose6DoFError(const T* const qvec1, const T* const tvec1,
+                          const T* const qvec2, const T* const tvec2,
+                          T error[6]) {
+  // Compute relative transformation from 1 to 2.
+  const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                          T(-1.0) * qvec1[3]};
+  T qvec12[4];
+  ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+  T tvec12[3];
+  ceres::UnitQuaternionRotatePoint(qvec12, tvec1, tvec12);
+  tvec12[0] = tvec2[0] - tvec12[0];
+  tvec12[1] = tvec2[1] - tvec12[1];
+  tvec12[2] = tvec2[2] - tvec12[2];
+
+  // [ translation residuals];
+  // [ orientation (3x1) reisduals]
+  error[0] = tvec12[0];
+  error[1] = tvec12[1];
+  error[2] = tvec12[2];
+  error[3] = T(2.0) * qvec12[1];
+  error[4] = T(2.0) * qvec12[2];
+  error[5] = T(2.0) * qvec12[3];
+}
 
 }  // namespace colmap
 

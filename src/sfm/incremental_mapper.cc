@@ -982,6 +982,8 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   PoseGraphOptimizationConfig pgo_config =
       ConfigureGlobalPoseGraph(options, pgo_options);
 
+  //pgo_config.SetConstantPose(1);
+
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
   if (!pose_graph_optimizer.Solve(reconstruction_)) {
@@ -1491,12 +1493,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.tvec = image.second.TvecPrior();
     constraint.information.setIdentity();
     // Set vertex constrinat information weights
-    constraint.information(0, 0) = 15000;
-    constraint.information(1, 1) = 15000;
-    constraint.information(2, 2) = 15000;
-    constraint.information(3, 3) = 15000;
-    constraint.information(4, 4) = 15000;
-    constraint.information(5, 5) = 15000;
+    constraint.information(0, 0) = 1000;
+    constraint.information(1, 1) = 1000;
+    constraint.information(2, 2) = 1000;
+    constraint.information(3, 3) = 1000;
+    constraint.information(4, 4) = 1000;
+    constraint.information(5, 5) = 1000;
     pgo_configs.AddVertexConstraint(constraint);
   }
 
@@ -1527,12 +1529,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.qvec12 = prev_init_two_view_geometry_.qvec;
       constraint.tvec12 = prev_init_two_view_geometry_.tvec;
       constraint.information.setIdentity();
-      constraint.information(0, 0) = 1e-5;
-      constraint.information(1, 1) = 1e-5;
-      constraint.information(2, 2) = 1e-5;
-      constraint.information(3, 3) = 1e-5;
-      constraint.information(4, 4) = 1e-5;
-      constraint.information(5, 5) = 1e-5;
+      constraint.information(0, 0) = 100;
+      constraint.information(1, 1) = 100;
+      constraint.information(2, 2) = 100;
+      constraint.information(3, 3) = 100;
+      constraint.information(4, 4) = 100;
+      constraint.information(5, 5) = 100;
       pgo_configs.AddEdgeConstraint(constraint);
       reconstruction_->AddImagePairForPoseGraph(image_pair);
     }

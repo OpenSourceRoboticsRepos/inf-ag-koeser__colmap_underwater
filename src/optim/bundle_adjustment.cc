@@ -499,8 +499,8 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     //         : image.TvecPrior();
 
     // ceres::CostFunction* cost_function =
-    //     PoseCenterConstraintCostFunction::Create(tvec_prior,
-    //                                              pose_center_prior_weight);
+    // ProjectionCenterCostFunction::Create(
+    //     tvec_prior, pose_center_prior_weight);
     // const double pose_center_robust_fitting_error =
     //     config_.PoseCenterRobustFittingError();
     // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
@@ -515,7 +515,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         information.llt().matrixL();
     ceres::CostFunction* cost_function =
-        PosePriorConstraintCostFunction::Create(
+        AbsolutePose6DoFCostFunction::Create(
             image.QvecPrior(), image.TvecPrior(), sqrt_information);
 
     problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);

@@ -80,7 +80,7 @@ struct BundleAdjustmentOptions {
   // Whether to use pose center prior (requires GPS data and GDAL).
   bool use_pose_center_prior = false;
 
-  // Pose center prior weight when using pose center prior constraint.
+  // Projection center weight when using projection center prior constraint.
   double pose_center_prior_weight_x = 1.0;
   double pose_center_prior_weight_y = 1.0;
   double pose_center_prior_weight_z = 1.0;

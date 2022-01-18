@@ -225,11 +225,11 @@ void PoseGraphOptimizer::AddEdgeConstraintToProblem(
   ceres::CostFunction* cost_function = nullptr;
   switch (constraint.type) {
     case PoseGraphEdgeConstraint::POSE_PRIOR:
-      cost_function = PoseGraph6DoFCostFunction::Create(
+      cost_function = RelativePose6DoFCostFunction::Create(
           constraint.qvec12, constraint.tvec12, sqrt_information);
       break;
     case PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY:
-      cost_function = PoseGraphTwoViewGeometryConstraint::Create(
+      cost_function = RelativePose5DoFCostFunction::Create(
           constraint.qvec12, constraint.tvec12, sqrt_information);
       break;
   }
@@ -269,7 +269,7 @@ void PoseGraphOptimizer::AddVertexConstraintToProblem(
   const Eigen::Matrix<double, 6, 6> sqrt_information =
       constraint.information.llt().matrixL();
 
-  ceres::CostFunction* cost_function = PosePriorConstraintCostFunction::Create(
+  ceres::CostFunction* cost_function = AbsolutePose6DoFCostFunction::Create(
       image.QvecPrior(), image.TvecPrior(), sqrt_information);
   problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
                              tvec_data);

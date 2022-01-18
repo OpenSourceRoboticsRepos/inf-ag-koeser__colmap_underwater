@@ -408,11 +408,11 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
         Eigen::Vector4d qvec_prior_c2w;
         Eigen::Vector3d tvec_prior_c2w;
 
-        const Eigen::Vector4d qvec_prior_odometry_to_world =
+        const Eigen::Vector4d qvec_prior_o2w =
             RotationMatrixToQuaternion(R_o2w);
 
-        ConcatenatePoses(qvec_c2o, tvec_c2o, qvec_prior_odometry_to_world,
-                         tvec_prior_o2w, &qvec_prior_c2w, &tvec_prior_c2w);
+        ConcatenatePoses(qvec_c2o, tvec_c2o, qvec_prior_o2w, tvec_prior_o2w,
+                         &qvec_prior_c2w, &tvec_prior_c2w);
 
         Eigen::Vector4d qvec_prior_w2c;
         Eigen::Vector3d tvec_prior_w2c;
