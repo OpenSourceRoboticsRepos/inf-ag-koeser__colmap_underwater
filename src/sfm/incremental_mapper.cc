@@ -1493,12 +1493,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.tvec = image.second.TvecPrior();
     constraint.information.setIdentity();
     // Set vertex constrinat information weights
-    constraint.information(0, 0) = 1000;
-    constraint.information(1, 1) = 1000;
-    constraint.information(2, 2) = 1000;
-    constraint.information(3, 3) = 1000;
-    constraint.information(4, 4) = 1000;
-    constraint.information(5, 5) = 1000;
+    constraint.information(0, 0) = 1e-5;
+    constraint.information(1, 1) = 1e-5;
+    constraint.information(2, 2) = 1e-5;
+    constraint.information(3, 3) = 1e-5;
+    constraint.information(4, 4) = 1e-5;
+    constraint.information(5, 5) = 1e-5;
     pgo_configs.AddVertexConstraint(constraint);
   }
 
