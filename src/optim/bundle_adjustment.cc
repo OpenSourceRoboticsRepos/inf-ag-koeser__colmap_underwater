@@ -506,12 +506,12 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
     Eigen::Matrix<double, 6, 6> information =
         Eigen::Matrix<double, 6, 6>::Identity();
-    information(0, 0) = 1000;
-    information(1, 1) = 1000;
-    information(2, 2) = 1000;
-    information(3, 3) = 1000;
-    information(4, 4) = 1000;
-    information(5, 5) = 1000;
+    information(0, 0) = 40000;
+    information(1, 1) = 40000;
+    information(2, 2) = 40000;
+    information(3, 3) = 40000;
+    information(4, 4) = 40000;
+    information(5, 5) = 40000;
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         information.llt().matrixL();
     ceres::CostFunction* cost_function =
