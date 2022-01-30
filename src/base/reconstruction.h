@@ -468,11 +468,7 @@ class Reconstruction {
 
   // Whether to use Non-SVP camera model.
   bool non_svp_camera_model_usage_status_ = false;
-
-  // Global pose center prior reference image id.
-  // This is used for normalizing the pose center priors if UTM coordinate
-  // system is used.
-  image_t global_pose_center_prior_ref_image_id_;
+  
 };
 
 ////////////////////////////////////////////////////////////////////////////////
