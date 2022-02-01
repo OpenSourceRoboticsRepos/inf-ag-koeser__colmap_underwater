@@ -309,8 +309,17 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
                           image2.QvecPrior(), image2.TvecPrior());
     const double scale = baseline.norm();
     // Set Qvec and Tvec of image 1 directly to the pose prior.
-    image1.Qvec() = image1.QvecPrior();
-    image1.Tvec() = image1.TvecPrior();
+    if (reconstruction_->ApplyTransformCameraToPrior()) {
+      Eigen::Vector4d qvec_p2c;
+      Eigen::Vector3d tvec_p2c;
+      InvertPose(reconstruction_->QvecCameraToPrior(),
+                 reconstruction_->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+      ConcatenatePoses(image1.QvecPrior(), image1.TvecPrior(), qvec_p2c,
+                       tvec_p2c, &image1.Qvec(), &image1.Tvec());
+    } else {
+      image1.Qvec() = image1.QvecPrior();
+      image1.Tvec() = image1.TvecPrior();
+    }
 
     Eigen::Vector4d qvec_world_to_camera2;
     Eigen::Vector3d tvec_world_to_camera2;
@@ -325,9 +334,7 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
 
     image2.Qvec() = qvec_world_to_camera2;
     image2.Tvec() = tvec_world_to_camera2;
-    // image2.Qvec() = image2.QvecPrior();
-    // image2.Tvec() = image2.TvecPrior();
-
+    
   } else {
     image1.Qvec() = ComposeIdentityQuaternion();
     image1.Tvec() = Eigen::Vector3d(0, 0, 0);

@@ -1050,6 +1050,70 @@ class AbsolutePose6DoFCostFunction {
   const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
 
+// Cost function for the absolute difference of a pose with 6-DoF.
+// This cost function also enables optimizing the relative transform between the
+// current estimated pose and the target pose.
+class AbsolutePose6DoFWithRelTransformCostFunction {
+ public:
+  AbsolutePose6DoFWithRelTransformCostFunction(
+      const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information)
+      : qw_(qvec(0)),
+        qx_(qvec(1)),
+        qy_(qvec(2)),
+        qz_(qvec(3)),
+        tx_(tvec(0)),
+        ty_(tvec(1)),
+        tz_(tvec(2)),
+        sqrt_information_(sqrt_information) {}
+  static ceres::CostFunction* Create(
+      const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
+      const Eigen::Matrix<double, 6, 6>& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<
+        AbsolutePose6DoFWithRelTransformCostFunction, 6, 4, 3, 4, 3>(
+        new AbsolutePose6DoFWithRelTransformCostFunction(qvec, tvec,
+                                                         sqrt_information));
+  }
+
+  // Note: rel_qvec and rel_tvec satisify the following relation:
+  // target_pose = relative_pose * current_pose
+  template <typename T>
+  bool operator()(const T* const qvec, const T* const tvec,
+                  const T* const rel_qvec, const T* rel_tvec,
+                  T* residuals) const {
+    const T qvec_ref[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+    const T tvec_ref[3] = {T(tx_), T(ty_), T(tz_)};
+
+    T qvec_target[4];
+    T tvec_target[3];
+
+    ceres::QuaternionProduct(rel_qvec, qvec, qvec_target);
+    ceres::UnitQuaternionRotatePoint(rel_qvec, tvec, tvec_target);
+    tvec_target[0] += rel_tvec[0];
+    tvec_target[1] += rel_tvec[1];
+    tvec_target[2] += rel_tvec[2];
+
+    // Compute the residuals between the target pose and the reference pose.
+    ComputePose6DoFError(qvec_target, tvec_target, qvec_ref, tvec_ref,
+                         residuals);
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
+
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const double tx_;
+  const double ty_;
+  const double tz_;
+  const Eigen::Matrix<double, 6, 6> sqrt_information_;
+};
+
 // Cost function for relative pose with 6-DoF.
 //
 // @param qvec12, tvec12    Transformation from pose 1 to pose 2
