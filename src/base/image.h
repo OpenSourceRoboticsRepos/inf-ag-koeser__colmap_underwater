@@ -118,6 +118,7 @@ class Image {
   inline void SetQvec(const Eigen::Vector4d& qvec);
 
   // Quaternion prior, e.g. given by EXIF gyroscope tag.
+  // Note: the prior coordinate frame is not necessarily aligned with the camera coordinate frame.
   inline const Eigen::Vector4d& QvecPrior() const;
   inline Eigen::Vector4d& QvecPrior();
   inline double QvecPrior(const size_t idx) const;
@@ -230,6 +231,7 @@ class Image {
   Eigen::Vector3d tvec_;
 
   // The pose prior of the image, e.g. extracted from EXIF tags.
+  // Note: the prior coordinate frame is not necessarily aligned with the camera coordinate frame.
   Eigen::Vector4d qvec_prior_;
   Eigen::Vector3d tvec_prior_;
 

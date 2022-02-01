@@ -122,6 +122,22 @@ class Reconstruction {
   inline void SetNonSvpCameraModelUsageStatus(const bool status);
   inline bool NonSvpCameraModelUsageStatus() const;
 
+  inline void SetApplyTransformCameraToPrior(const bool mode);
+  inline bool ApplyTransformCameraToPrior() const;
+  // Access quaternion vector as (qw, qx, qy, qz) specifying the rotation of
+  // from the pose which is defined as the transformation from the camera frame
+  // to the prior frame.
+  inline const Eigen::Vector4d& QvecCameraToPrior() const;
+  inline Eigen::Vector4d& QvecCameraToPrior();
+  inline void SetQvecCameraToPrior(const Eigen::Vector4d& qvec);
+
+  // Access translation vector as (tx, ty, tz) specifying the translation of the
+  // pose which defined as the transformation from the camera frame to the prior
+  // frame.
+  inline const Eigen::Vector3d& TvecCameraToPrior() const;
+  inline Eigen::Vector3d& TvecCameraToPrior();
+  inline void SetTvecCameraToPrior(const Eigen::Vector3d& tvec);
+
   // Check whether specific object exists.
   inline bool ExistsCamera(const camera_t camera_id) const;
   inline bool ExistsImage(const image_t image_id) const;
@@ -159,7 +175,8 @@ class Reconstruction {
   void AddObservation(const point3D_t point3D_id, const TrackElement& track_el);
 
   // Add image pair for pose graph.
-  void AddImagePairForPoseGraph(const std::pair<image_pair_t, ImagePairStat>& image_pair);
+  void AddImagePairForPoseGraph(
+      const std::pair<image_pair_t, ImagePairStat>& image_pair);
 
   // Merge two 3D points and return new identifier of new 3D point.
   // The location of the merged 3D point is a weighted average of the two
@@ -468,7 +485,14 @@ class Reconstruction {
 
   // Whether to use Non-SVP camera model.
   bool non_svp_camera_model_usage_status_ = false;
-  
+
+  // Whether to apply a transformation between the camera coordinate frame and
+  // the prior coordinate frame.
+  bool apply_transform_camera_to_prior_ = false;
+
+  // The transformation from the camera frame to the prior coordinate frame.
+  Eigen::Vector4d qvec_camera_to_prior_ = Eigen::Vector4d(1.0, 0.0, 0.0, 0.0);
+  Eigen::Vector3d tvec_camera_to_prior_ = Eigen::Vector3d(0.0, 0.0, 0.0);
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -592,6 +616,38 @@ void Reconstruction::SetNonSvpCameraModelUsageStatus(const bool status) {
 bool Reconstruction::NonSvpCameraModelUsageStatus() const {
   return non_svp_camera_model_usage_status_;
 };
+
+void Reconstruction::SetApplyTransformCameraToPrior(const bool mode) {
+  apply_transform_camera_to_prior_ = mode;
+}
+
+bool Reconstruction::ApplyTransformCameraToPrior() const {
+  return apply_transform_camera_to_prior_;
+}
+
+const Eigen::Vector4d& Reconstruction::QvecCameraToPrior() const {
+  return qvec_camera_to_prior_;
+}
+
+Eigen::Vector4d& Reconstruction::QvecCameraToPrior() {
+  return qvec_camera_to_prior_;
+}
+
+void Reconstruction::SetQvecCameraToPrior(const Eigen::Vector4d& qvec) {
+  qvec_camera_to_prior_ = qvec;
+}
+
+const Eigen::Vector3d& Reconstruction::TvecCameraToPrior() const {
+  return tvec_camera_to_prior_;
+}
+
+Eigen::Vector3d& Reconstruction::TvecCameraToPrior() {
+  return tvec_camera_to_prior_;
+}
+
+void Reconstruction::SetTvecCameraToPrior(const Eigen::Vector3d& tvec) {
+  tvec_camera_to_prior_ = tvec;
+}
 
 bool Reconstruction::ExistsCamera(const camera_t camera_id) const {
   return cameras_.find(camera_id) != cameras_.end();

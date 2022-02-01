@@ -129,7 +129,7 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
 
   FilterImages(options, mapper);
 }
- 
+
 void EstimateInitialGlobalPoseGraph(const IncrementalMapperOptions& options,
                                     IncrementalMapper* mapper) {
   PrintHeading1("Estimate initial global pose graph");
@@ -215,6 +215,7 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   options.abs_pose_refine_extra_params = ba_refine_extra_params;
   options.enable_non_svp_camera_model = enable_non_svp_camera_model;
   options.use_pose_center_prior = ba_use_pose_center_prior;
+  options.transform_camera_to_prior = transform_camera_to_prior;
 
   options.min_focal_length_ratio = min_focal_length_ratio;
   options.max_focal_length_ratio = max_focal_length_ratio;
@@ -351,6 +352,13 @@ bool IncrementalMapperOptions::Check() const {
     CHECK_OPTION_GE(ba_pose_center_prior_weight_x, 0.0);
     CHECK_OPTION_GE(ba_pose_center_prior_weight_y, 0.0);
     CHECK_OPTION_GE(ba_pose_center_prior_weight_z, 0.0);
+
+    if (!transform_camera_to_prior.empty()) {
+      const std::vector<double> params =
+          CSVToVector<double>(transform_camera_to_prior);
+      CHECK_OPTION_EQ(params.size(), 7);
+    }
+
 #ifndef GDAL_ENABLED
     std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
                  "constraint in bundle adjustment, please enable GDAL in CMake"
@@ -477,7 +485,24 @@ void IncrementalMapperController::Reconstruct(
 
     mapper.BeginReconstruction(&reconstruction);
 
-    //EstimateInitialGlobalPoseGraph(*options_, &mapper);
+    // Set whether to apply transformation from the camera frame to the prior
+    // frame.
+    bool apply_transform_camera_to_prior =
+        !init_mapper_options.transform_camera_to_prior.empty();
+    reconstruction.SetApplyTransformCameraToPrior(
+        apply_transform_camera_to_prior);
+    if (apply_transform_camera_to_prior) {
+      const std::vector<double> transform_params =
+          CSVToVector<double>(init_mapper_options.transform_camera_to_prior);
+      const Eigen::Vector4d qvec_c2p(transform_params[0], transform_params[1],
+                                     transform_params[2], transform_params[3]);
+      const Eigen::Vector3d tvec_c2p(transform_params[4], transform_params[5],
+                                     transform_params[6]);
+      reconstruction.SetQvecCameraToPrior(qvec_c2p.normalized());
+      reconstruction.SetTvecCameraToPrior(tvec_c2p.normalized());
+    }
+
+    // EstimateInitialGlobalPoseGraph(*options_, &mapper);
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {

@@ -97,6 +97,13 @@ bool IncrementalMapper::Options::Check() const {
   CHECK_OPTION_GE(filter_max_reproj_error, 0.0);
   CHECK_OPTION_GE(filter_min_tri_angle, 0.0);
   CHECK_OPTION_GE(max_reg_trials, 1);
+
+  if (!transform_camera_to_prior.empty()) {
+    const std::vector<double> params =
+        CSVToVector<double>(transform_camera_to_prior);
+    CHECK_OPTION_EQ(params.size(), 7);
+  }
+
   return true;
 }
 
@@ -982,7 +989,7 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   PoseGraphOptimizationConfig pgo_config =
       ConfigureGlobalPoseGraph(options, pgo_options);
 
-  //pgo_config.SetConstantPose(1);
+  // pgo_config.SetConstantPose(1);
 
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
