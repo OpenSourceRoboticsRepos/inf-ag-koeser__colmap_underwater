@@ -492,7 +492,7 @@ class Reconstruction {
 
   // The transformation from the camera frame to the prior coordinate frame.
   Eigen::Vector4d qvec_camera_to_prior_ = Eigen::Vector4d(1.0, 0.0, 0.0, 0.0);
-  Eigen::Vector3d tvec_camera_to_prior_ = Eigen::Vector3d(0.0, 0.0, 0.0);
+  Eigen::Vector3d tvec_camera_to_prior_ = Eigen::Vector3d::Zero();
 };
 
 ////////////////////////////////////////////////////////////////////////////////
