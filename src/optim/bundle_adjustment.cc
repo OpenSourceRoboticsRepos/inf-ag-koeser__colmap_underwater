@@ -360,6 +360,7 @@ void BundleAdjuster::SetUp(Reconstruction* reconstruction,
 
   ParameterizeCameras(reconstruction);
   ParameterizePoints(reconstruction);
+  ParameterizeCameraToPriorTransformation(reconstruction);
 }
 
 void BundleAdjuster::TearDown(Reconstruction*) {

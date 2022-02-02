@@ -502,9 +502,6 @@ void IncrementalMapperController::Reconstruct(
                                      transform_params[6]);
       reconstruction.SetQvecCameraToPrior(qvec_c2p.normalized());
       reconstruction.SetTvecCameraToPrior(tvec_c2p);
-
-      reconstruction.SetOptimizeTransformCameraToPrior(
-          init_mapper_options.optimize_transform_camera_to_prior);
     }
 
     // EstimateInitialGlobalPoseGraph(*options_, &mapper);
@@ -615,6 +612,14 @@ void IncrementalMapperController::Reconstruct(
         reconstruction.SetNonSvpCameraModelUsageStatus(true);
       } else {
         reconstruction.SetNonSvpCameraModelUsageStatus(false);
+      }
+
+      if (apply_transform_camera_to_prior &&
+          init_mapper_options.optimize_transform_camera_to_prior &&
+          reconstruction.NumRegImages() >= 30) {
+        reconstruction.SetOptimizeTransformCameraToPrior(true);
+      } else {
+        reconstruction.SetOptimizeTransformCameraToPrior(false);
       }
 
       reg_next_success = false;
