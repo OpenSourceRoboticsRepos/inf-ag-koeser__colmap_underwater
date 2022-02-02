@@ -334,7 +334,7 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
 
     image2.Qvec() = qvec_world_to_camera2;
     image2.Tvec() = tvec_world_to_camera2;
-    
+
   } else {
     image1.Qvec() = ComposeIdentityQuaternion();
     image1.Tvec() = Eigen::Vector3d(0, 0, 0);
@@ -788,7 +788,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
   if (!options.use_pose_center_prior && !non_svp_camera_model_usage_status) {
     reconstruction_->Normalize();
   }
-
+  std::cout << "DEBUG: Camera-to-prior transformation, Qvec: " << reconstruction_->QvecCameraToPrior().transpose() << " . Tvec: " << reconstruction_->TvecCameraToPrior().transpose() << std::endl; 
   return true;
 }
 

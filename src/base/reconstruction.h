@@ -124,6 +124,10 @@ class Reconstruction {
 
   inline void SetApplyTransformCameraToPrior(const bool mode);
   inline bool ApplyTransformCameraToPrior() const;
+
+  inline void SetOptimizeTransformCameraToPrior(const bool mode);
+  inline bool OptimizeTransformCameraToPrior() const;
+
   // Access quaternion vector as (qw, qx, qy, qz) specifying the rotation of
   // from the pose which is defined as the transformation from the camera frame
   // to the prior frame.
@@ -490,6 +494,10 @@ class Reconstruction {
   // the prior coordinate frame.
   bool apply_transform_camera_to_prior_ = false;
 
+  // Whether to optimize the camera to prior transformation during bundle
+  // adjustment.
+  bool optimize_transform_camera_to_prior_ = false;
+
   // The transformation from the camera frame to the prior coordinate frame.
   Eigen::Vector4d qvec_camera_to_prior_ = Eigen::Vector4d(1.0, 0.0, 0.0, 0.0);
   Eigen::Vector3d tvec_camera_to_prior_ = Eigen::Vector3d::Zero();
@@ -623,6 +631,14 @@ void Reconstruction::SetApplyTransformCameraToPrior(const bool mode) {
 
 bool Reconstruction::ApplyTransformCameraToPrior() const {
   return apply_transform_camera_to_prior_;
+}
+
+void Reconstruction::SetOptimizeTransformCameraToPrior(const bool mode) {
+  optimize_transform_camera_to_prior_ = mode;
+}
+
+bool Reconstruction::OptimizeTransformCameraToPrior() const {
+  return optimize_transform_camera_to_prior_;
 }
 
 const Eigen::Vector4d& Reconstruction::QvecCameraToPrior() const {

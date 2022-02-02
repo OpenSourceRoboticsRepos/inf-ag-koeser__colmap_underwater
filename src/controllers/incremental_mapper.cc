@@ -216,6 +216,8 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   options.enable_non_svp_camera_model = enable_non_svp_camera_model;
   options.use_pose_center_prior = ba_use_pose_center_prior;
   options.transform_camera_to_prior = transform_camera_to_prior;
+  options.optimize_transform_camera_to_prior =
+      optimize_transform_camera_to_prior;
 
   options.min_focal_length_ratio = min_focal_length_ratio;
   options.max_focal_length_ratio = max_focal_length_ratio;
@@ -499,7 +501,10 @@ void IncrementalMapperController::Reconstruct(
       const Eigen::Vector3d tvec_c2p(transform_params[4], transform_params[5],
                                      transform_params[6]);
       reconstruction.SetQvecCameraToPrior(qvec_c2p.normalized());
-      reconstruction.SetTvecCameraToPrior(tvec_c2p.normalized());
+      reconstruction.SetTvecCameraToPrior(tvec_c2p);
+
+      reconstruction.SetOptimizeTransformCameraToPrior(
+          init_mapper_options.optimize_transform_camera_to_prior);
     }
 
     // EstimateInitialGlobalPoseGraph(*options_, &mapper);

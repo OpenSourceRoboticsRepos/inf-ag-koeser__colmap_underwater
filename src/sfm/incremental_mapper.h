@@ -145,6 +145,9 @@ class IncrementalMapper {
     // T_c2p)
     std::string transform_camera_to_prior = "";
 
+    // Whether to optimize the camera-to-prior transformation during bundle adjustment.
+    bool optimize_transform_camera_to_prior = false;
+
     // Method to find and select next best image to register.
     enum class ImageSelectionMethod {
       MAX_VISIBLE_POINTS_NUM,

@@ -506,19 +506,46 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
     Eigen::Matrix<double, 6, 6> information =
         Eigen::Matrix<double, 6, 6>::Identity();
-    information(0, 0) = 1e-5;
-    information(1, 1) = 1e-5;
-    information(2, 2) = 1e-5;
-    information(3, 3) = 1e-5;
-    information(4, 4) = 1e-5;
-    information(5, 5) = 1e-5;
+    information(0, 0) = 10000;
+    information(1, 1) = 10000;
+    information(2, 2) = 10000;
+    information(3, 3) = 10000;
+    information(4, 4) = 10000;
+    information(5, 5) = 10000;
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         information.llt().matrixL();
-    ceres::CostFunction* cost_function =
-        AbsolutePose6DoFCostFunction::Create(
-            image.QvecPrior(), image.TvecPrior(), sqrt_information);
+    ceres::CostFunction* cost_function = nullptr;
+    if (reconstruction->ApplyTransformCameraToPrior()) {
+      // Apply the transformation from the camera coordinate frame to the prior
+      // coordinate frame.
 
-    problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
+      if (!reconstruction->OptimizeTransformCameraToPrior()) {
+        // If the camera-to-prior transformation is not optimized.
+        Eigen::Vector4d qvec_p2c, qvec_w2c;
+        Eigen::Vector3d tvec_p2c, tvec_w2c;
+        InvertPose(reconstruction->QvecCameraToPrior(),
+                   reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+        ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c,
+                         tvec_p2c, &qvec_w2c, &tvec_w2c);
+
+        cost_function = AbsolutePose6DoFCostFunction::Create(qvec_w2c, tvec_w2c,
+                                                             sqrt_information);
+        problem_->AddResidualBlock(cost_function, nullptr, qvec_data,
+                                   tvec_data);
+      } else {
+        // Optimize the camera-to-prior transformation together in bundle
+        // adjustment.
+        cost_function = AbsolutePose6DoFWithRelTransformCostFunction::Create(
+            image.QvecPrior(), image.TvecPrior(), sqrt_information);
+        problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data,
+                                   reconstruction->QvecCameraToPrior().data(),
+                                   reconstruction->TvecCameraToPrior().data());
+      }
+    } else {
+      cost_function = AbsolutePose6DoFCostFunction::Create(
+          image.QvecPrior(), image.TvecPrior(), sqrt_information);
+      problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
+    }
   }
 
   if (num_observations > 0) {
@@ -687,6 +714,16 @@ void BundleAdjuster::ParameterizePoints(Reconstruction* reconstruction) {
   for (const point3D_t point3D_id : config_.ConstantPoints()) {
     Point3D& point3D = reconstruction->Point3D(point3D_id);
     problem_->SetParameterBlockConstant(point3D.XYZ().data());
+  }
+}
+
+void BundleAdjuster::ParameterizeCameraToPriorTransformation(
+    Reconstruction* reconstruction) {
+  if (reconstruction->OptimizeTransformCameraToPrior()) {
+    ceres::LocalParameterization* quaternion_parameterization =
+        new ceres::QuaternionParameterization;
+    problem_->SetParameterization(reconstruction->QvecCameraToPrior().data(),
+                                  quaternion_parameterization);
   }
 }
 
