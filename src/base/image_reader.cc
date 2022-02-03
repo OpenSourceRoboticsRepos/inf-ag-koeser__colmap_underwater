@@ -60,11 +60,7 @@ bool ImageReaderOptions::Check() const {
     CHECK_OPTION(CameraNonSvpModelVerifyParams(
         non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
   }
-  // if (!transform_camera_to_odometry.empty()) {
-  //   const std::vector<double> params =
-  //       CSVToVector<double>(transform_camera_to_odometry);
-  //   CHECK_OPTION_EQ(params.size(), 7);
-  // }
+  
   return true;
 }
 
