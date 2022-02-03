@@ -76,8 +76,6 @@ class FeatureExtractionWidget : public QWidget {
 
   QRadioButton* read_pose_prior_from_csv_rb_;
   QCheckBox* normalize_tvec_priors_cb_;
-  // QLineEdit* transform_camera_to_odometry_text_;
-  // QLabel* transform_camera_to_odometry_info_;
 
   std::vector<int> camera_model_ids_;
   std::vector<int> camera_non_svp_model_ids_;

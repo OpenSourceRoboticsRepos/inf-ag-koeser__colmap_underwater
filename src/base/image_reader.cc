@@ -368,7 +368,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       // pitch: rotation around y-axis
       // roll: rotation around x-axis
       // Rotation matrix is computed as: R = Rz * Ry * Rx ("ZYX" order)
-      // Note: This rotation matrix rotates a point in the odometry coordinate
+      // Note: This rotation matrix rotates a point in the prior coordinate
       // system to the world coordinate system
 
       Eigen::Matrix3d R_prior_to_world =
