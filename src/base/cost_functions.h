@@ -52,6 +52,10 @@ template <typename T>
 void ComputePose6DoFError(const T* const qvec1, const T* const tvec1,
                           const T* const qvec2, const T* const tvec2, T* error);
 
+// Compute the rotation difference between qvec 1 and qvec 2.
+template <typename T>
+void ComputeRotation3DError(const T* const qvec1, const T* const qvec2, T* error);
+
 // Standard bundle adjustment cost function for variable
 // camera pose and calibration and point parameters.
 template <typename CameraModel>
@@ -356,6 +360,7 @@ class BundleAdjustmentConstantPoseConstantPoint3DCostFunction {
         tx_(tvec(0)),
         ty_(tvec(1)),
         tz_(tvec(2)) {}
+
   static ceres::CostFunction* Create(const Eigen::Vector2d& point2D,
                                      const Eigen::Vector3d& point3D,
                                      const Eigen::Vector4d& qvec,
@@ -1016,6 +1021,7 @@ class AbsolutePose6DoFCostFunction {
         ty_(tvec(1)),
         tz_(tvec(2)),
         sqrt_information_(sqrt_information) {}
+
   static ceres::CostFunction* Create(
       const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
       const Eigen::Matrix<double, 6, 6>& sqrt_information) {
@@ -1066,6 +1072,7 @@ class AbsolutePose6DoFWithRelTransformCostFunction {
         ty_(tvec(1)),
         tz_(tvec(2)),
         sqrt_information_(sqrt_information) {}
+
   static ceres::CostFunction* Create(
       const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
       const Eigen::Matrix<double, 6, 6>& sqrt_information) {
@@ -1246,9 +1253,73 @@ class RelativePose5DoFCostFunction {
   const Eigen::Matrix<double, 6, 6> sqrt_information_;
 };
 
+// Cost function for relative rotation in 3D.
+//
+// @param qvec12    Relative rotation from coordinate system 1 to coordinate
+// system 2.
+class RelativeRotation3DCostFunction {
+ public:
+  RelativeRotation3DCostFunction(
+      const Eigen::Vector4d& qvec12,
+      const Eigen::Matrix<double, 3, 3>& sqrt_information)
+      : qw_(qvec12(0)),
+        qx_(qvec12(1)),
+        qy_(qvec12(2)),
+        qz_(qvec12(3)),
+        sqrt_information_(sqrt_information) {}
+
+  static ceres::CostFunction* Create(
+      const Eigen::Vector4d& qvec12,
+      const Eigen::Matrix<double, 3, 3>& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<RelativeRotation3DCostFunction, 3, 4,
+                                           4>(
+        new RelativeRotation3DCostFunction(qvec12, sqrt_information));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec1, const T* const qvec2, T* residuals) {
+    // Compute estimated relative rotation from 1 to 2.
+    const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                            T(-1.0) * qvec1[3]};
+
+    T qvec12[4];
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+
+    const T qvec12_ref[4] = {T(qw_), T(qx_), T(qy_), T(qz_)};
+
+    // Compute the residuals.
+    ComputeRotation3DError(qvec12, qvec12_ref, residuals);
+    Eigen::Map<Eigen::Matrix<T, 3, 1>> residuals_map(residuals);
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyToTheLeft(sqrt_information_.template cast<T>());
+
+    return true;
+  }
+
+ private:
+  const double qw_;
+  const double qx_;
+  const double qy_;
+  const double qz_;
+  const Eigen::Matrix<double, 3, 3> sqrt_information_;
+};
+
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
+
+template <typename T>
+void ComputeRotation3DError(const T* const qvec1, const T* const qvec2,
+                          T* error) {
+  const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
+                          T(-1.0) * qvec1[3]};
+
+  T qvec12[4];
+  ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+  error[0] = T(2.0) * qvec12[1];
+  error[1] = T(2.0) * qvec12[2];
+  error[2] = T(2.0) * qvec12[3];
+}
 
 template <typename T>
 void ComputePose6DoFError(const T* const qvec1, const T* const tvec1,
