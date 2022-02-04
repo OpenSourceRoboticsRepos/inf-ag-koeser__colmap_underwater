@@ -54,7 +54,8 @@ void ComputePose6DoFError(const T* const qvec1, const T* const tvec1,
 
 // Compute the rotation difference between qvec 1 and qvec 2.
 template <typename T>
-void ComputeRotation3DError(const T* const qvec1, const T* const qvec2, T* error);
+void ComputeRotation3DError(const T* const qvec1, const T* const qvec2,
+                            T* error);
 
 // Standard bundle adjustment cost function for variable
 // camera pose and calibration and point parameters.
@@ -1277,7 +1278,8 @@ class RelativeRotation3DCostFunction {
   }
 
   template <typename T>
-  bool operator()(const T* const qvec1, const T* const qvec2, T* residuals) {
+  bool operator()(const T* const qvec1, const T* const qvec2,
+                  T* residuals) const {
     // Compute estimated relative rotation from 1 to 2.
     const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
                             T(-1.0) * qvec1[3]};
@@ -1291,7 +1293,7 @@ class RelativeRotation3DCostFunction {
     ComputeRotation3DError(qvec12, qvec12_ref, residuals);
     Eigen::Map<Eigen::Matrix<T, 3, 1>> residuals_map(residuals);
     // Scale the residuals by the measurement uncertainty.
-    residuals_map.applyToTheLeft(sqrt_information_.template cast<T>());
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
 
     return true;
   }
@@ -1310,7 +1312,7 @@ class RelativeRotation3DCostFunction {
 
 template <typename T>
 void ComputeRotation3DError(const T* const qvec1, const T* const qvec2,
-                          T* error) {
+                            T* error) {
   const T inv_qvec1[4] = {qvec1[0], T(-1.0) * qvec1[1], T(-1.0) * qvec1[2],
                           T(-1.0) * qvec1[3]};
 
