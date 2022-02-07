@@ -71,8 +71,7 @@ bool ImageReaderOptions::Check() const {
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
     : options_(options),
       database_(database),
-      image_index_(0),
-      global_tvec_prior_offset_(-999999.9, -999999.9, -999999.9) {
+      image_index_(0) {
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.
@@ -179,9 +178,10 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   //////////////////////////////////////////////////////////////////////////////
 
   if (mask && !options_.mask_path.empty()) {
-    const std::string mask_path = "/data2/100_undis/mask.png";
-//        JoinPaths(options_.mask_path,
-//                  GetRelativePath(options_.image_path, image_path) + ".png");
+    const std::string mask_path = options_.camera_mask_path;
+
+        JoinPaths(options_.mask_path,
+                  GetRelativePath(options_.image_path, image_path) + ".png");
     if (ExistsFile(mask_path) && !mask->Read(mask_path, false)) {
       // NOTE: Maybe introduce a separate error type MASK_ERROR?
       return Status::BITMAP_ERROR;
@@ -361,12 +361,12 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 #endif
 
       if (options_.normalize_tvec_priors) {
-        if (global_tvec_prior_offset_[0] == -999999.9 &&
-            global_tvec_prior_offset_[1] == -999999.9 &&
-            global_tvec_prior_offset_[2] == -999999.9) {
-          global_tvec_prior_offset_ = position_prior;
+        if (options_.global_tvec_prior_offset[0] == -999999.9 &&
+            options_.global_tvec_prior_offset[1] == -999999.9 &&
+            options_.global_tvec_prior_offset[2] == -999999.9) {
+          options_.global_tvec_prior_offset = position_prior;
         }
-        position_prior -= global_tvec_prior_offset_;
+        position_prior -= options_.global_tvec_prior_offset;
       }
 
       // Read yaw, pitch, roll and compute rotation out of it:

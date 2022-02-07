@@ -396,7 +396,7 @@ void FeatureExtractionWidget::SelectCameraModel(const int idx) {
 
 void FeatureExtractionWidget::LoadCameraParametersFromFile()
 {
-  const std::string camera_parameters_path = //"/data2/standalone_undistortion/1017/tiffy_cv_fisheye.cameras.txt";
+  const std::string camera_parameters_path =
       QFileDialog::getOpenFileName(this, tr("Select cameras file"), "",
                                    tr("Project file (*.cameras.txt)"))
       .toUtf8()

@@ -106,6 +106,7 @@ struct ImageReaderOptions {
   // Whether to normalize the tvec priors by subtracting the first tvec prior.
   // (For data like GPS, this helps to remove big numbers).
   bool normalize_tvec_priors = true;
+  Eigen::Vector3d global_tvec_prior_offset = {-999999.9, -999999.9, -999999.9};
 
   // If we need to read pose prior from the CSV files, a camera-odometry
   // transformation matrix is needed to by specified. This describes the
@@ -155,7 +156,8 @@ class ImageReader {
   // Global tvec prior offset.
   // This is to remember the first tvec prior as the global tvec prior and
   // subtract all other tvec priors by the global tve prior.
-  Eigen::Vector3d global_tvec_prior_offset_;
+//  Eigen::Vector3d global_tvec_prior_offset_;
+  // TODO move this into ImageReaderOptions
 };
 
 }  // namespace colmap
