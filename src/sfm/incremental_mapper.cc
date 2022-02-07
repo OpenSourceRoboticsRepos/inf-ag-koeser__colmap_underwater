@@ -97,6 +97,13 @@ bool IncrementalMapper::Options::Check() const {
   CHECK_OPTION_GE(filter_max_reproj_error, 0.0);
   CHECK_OPTION_GE(filter_min_tri_angle, 0.0);
   CHECK_OPTION_GE(max_reg_trials, 1);
+
+  if (!transform_camera_to_prior.empty()) {
+    const std::vector<double> params =
+        CSVToVector<double>(transform_camera_to_prior);
+    CHECK_OPTION_EQ(params.size(), 7);
+  }
+
   return true;
 }
 
@@ -302,8 +309,17 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
                           image2.QvecPrior(), image2.TvecPrior());
     const double scale = baseline.norm();
     // Set Qvec and Tvec of image 1 directly to the pose prior.
-    image1.Qvec() = image1.QvecPrior();
-    image1.Tvec() = image1.TvecPrior();
+    if (reconstruction_->ApplyTransformCameraToPrior()) {
+      Eigen::Vector4d qvec_p2c;
+      Eigen::Vector3d tvec_p2c;
+      InvertPose(reconstruction_->QvecCameraToPrior(),
+                 reconstruction_->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+      ConcatenatePoses(image1.QvecPrior(), image1.TvecPrior(), qvec_p2c,
+                       tvec_p2c, &image1.Qvec(), &image1.Tvec());
+    } else {
+      image1.Qvec() = image1.QvecPrior();
+      image1.Tvec() = image1.TvecPrior();
+    }
 
     Eigen::Vector4d qvec_world_to_camera2;
     Eigen::Vector3d tvec_world_to_camera2;
@@ -644,14 +660,12 @@ IncrementalMapper::AdjustLocalBundle(
       ba_config.SetConstantPose(local_bundle[0]);
       ba_config.SetConstantTvec(image_id, {0});
     } else if (local_bundle.size() > 1) {
-      if (!ba_options.use_pose_center_prior) {
-        const image_t image_id1 = local_bundle[local_bundle.size() - 1];
-        const image_t image_id2 = local_bundle[local_bundle.size() - 2];
-        ba_config.SetConstantPose(image_id1);
-        if (!options.fix_existing_images ||
-            !existing_image_ids_.count(image_id2)) {
-          ba_config.SetConstantTvec(image_id2, {0});
-        }
+      const image_t image_id1 = local_bundle[local_bundle.size() - 1];
+      const image_t image_id2 = local_bundle[local_bundle.size() - 2];
+      ba_config.SetConstantPose(image_id1);
+      if (!options.fix_existing_images ||
+          !existing_image_ids_.count(image_id2)) {
+        ba_config.SetConstantTvec(image_id2, {0});
       }
     }
 
@@ -774,7 +788,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
   if (!options.use_pose_center_prior && !non_svp_camera_model_usage_status) {
     reconstruction_->Normalize();
   }
-
+  std::cout << "DEBUG: Camera-to-prior transformation, Qvec: " << reconstruction_->QvecCameraToPrior().transpose() << " . Tvec: " << reconstruction_->TvecCameraToPrior().transpose() << std::endl; 
   return true;
 }
 
@@ -981,6 +995,8 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   // Configure global pose graph optimization.
   PoseGraphOptimizationConfig pgo_config =
       ConfigureGlobalPoseGraph(options, pgo_options);
+
+  // pgo_config.SetConstantPose(1);
 
   // Run pose graph optimization.
   PoseGraphOptimizer pose_graph_optimizer(pgo_options, pgo_config);
@@ -1494,9 +1510,9 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.information(0, 0) = 10000;
     constraint.information(1, 1) = 10000;
     constraint.information(2, 2) = 10000;
-    constraint.information(3, 3) = 10000 * 4;
-    constraint.information(4, 4) = 10000 * 4;
-    constraint.information(5, 5) = 10000 * 4;
+    constraint.information(3, 3) = 10000;
+    constraint.information(4, 4) = 10000;
+    constraint.information(5, 5) = 10000;
     pgo_configs.AddVertexConstraint(constraint);
   }
 
@@ -1506,6 +1522,7 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   const size_t num_image_pairs = reconstruction_->NumImagePairs();
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
+
   counter = 0;
   for (const auto& image_pair : reconstruction_->ImagePairs()) {
     counter++;
@@ -1526,37 +1543,15 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.qvec12 = prev_init_two_view_geometry_.qvec;
       constraint.tvec12 = prev_init_two_view_geometry_.tvec;
       constraint.information.setIdentity();
-      constraint.information(0, 0) = 10000;
-      constraint.information(1, 1) = 10000;
-      constraint.information(2, 2) = 10000;
-      constraint.information(3, 3) = 10000 * 4;
-      constraint.information(4, 4) = 10000 * 4;
-      constraint.information(5, 5) = 10000 * 4;
+      constraint.information(0, 0) = 1e-6;
+      constraint.information(1, 1) = 1e-6;
+      constraint.information(2, 2) = 1e-6;
+      constraint.information(3, 3) = 1e-6;
+      constraint.information(4, 4) = 1e-6;
+      constraint.information(5, 5) = 1e-6;
       pgo_configs.AddEdgeConstraint(constraint);
       reconstruction_->AddImagePairForPoseGraph(image_pair);
     }
-
-    // Add relative pose edge constraint.
-    // PoseGraphEdgeConstraint constraint_pose_prior;
-    // constraint_pose_prior.type = PoseGraphEdgeConstraint::POSE_PRIOR;
-    // constraint_pose_prior.image_id1 = image_id1;
-    // constraint_pose_prior.image_id2 = image_id2;
-
-    // const Image& image1 = reconstruction_->Image(image_id1);
-    // const Image& image2 = reconstruction_->Image(image_id2);
-
-    // ComputeRelativePose(image1.QvecPrior(), image1.TvecPrior(),
-    //                     image2.QvecPrior(), image2.TvecPrior(),
-    //                     &constraint_pose_prior.qvec12,
-    //                     &constraint_pose_prior.tvec12);
-    // constraint_pose_prior.information.setIdentity();
-    // constraint_pose_prior.information(0, 0) = 10000;
-    // constraint_pose_prior.information(1, 1) = 10000;
-    // constraint_pose_prior.information(2, 2) = 10000;
-    // constraint_pose_prior.information(3, 3) = 10000 * 4;
-    // constraint_pose_prior.information(4, 4) = 10000 * 4;
-    // constraint_pose_prior.information(5, 5) = 10000 * 4;
-    // pgo_configs.AddEdgeConstraint(constraint_pose_prior);
   }
 
   // Set init_two_view_geometry back to empty.

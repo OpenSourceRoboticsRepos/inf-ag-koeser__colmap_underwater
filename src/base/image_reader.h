@@ -108,15 +108,6 @@ struct ImageReaderOptions {
   bool normalize_tvec_priors = true;
   Eigen::Vector3d global_tvec_prior_offset = {-999999.9, -999999.9, -999999.9};
 
-  // If we need to read pose prior from the CSV files, a camera-odometry
-  // transformation matrix is needed to by specified. This describes the
-  // relative orientation between the camera sensor and the odometry coordinate
-  // system where the orientation is measured. (e.g Vehicle body, navigation
-  // sensor, platform frame, etc.) If empty, the transformation is identity. The
-  // format is the transformation matrix of the Camera frame to the Odometry
-  // frame in: QW, QX, QY, QZ, TX, TY, TZ
-  std::string transform_camera_to_odometry = "";
-
   bool Check() const;
 };
 
@@ -156,7 +147,7 @@ class ImageReader {
   // Global tvec prior offset.
   // This is to remember the first tvec prior as the global tvec prior and
   // subtract all other tvec priors by the global tve prior.
-//  Eigen::Vector3d global_tvec_prior_offset_;
+  Eigen::Vector3d global_tvec_prior_offset_;
   // TODO move this into ImageReaderOptions
 };
 

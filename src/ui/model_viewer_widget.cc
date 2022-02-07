@@ -182,6 +182,9 @@ void BuildImageModel(const Image& image, const Camera& camera,
 
 void BuildPosePriorImageModel(const Image& image, const Camera& camera,
                               const float image_size,
+                              const bool apply_transform_camera_to_prior,
+                              const Eigen::Vector4d& qvec_camera_to_prior,
+                              const Eigen::Vector3d& tvec_camera_to_prior,
                               const Eigen::Vector4f& plane_color,
                               const Eigen::Vector4f& frame_color,
                               std::vector<TrianglePainter::Data>* triangle_data,
@@ -198,11 +201,15 @@ void BuildPosePriorImageModel(const Image& image, const Camera& camera,
   const float focal_length = 2.0f * image_extent / camera_extent_world;
 
   // Pose prior is given as the the projection matrix.
-  Eigen::Vector4d inv_qvec;
-  Eigen::Vector3d inv_tvec;
-  InvertPose(image.QvecPrior(), image.TvecPrior(), &inv_qvec, &inv_tvec);
+  Eigen::Vector4d qvec_p2w, qvec_c2w;
+  Eigen::Vector3d tvec_p2w, tvec_c2w;
+
+  InvertPose(image.QvecPrior(), image.TvecPrior(), &qvec_p2w, &tvec_p2w);
+  ConcatenatePoses(qvec_camera_to_prior, tvec_camera_to_prior, qvec_p2w,
+                   tvec_p2w, &qvec_c2w, &tvec_c2w);
+
   const Eigen::Matrix<float, 3, 4> inv_proj_matrix =
-      ComposeProjectionMatrix(inv_qvec, inv_tvec).cast<float>();
+      ComposeProjectionMatrix(qvec_c2w, tvec_c2w).cast<float>();
 
   // Projection center, top-left, top-right, bottom-right, bottom-left corners.
 
@@ -400,6 +407,10 @@ void ModelViewerWidget::ReloadReconstruction() {
   points3D = reconstruction->Points3D();
   reg_image_ids = reconstruction->RegImageIds();
   image_pair_stats_for_pose_graph = reconstruction->ImagePairsForPoseGraph();
+  apply_transform_camera_to_prior =
+      reconstruction->ApplyTransformCameraToPrior();
+  qvec_camera_to_prior = reconstruction->QvecCameraToPrior();
+  tvec_camera_to_prior = reconstruction->TvecCameraToPrior();
 
   images.clear();
   for (const image_t image_id : reg_image_ids) {
@@ -419,6 +430,9 @@ void ModelViewerWidget::ClearReconstruction() {
   points3D.clear();
   reg_image_ids.clear();
   image_pair_stats_for_pose_graph.clear();
+  apply_transform_camera_to_prior = false;
+  qvec_camera_to_prior = Eigen::Vector4d(1.0, 0.0, 0.0, 0.0);
+  tvec_camera_to_prior = Eigen::Vector3d::Zero();
   reconstruction = nullptr;
   Upload();
 }
@@ -1190,9 +1204,10 @@ void ModelViewerWidget::UploadPosePriorData(const bool selection_mode) {
 
     // Lines are not colored with the indexed color in selection mode, so do not
     // show them, so they do not block the selection process
-    BuildPosePriorImageModel(image, camera, image_size_, plane_color,
-                             frame_color, &triangle_data,
-                             selection_mode ? nullptr : &line_data);
+    BuildPosePriorImageModel(
+        image, camera, image_size_, apply_transform_camera_to_prior,
+        qvec_camera_to_prior, tvec_camera_to_prior, plane_color, frame_color,
+        &triangle_data, selection_mode ? nullptr : &line_data);
   }
 
   pose_prior_image_line_painter_.Upload(line_data);

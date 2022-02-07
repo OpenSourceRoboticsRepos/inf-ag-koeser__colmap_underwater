@@ -167,7 +167,7 @@ void BuildPoseGraphOptimizationProblem(const VectorOfConstraints& constraints,
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         constraint.information.llt().matrixL();
 
-    ceres::CostFunction* cost_function = PoseGraph6DoFCostFunction::Create(
+    ceres::CostFunction* cost_function = RelativePose6DoFCostFunction::Create(
         constraint.T_end_to_begin.qvec, constraint.T_end_to_begin.tvec,
         sqrt_information);
 

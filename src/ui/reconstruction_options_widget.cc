@@ -161,6 +161,10 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                   "pose_center_prior_weight_y", 0.0, 10000, 0.000001, 6);
   AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_z,
                   "pose_center_prior_weight_z", 0.0, 10000, 0.000001, 6);
+  AddOptionText(&options->mapper->transform_camera_to_prior,
+                "Transform camera-to-prior");
+  AddOptionBool(&options->mapper->optimize_transform_camera_to_prior,
+                "Optimize camera-to-prior\ntransformation");
 }
 
 MapperFilteringOptionsWidget::MapperFilteringOptionsWidget(

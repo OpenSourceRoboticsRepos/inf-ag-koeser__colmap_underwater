@@ -258,8 +258,8 @@ void OptionManager::AddExtractionOptions() {
                               &image_reader->read_pose_prior_from_csv);
   AddAndRegisterDefaultOption("ImageReader.normalize_tvec_priors",
                               &image_reader->normalize_tvec_priors);
-  AddAndRegisterDefaultOption("ImageReader.transform_camera_to_odometry",
-                              &image_reader->transform_camera_to_odometry);
+  // AddAndRegisterDefaultOption("ImageReader.transform_camera_to_odometry",
+  //                             &image_reader->transform_camera_to_odometry);
 
   AddAndRegisterDefaultOption("SiftExtraction.num_threads",
                               &sift_extraction->num_threads);
@@ -563,6 +563,8 @@ void OptionManager::AddMapperOptions() {
                               &mapper->ba_pose_center_prior_weight_y);
   AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_z",
                               &mapper->ba_pose_center_prior_weight_z);
+  AddAndRegisterDefaultOption("Mapper.transform_camera_to_prior",
+                              &mapper->transform_camera_to_prior);
 
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",

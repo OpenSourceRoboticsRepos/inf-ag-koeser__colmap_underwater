@@ -130,6 +130,10 @@ class ModelViewerWidget : public QOpenGLWidget,
   std::unordered_map<image_pair_t, Reconstruction::ImagePairStat>
       image_pair_stats_for_pose_graph;
 
+  bool apply_transform_camera_to_prior;
+  Eigen::Vector4d qvec_camera_to_prior;
+  Eigen::Vector3d tvec_camera_to_prior; 
+
   QLabel* statusbar_status_label;
 
  protected:

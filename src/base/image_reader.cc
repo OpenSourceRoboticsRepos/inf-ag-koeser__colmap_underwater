@@ -60,18 +60,22 @@ bool ImageReaderOptions::Check() const {
     CHECK_OPTION(CameraNonSvpModelVerifyParams(
         non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
   }
-  if (!transform_camera_to_odometry.empty()) {
-    const std::vector<double> params =
-        CSVToVector<double>(transform_camera_to_odometry);
-    CHECK_OPTION_EQ(params.size(), 7);
-  }
+
   return true;
 }
+
+//ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
+//    : options_(options),
+//      database_(database),
+//      image_index_(0) {
 
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
     : options_(options),
       database_(database),
-      image_index_(0) {
+      image_index_(0),
+      global_tvec_prior_offset_(-999999.9, -999999.9, -999999.9) {
+
+
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.
@@ -328,6 +332,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 
       auto csv_values = CSVToVector<std::string>(csv);
 
+
+
       auto latitude = atof(csv_values.at(iter_lat).c_str());
       auto longitude = atof(csv_values.at(iter_long).c_str());
       auto depth = atof(csv_values.at(iter_depth).c_str());
@@ -338,7 +344,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
         roll = atof(csv_values.at(iter_roll).c_str());
 
       }
-      Eigen::Vector3d position_prior;
+      Eigen::Vector3d tvec_prior_to_world;
 
 #ifdef GDAL_ENABLED
 
@@ -351,81 +357,58 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       geo_conversion.SetUTMZone(utm_zone);
       auto position_utm = geo_conversion.WGS84ToUTM(longitude, latitude, depth);
 
-      position_prior[0] = position_utm.y();
-      position_prior[1] = position_utm.x();
-      position_prior[2] = position_utm.z();
+      tvec_prior_to_world[0] = position_utm.y();
+      tvec_prior_to_world[1] = position_utm.x();
+      tvec_prior_to_world[2] = position_utm.z();
 #else
-      position_prior[0] = latitude;
-      position_prior[1] = longitude;
-      position_prior[2] = depth;
+      tvec_prior_to_world[0] = latitude;
+      tvec_prior_to_world[1] = longitude;
+      tvec_prior_to_world[2] = depth;
 #endif
 
       if (options_.normalize_tvec_priors) {
-        if (options_.global_tvec_prior_offset[0] == -999999.9 &&
-            options_.global_tvec_prior_offset[1] == -999999.9 &&
-            options_.global_tvec_prior_offset[2] == -999999.9) {
-          options_.global_tvec_prior_offset = position_prior;
+//        if (options_.global_tvec_prior_offset[0] == -999999.9 &&
+//            options_.global_tvec_prior_offset[1] == -999999.9 &&
+//            options_.global_tvec_prior_offset[2] == -999999.9) {
+//          options_.global_tvec_prior_offset = position_prior;
+//        }
+//        position_prior -= options_.global_tvec_prior_offset;
+        if (global_tvec_prior_offset_[0] == -999999.9 &&
+            global_tvec_prior_offset_[1] == -999999.9 &&
+            global_tvec_prior_offset_[2] == -999999.9) {
+          global_tvec_prior_offset_ = tvec_prior_to_world;
         }
-        position_prior -= options_.global_tvec_prior_offset;
+        tvec_prior_to_world -= global_tvec_prior_offset_;
       }
 
       // Read yaw, pitch, roll and compute rotation out of it:
       // yaw: rotation around z-axis
       // pitch: rotation around y-axis
       // roll: rotation around x-axis
-      // Rotation matrix is computed as: R = Rz * Ry * Rx
-      // Note: This rotation matrix rotates a point in the odometry coordinate
+      // Rotation matrix is computed as: R = Rz * Ry * Rx ("ZYX" order)
+      // Note: This rotation matrix rotates a point in the prior coordinate
       // system to the world coordinate system
 
-      Eigen::Matrix3d R_odometry_to_world =
+      Eigen::Matrix3d R_prior_to_world =
           EulerAnglesToRotationMatrix(roll, pitch, yaw);
 
-      // If apply camera-odometry transformation?
-      bool apply_camera_odometry_transform =
-          options_.transform_camera_to_odometry.empty() ? false : true;
-      if (!apply_camera_odometry_transform && read_yaw_pitch_roll) {
-        const Eigen::Vector4d qvec_odometry_to_world =
-            RotationMatrixToQuaternion(R_odometry_to_world);
-        Eigen::Vector4d qvec_prior;
-        Eigen::Vector3d tvec_prior;
+//      // If apply camera-odometry transformation?
+//      bool apply_camera_odometry_transform =
+//          options_.transform_camera_to_odometry.empty() ? false : true;
+//      if (!apply_camera_odometry_transform && read_yaw_pitch_roll) {
+//        const Eigen::Vector4d qvec_odometry_to_world =
+//            RotationMatrixToQuaternion(R_odometry_to_world);
+//        Eigen::Vector4d qvec_prior;
+//        Eigen::Vector3d tvec_prior;
+      const Eigen::Vector4d qvec_prior_to_world =
+          RotationMatrixToQuaternion(R_prior_to_world);
+      Eigen::Vector4d qvec_world_to_prior;
+      Eigen::Vector3d tvec_world_to_prior;
 
-        InvertPose(qvec_odometry_to_world, position_prior, &qvec_prior,
-                   &tvec_prior);
-        image->SetQvecPrior(qvec_prior);
-        image->SetTvecPrior(tvec_prior);
-
-      } else {
-        // Apply Camera-Odometry transformation such that
-        // image->QvecPrior() and image->TvecPrior() is aligned with the
-        // camera coordinate system. For this, we need to compute
-        // T_prior_world_to_camera
-
-        std::vector<double> params =
-            CSVToVector<double>(options_.transform_camera_to_odometry);
-        Eigen::Vector4d qvec_camera_to_odometry = NormalizeQuaternion(
-            Eigen::Vector4d(params[0], params[1], params[2], params[3]));
-        Eigen::Vector3d tvec_camera_to_odometry(params[4], params[5],
-                                                params[6]);
-
-        Eigen::Vector4d qvec_prior_camera_to_world;
-        Eigen::Vector3d tvec_prior_camera_to_world;
-
-        Eigen::Vector4d qvec_prior_odometry_to_world =
-            RotationMatrixToQuaternion(R_odometry_to_world);
-
-        ConcatenatePoses(qvec_camera_to_odometry, tvec_camera_to_odometry,
-                         qvec_prior_odometry_to_world, position_prior,
-                         &qvec_prior_camera_to_world,
-                         &tvec_prior_camera_to_world);
-
-        Eigen::Vector4d qvec_prior;
-        Eigen::Vector3d tvec_prior;
-        InvertPose(qvec_prior_camera_to_world, tvec_prior_camera_to_world,
-                   &qvec_prior, &tvec_prior);
-
-        image->SetQvecPrior(qvec_prior);
-        image->SetTvecPrior(tvec_prior);
-      }
+      InvertPose(qvec_prior_to_world, tvec_prior_to_world, &qvec_world_to_prior,
+                 &tvec_world_to_prior);
+      image->SetQvecPrior(qvec_world_to_prior);
+      image->SetTvecPrior(tvec_world_to_prior);
 
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||

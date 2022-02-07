@@ -135,6 +135,19 @@ class IncrementalMapper {
     // Whether to use pose center prior (requires GPS data).
     bool use_pose_center_prior = false;
 
+    // If we need to read pose prior from the CSV files, a camera-prior
+    // transformation matrix is needed to by specified. This describes the
+    // relative orientation between the camera sensor and the prior coordinate
+    // system where the orientation is measured. (e.g Vehicle body, navigation
+    // sensor, platform frame, etc.) If empty, the transformation is identity.
+    // The format is the transformation matrix of the Camera frame to the Prior
+    // frame in: QW, QX, QY, QZ, TX, TY, TZ. Short: (T_camera_to_prior, or
+    // T_c2p)
+    std::string transform_camera_to_prior = "";
+
+    // Whether to optimize the camera-to-prior transformation during bundle adjustment.
+    bool optimize_transform_camera_to_prior = false;
+
     // Method to find and select next best image to register.
     enum class ImageSelectionMethod {
       MAX_VISIBLE_POINTS_NUM,

@@ -42,8 +42,6 @@ int main(int argc, char* argv[]) {
   PrintHeading2("Initializing pose graph");
   for (const auto& image_iter : reconstruction.Images()) {
     Image& image = reconstruction.Image(image_iter.first);
-    image.SetQvec(image.QvecPrior());
-    image.SetTvec(image.TvecPrior());
     image.SetRegistered(true);
   }
 
@@ -54,7 +52,7 @@ int main(int argc, char* argv[]) {
   pgo_options.solver_options.function_tolerance /= 10;
   pgo_options.solver_options.gradient_tolerance /= 10;
   pgo_options.solver_options.parameter_tolerance /= 10;
-  pgo_options.solver_options.max_num_iterations = 200;
+  pgo_options.solver_options.max_num_iterations = 500;
   pgo_options.solver_options.max_linear_solver_iterations = 200;
 
   // Run pose graph
