@@ -788,7 +788,10 @@ bool IncrementalMapper::AdjustGlobalBundle(
   if (!options.use_pose_center_prior && !non_svp_camera_model_usage_status) {
     reconstruction_->Normalize();
   }
-  std::cout << "DEBUG: Camera-to-prior transformation, Qvec: " << reconstruction_->QvecCameraToPrior().transpose() << " . Tvec: " << reconstruction_->TvecCameraToPrior().transpose() << std::endl; 
+  std::cout << "DEBUG: Camera-to-prior transformation, Qvec: "
+            << reconstruction_->QvecCameraToPrior().transpose()
+            << " . Tvec: " << reconstruction_->TvecCameraToPrior().transpose()
+            << std::endl;
   return true;
 }
 
@@ -988,8 +991,20 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   // Initialize all camera poses as pose priors.
   for (const auto& image_iter : reconstruction_->Images()) {
     Image& image = reconstruction_->Image(image_iter.first);
-    image.SetQvec(image.QvecPrior());
-    image.SetTvec(image.TvecPrior());
+    if (reconstruction_->ApplyTransformCameraToPrior()) {
+      Eigen::Vector4d qvec_p2c, qvec_w2c;
+      Eigen::Vector3d tvec_p2c, tvec_w2c;
+      InvertPose(reconstruction_->QvecCameraToPrior(),
+                 reconstruction_->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+      ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                       &qvec_w2c, &tvec_w2c);
+
+      image.SetQvec(qvec_w2c);
+      image.SetTvec(tvec_w2c);
+    } else {
+      image.SetQvec(image.QvecPrior());
+      image.SetTvec(image.TvecPrior());
+    }
   }
 
   // Configure global pose graph optimization.
@@ -1007,8 +1022,20 @@ bool IncrementalMapper::EstimateInitialGlobalPoseGraph(
   // Update QvecPriors and TvecPriors.
   for (const auto& image_iter : reconstruction_->Images()) {
     Image& image = reconstruction_->Image(image_iter.first);
-    image.SetQvecPrior(image.Qvec());
-    image.SetTvecPrior(image.Tvec());
+    if (reconstruction_->ApplyTransformCameraToPrior()) {
+      // If apply camera-to-prior transformation, we need to convert QvecPriors
+      // to the prior coordinate system.
+      Eigen::Vector4d qvec_w2p;
+      Eigen::Vector3d tvec_w2p;
+      ConcatenatePoses(
+          image.Qvec(), image.Tvec(), reconstruction_->QvecCameraToPrior(),
+          reconstruction_->TvecCameraToPrior(), &qvec_w2p, &tvec_w2p);
+      image.SetQvecPrior(qvec_w2p);
+      image.SetTvecPrior(tvec_w2p);
+    } else {
+      image.SetQvecPrior(image.Qvec());
+      image.SetTvecPrior(image.Tvec());
+    }
   }
 
   return true;
@@ -1543,12 +1570,12 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.qvec12 = prev_init_two_view_geometry_.qvec;
       constraint.tvec12 = prev_init_two_view_geometry_.tvec;
       constraint.information.setIdentity();
-      constraint.information(0, 0) = 1e-6;
-      constraint.information(1, 1) = 1e-6;
-      constraint.information(2, 2) = 1e-6;
-      constraint.information(3, 3) = 1e-6;
-      constraint.information(4, 4) = 1e-6;
-      constraint.information(5, 5) = 1e-6;
+      constraint.information(0, 0) = 100;
+      constraint.information(1, 1) = 100;
+      constraint.information(2, 2) = 100;
+      constraint.information(3, 3) = 100;
+      constraint.information(4, 4) = 100;
+      constraint.information(5, 5) = 100;
       pgo_configs.AddEdgeConstraint(constraint);
       reconstruction_->AddImagePairForPoseGraph(image_pair);
     }

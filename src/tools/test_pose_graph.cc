@@ -34,6 +34,13 @@ int main(int argc, char* argv[]) {
   Reconstruction reconstruction;
   mapper.BeginReconstruction(&reconstruction);
 
+  // hard code set the camera-to-prior transformation
+  reconstruction.SetApplyTransformCameraToPrior(true);
+  reconstruction.SetQvecCameraToPrior(
+      Eigen::Vector4d(0.722767, 0.00166579, -0.0164141, 0.690895));
+  reconstruction.SetTvecCameraToPrior(
+      Eigen::Vector3d(0.1147, -0.0719943, 1.19599));
+
   IncrementalMapper::Options mapper_options;
   mapper_options.init_min_tri_angle = 0.0;
   mapper_options.init_max_forward_motion = 1.0;

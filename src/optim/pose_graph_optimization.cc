@@ -269,10 +269,25 @@ void PoseGraphOptimizer::AddVertexConstraintToProblem(
   const Eigen::Matrix<double, 6, 6> sqrt_information =
       constraint.information.llt().matrixL();
 
-  ceres::CostFunction* cost_function = AbsolutePose6DoFCostFunction::Create(
-      image.QvecPrior(), image.TvecPrior(), sqrt_information);
-  problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
-                             tvec_data);
+  ceres::CostFunction* cost_function = nullptr;
+  if (reconstruction->ApplyTransformCameraToPrior()) {
+    Eigen::Vector4d qvec_p2c, qvec_w2c;
+    Eigen::Vector3d tvec_p2c, tvec_w2c;
+    InvertPose(reconstruction->QvecCameraToPrior(),
+               reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+    ConcatenatePoses(constraint.qvec, constraint.tvec, qvec_p2c, tvec_p2c,
+                     &qvec_w2c, &tvec_w2c);
+
+    cost_function = AbsolutePose6DoFCostFunction::Create(qvec_w2c, tvec_w2c,
+                                                         sqrt_information);
+    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                               tvec_data);
+  } else {
+    cost_function = AbsolutePose6DoFCostFunction::Create(
+        constraint.qvec, constraint.tvec, sqrt_information);
+    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                               tvec_data);
+  }
 
   // Set pose parameterization.
   ceres::LocalParameterization* quaternion_parameterization =
