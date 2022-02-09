@@ -305,31 +305,39 @@ QGroupBox* FeatureExtractionWidget::CreateReadPosePriorBox() {
   normalize_tvec_priors_cb_ = new QCheckBox(tr("Normalize Tvec Priors"), this);
   normalize_tvec_priors_cb_->setChecked(true);
 
-  transform_camera_to_odometry_info_ = new QLabel(tr(""), this);
-  QPalette pal = QPalette(transform_camera_to_odometry_info_->palette());
-  pal.setColor(QPalette::WindowText, QColor(130, 130, 130));
-  transform_camera_to_odometry_info_->setPalette(pal);
+//  transform_camera_to_odometry_info_ = new QLabel(tr(""), this);
+//  QPalette pal = QPalette(transform_camera_to_odometry_info_->palette());
+//  pal.setColor(QPalette::WindowText, QColor(130, 130, 130));
+//  transform_camera_to_odometry_info_->setPalette(pal);
 
-  transform_camera_to_odometry_info_->setText(QString::fromStdString(
-      StringPrintf("<small>Transform Camera-to-Odometry:QW, QX, QY, QZ, TX, "
-                   "TY, TZ</small>")));
+//  transform_camera_to_odometry_info_->setText(QString::fromStdString(
+//      StringPrintf("<small>Transform Camera-to-Odometry:QW, QX, QY, QZ, TX, "
+//                   "TY, TZ</small>")));
 
-  transform_camera_to_odometry_text_ = new QLineEdit(this);
-  transform_camera_to_odometry_text_->setEnabled(false);
+//  transform_camera_to_odometry_text_ = new QLineEdit(this);
+//  transform_camera_to_odometry_text_->setEnabled(false);
 
   QGroupBox* box = new QGroupBox(tr("Read Pose Prior"), this);
 
   QVBoxLayout* vbox = new QVBoxLayout(box);
   vbox->addWidget(read_pose_prior_from_csv_rb_);
   vbox->addWidget(normalize_tvec_priors_cb_);
-  vbox->addWidget(transform_camera_to_odometry_info_);
-  vbox->addWidget(transform_camera_to_odometry_text_);
+//  vbox->addWidget(transform_camera_to_odometry_info_);
+//  vbox->addWidget(transform_camera_to_odometry_text_);
   vbox->addStretch(1);
 
   box->setLayout(vbox);
 
-  connect(read_pose_prior_from_csv_rb_, &QRadioButton::clicked,
-          transform_camera_to_odometry_text_, &QLineEdit::setEnabled);
+  SelectCameraModel(camera_model_cb_->currentIndex());
+
+  connect(camera_model_cb_,
+          (void (QComboBox::*)(int)) & QComboBox::currentIndexChanged, this,
+          &FeatureExtractionWidget::SelectCameraModel);
+  connect(camera_params_exif_rb_, &QRadioButton::clicked, camera_params_text_,
+          &QLineEdit::setDisabled);
+  connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_text_,
+          &QLineEdit::setEnabled);
+
   return box;
 }
 
@@ -384,8 +392,8 @@ void FeatureExtractionWidget::WriteOptions() {
       read_pose_prior_from_csv_rb_->isChecked();
   options_->image_reader->normalize_tvec_priors =
       normalize_tvec_priors_cb_->isChecked();
-  options_->image_reader->transform_camera_to_odometry =
-      transform_camera_to_odometry_text_->text().toUtf8().constData();
+//  options_->image_reader->transform_camera_to_odometry =
+//      transform_camera_to_odometry_text_->text().toUtf8().constData();
 }
 
 void FeatureExtractionWidget::SelectCameraModel(const int idx) {
@@ -538,11 +546,11 @@ void FeatureExtractionWidget::Extract() {
 
   // If the read pose prior from CSV radio button is not checked, but the
   // canera to odometry transform textbox contains parameters.
-  const auto old_transform_camera_to_odometry_text =
-      transform_camera_to_odometry_text_->text();
-  if (!read_pose_prior_from_csv_rb_->isChecked()) {
-    transform_camera_to_odometry_text_->setText("");
-  }
+//  const auto old_transform_camera_to_odometry_text =
+//      transform_camera_to_odometry_text_->text();
+//  if (!read_pose_prior_from_csv_rb_->isChecked()) {
+//    transform_camera_to_odometry_text_->setText("");
+//  }
 
   WriteOptions();
 
@@ -583,26 +591,26 @@ void FeatureExtractionWidget::Extract() {
       return;
     }
   }
-  if (read_pose_prior_from_csv_rb_->isChecked() &&
-      !options_->image_reader->transform_camera_to_odometry.empty()) {
-    const std::vector<double> transform_camera_to_odometry_params =
-        CSVToVector<double>(
-            options_->image_reader->transform_camera_to_odometry);
-    bool check_num_params = transform_camera_to_odometry_params.size() == 7;
+//  if (read_pose_prior_from_csv_rb_->isChecked() &&
+//      !options_->image_reader->transform_camera_to_odometry.empty()) {
+//    const std::vector<double> transform_camera_to_odometry_params =
+//        CSVToVector<double>(
+//            options_->image_reader->transform_camera_to_odometry);
+//    bool check_num_params = transform_camera_to_odometry_params.size() == 7;
 
-    if (!check_num_params) {
-      QMessageBox::critical(this, "", tr("Invalid transformation parameters"));
-      return;
-    }
-  }
+//    if (!check_num_params) {
+//      QMessageBox::critical(this, "", tr("Invalid transformation parameters"));
+//      return;
+//    }
+//  }
   QWidget* widget =
       static_cast<QScrollArea*>(tab_widget_->currentWidget())->widget();
   static_cast<ExtractionWidget*>(widget)->Run();
 
   camera_params_text_->setText(old_camera_params_text);
   camera_non_svp_params_text_->setText(old_camera_non_svp_params_text);
-  transform_camera_to_odometry_text_->setText(
-      old_transform_camera_to_odometry_text);
+//  transform_camera_to_odometry_text_->setText(
+//      old_transform_camera_to_odometry_text);
 }
 
 }  // namespace colmap
