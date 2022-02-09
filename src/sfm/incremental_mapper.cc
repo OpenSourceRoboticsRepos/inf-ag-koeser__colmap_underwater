@@ -1517,74 +1517,159 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   CHECK_GE(reconstruction_->NumImagePairs(), 1)
       << "At least 1 image pair is needed for global pose graph optimization";
 
-  std::cout << "Adding vertex constraints to pose graph:" << std::endl;
-  // Add pose graph vertex constraints.
-  size_t counter = 0;
-  for (const auto& image : reconstruction_->Images()) {
-    counter++;
-    if (counter % 100 == 0) {
-      std::cout << StringPrintf("Image [%d / %d]", counter,
-                                reconstruction_->NumImages())
-                << std::endl;
-    }
+  const size_t num_images = reconstruction_->NumImages();
 
-    PoseGraphVertexConstraint constraint;
-    constraint.image_id = image.first;
-    constraint.qvec = image.second.QvecPrior();
-    constraint.tvec = image.second.TvecPrior();
-    constraint.information.setIdentity();
-    // Set vertex constrinat information weights
-    constraint.information(0, 0) = 10000;
-    constraint.information(1, 1) = 10000;
-    constraint.information(2, 2) = 10000;
-    constraint.information(3, 3) = 10000;
-    constraint.information(4, 4) = 10000;
-    constraint.information(5, 5) = 10000;
-    pgo_configs.AddVertexConstraint(constraint);
-  }
+  std::cout << "Computing two view geometries for the essential graph."
+            << std::endl;
+  std::cout << "Found " << num_images << " images and "
+            << reconstruction_->NumImagePairs() << " pairs." << std::endl;
+  EIGEN_STL_UMAP(image_pair_t, TwoViewGeometry) two_view_geometries;
 
-  // Add pose graph edge constraints.
-  // Estimate two-view geometry from current initial image pair.
-  std::cout << "Adding edge constraints to pose graph:" << std::endl;
-  const size_t num_image_pairs = reconstruction_->NumImagePairs();
-  prev_init_image_pair_id_ = kInvalidImagePairId;
-  prev_init_two_view_geometry_ = TwoViewGeometry();
-
-  counter = 0;
+  size_t cnt = 0;
   for (const auto& image_pair : reconstruction_->ImagePairs()) {
-    counter++;
-    if (counter % 100 == 0) {
-      std::cout << StringPrintf("Image pair [%d / %d]", counter,
-                                num_image_pairs)
+    cnt++;
+    if (cnt % 500 == 0) {
+      std::cout << StringPrintf("Image pair [%d / %d]", cnt,
+                                reconstruction_->NumImagePairs())
                 << std::endl;
     }
     image_t image_id1, image_id2;
     Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-
     if (EstimateInitialTwoViewGeometry(options, image_id1, image_id2)) {
-      PoseGraphEdgeConstraint constraint;
-      constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
-      constraint.image_id1 = image_id1;
-      constraint.image_id2 = image_id2;
-
-      constraint.qvec12 = prev_init_two_view_geometry_.qvec;
-      constraint.tvec12 = prev_init_two_view_geometry_.tvec;
-      constraint.information.setIdentity();
-      constraint.information(0, 0) = 100;
-      constraint.information(1, 1) = 100;
-      constraint.information(2, 2) = 100;
-      constraint.information(3, 3) = 100;
-      constraint.information(4, 4) = 100;
-      constraint.information(5, 5) = 100;
-      pgo_configs.AddEdgeConstraint(constraint);
-      reconstruction_->AddImagePairForPoseGraph(image_pair);
+      two_view_geometries[prev_init_image_pair_id_] =
+          prev_init_two_view_geometry_;
     }
   }
-
-  // Set init_two_view_geometry back to empty.
+  // Afterwards, set the initial two view geometry back to empty.
   prev_init_image_pair_id_ = kInvalidImagePairId;
   prev_init_two_view_geometry_ = TwoViewGeometry();
 
+  const size_t num_image_pairs = two_view_geometries.size();
+
+  std::cout << "Succesfully computed " << num_image_pairs
+            << " two view geometries." << std::endl;
+
+  // Sort images by its name and add pose graph edge constraint in a local scale
+  std::vector<image_t> ordered_image_ids;
+  ordered_image_ids.reserve(reconstruction_->NumImages());
+  for (const auto& image : reconstruction_->Images()) {
+    ordered_image_ids.push_back(image.first);
+  }
+  const Reconstruction* tmp_reconstruction = reconstruction_;
+  std::sort(
+      ordered_image_ids.begin(), ordered_image_ids.end(),
+      [tmp_reconstruction](const image_t& image_id1, const image_t& image_id2) {
+        const Image& image1 = tmp_reconstruction->Image(image_id1);
+        const Image& image2 = tmp_reconstruction->Image(image_id2);
+        return image1.Name() < image2.Name();
+      });
+
+  // Convert ordered image ids and its corresponding index into an unordered_map
+  // such that the index can be searched efficiently.
+  std::unordered_map<image_t, int> ordered_image_ids_and_indices;
+  for (size_t idx = 0; idx < ordered_image_ids.size(); idx++) {
+    ordered_image_ids_and_indices.insert(
+        std::make_pair(ordered_image_ids[idx], static_cast<int>(idx)));
+  }
+
+  // Experimental phase:
+  // hard code setting 1 deg rotation error is equivelent to 3 cm error
+  const double r_t_scale = 3.46832;  // this is an emprical number
+  const double prior_weight = 0.001;
+  const double prior_weight_scale = prior_weight *
+                                    static_cast<double>(num_image_pairs) /
+                                    static_cast<double>(num_images);
+
+  Eigen::Vector3d rotation_uncertainty_prior(10.0, 10.0, 10.0);
+  Eigen::Vector3d translation_uncertainty_prior(0.3, 0.3, 0.3);
+
+  Eigen::Vector3d rotation_uncertainty_two_view(5.0, 5.0, 5.0);
+  Eigen::Vector3d translation_uncertainty_two_view(0.1, 0.1, 0.1);
+
+  // Add absolute pose constraint to pose graph.
+  for (const auto& image : reconstruction_->Images()) {
+    PoseGraphVertexConstraint constraint;
+    constraint.image_id = image.first;
+    constraint.qvec = image.second.QvecPrior();
+    constraint.tvec = image.second.TvecPrior();
+    constraint.information = Eigen::Matrix<double, 6, 6>::Identity();
+    constraint.information(0, 0) =
+        prior_weight_scale * (1.0 / translation_uncertainty_prior(0));
+    constraint.information(1, 1) =
+        prior_weight_scale * (1.0 / translation_uncertainty_prior(1));
+    constraint.information(2, 2) =
+        prior_weight_scale * (1.0 / translation_uncertainty_prior(2));
+    constraint.information(3, 3) =
+        prior_weight_scale *
+        (1.0 / (rotation_uncertainty_prior(0) * r_t_scale));
+    constraint.information(4, 4) =
+        prior_weight_scale *
+        (1.0 / (rotation_uncertainty_prior(1) * r_t_scale));
+    constraint.information(5, 5) =
+        prior_weight_scale *
+        (1.0 / (rotation_uncertainty_prior(2) * r_t_scale));
+    pgo_configs.AddVertexConstraint(constraint);
+  }
+
+  // Add relative pose constraint to pose graph.
+  const size_t local_window_size =
+      10;  // consider this number as a local window size
+  for (const auto& image_pair : two_view_geometries) {
+    PoseGraphEdgeConstraint constraint;
+    image_t image_id1, image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+    if (abs(ordered_image_ids_and_indices[image_id1] -
+            abs(ordered_image_ids_and_indices[image_id2])) <
+        local_window_size) {
+      // consider this image pair is neighboring
+
+      const Image& image1 = reconstruction_->Image(image_id1);
+      const Image& image2 = reconstruction_->Image(image_id2);
+
+      const double baseline =
+          CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
+                            image2.QvecPrior(), image2.TvecPrior())
+              .norm();
+
+      constraint.type = PoseGraphEdgeConstraint::POSE_PRIOR;
+      constraint.image_id1 = image_id1;
+      constraint.image_id2 = image_id2;
+      constraint.information = Eigen::Matrix<double, 6, 6>::Identity();
+      constraint.information(0, 0) = 1.0 / translation_uncertainty_two_view(0);
+      constraint.information(1, 1) = 1.0 / translation_uncertainty_two_view(1);
+      constraint.information(2, 2) = 1.0 / translation_uncertainty_two_view(2);
+      constraint.information(3, 3) =
+          1.0 / (rotation_uncertainty_two_view(0) * r_t_scale);
+      constraint.information(4, 4) =
+          1.0 / (rotation_uncertainty_two_view(1) * r_t_scale);
+      constraint.information(5, 5) =
+          1.0 / (rotation_uncertainty_two_view(2) * r_t_scale);
+      constraint.qvec12 = image_pair.second.qvec;
+      constraint.tvec12 = image_pair.second.tvec * baseline;
+    } else {
+      constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
+      constraint.image_id1 = image_id1;
+      constraint.image_id2 = image_id2;
+      constraint.information = Eigen::Matrix<double, 6, 6>::Identity();
+      constraint.information(0, 0) = 1.0 / translation_uncertainty_two_view(0);
+      constraint.information(1, 1) = 1.0 / translation_uncertainty_two_view(1);
+      constraint.information(2, 2) = 1.0 / translation_uncertainty_two_view(2);
+      constraint.information(3, 3) =
+          1.0 / (rotation_uncertainty_two_view(0) * r_t_scale);
+      constraint.information(4, 4) =
+          1.0 / (rotation_uncertainty_two_view(1) * r_t_scale);
+      constraint.information(5, 5) =
+          1.0 / (rotation_uncertainty_two_view(2) * r_t_scale);
+      constraint.qvec12 = image_pair.second.qvec;
+      constraint.tvec12 = image_pair.second.tvec;
+    }
+    pgo_configs.AddEdgeConstraint(constraint);
+  }
+
+  // Add smooth motion constraint.
+  for (size_t idx = 1; idx < num_images - 1; idx++) {
+  }
   return pgo_configs;
 }
 

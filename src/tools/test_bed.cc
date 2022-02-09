@@ -32,24 +32,25 @@
 
 #include <Eigen/Dense>
 
-#include <unordered_set>
-
+#include "base/pose.h"
+#include "util/math.h"
 
 int main(int argc, char** argv) {
   
-  std::unordered_set<int> test_set = {1, 2, 3};
+  double rx = colmap::DegToRad(1.0);
+  double ry = colmap::DegToRad(1.0);
+  double rz = colmap::DegToRad(1.0);
+  Eigen::Matrix3d R = colmap::EulerAnglesToRotationMatrix(rx, ry, rz);
+  Eigen::Vector4d qvec = colmap::RotationMatrixToQuaternion(R);
 
-  while (!test_set.empty())
-  {
-    int item = *test_set.begin();
-    std::cout << "Current item: " << item << " all items: ";
-    for(const int& it: test_set){
-      std::cout << it << " ";
-    }
-    std::cout << std::endl;
-    test_set.erase(item);
-  }
-  
+  double scale1 = 0.03 / qvec(1);
+  double scale2 = 0.03 / qvec(2);
+  double scale3 = 0.03 / qvec(3);
+
+  double prior_weight_scale = 0.5 * 13000.0 / 2555.0;
+  std::cout << scale1 << " , " << scale2 << " , " << scale3 << std::endl;
+
+  std::cout << prior_weight_scale << std::endl;
   return 0;
 
 }
