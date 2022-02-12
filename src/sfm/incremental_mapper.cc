@@ -1574,17 +1574,22 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
 
   // Experimental phase:
   // hard code setting 1 deg rotation error is equivelent to 3 cm error
-  const double r_t_scale = 3.46832;  // this is an emprical number
-  const double prior_weight = 0.001;
-  const double prior_weight_scale = prior_weight *
-                                    static_cast<double>(num_image_pairs) /
-                                    static_cast<double>(num_images);
+  // which is: DegToRad(1.0) ~= 0.03;
 
-  Eigen::Vector3d rotation_uncertainty_prior(10.0, 10.0, 10.0);
-  Eigen::Vector3d translation_uncertainty_prior(0.3, 0.3, 0.3);
+  Eigen::Vector3d r_t_scale(
+      1.00889, 0.991437, 1.00889);  // pre-computed from DegToRad(1.0) ~= 0.03
 
-  Eigen::Vector3d rotation_uncertainty_two_view(5.0, 5.0, 5.0);
-  Eigen::Vector3d translation_uncertainty_two_view(0.1, 0.1, 0.1);
+  Eigen::Vector3d std_rotation_prior(DegToRad(10.0), DegToRad(10.0),
+                                     DegToRad(10.0));
+  Eigen::Vector3d std_translation_prior(0.3, 0.3, 0.03);
+
+  Eigen::Vector3d std_rotation_two_view(DegToRad(5.0), DegToRad(5.0),
+                                        DegToRad(5.0));
+  Eigen::Vector3d std_translation_two_view(0.1, 0.1, 0.1);
+
+  Eigen::Vector3d std_rotation_smooth(DegToRad(2.5), DegToRad(2.5),
+                                      DegToRad(2.5));
+  Eigen::Vector3d std_translation_smooth(0.05, 0.05, 0.05);
 
   // Add absolute pose constraint to pose graph.
   for (const auto& image : reconstruction_->Images()) {
@@ -1592,22 +1597,7 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     constraint.image_id = image.first;
     constraint.qvec = image.second.QvecPrior();
     constraint.tvec = image.second.TvecPrior();
-    constraint.information = Eigen::Matrix<double, 6, 6>::Identity();
-    constraint.information(0, 0) =
-        prior_weight_scale * (1.0 / translation_uncertainty_prior(0));
-    constraint.information(1, 1) =
-        prior_weight_scale * (1.0 / translation_uncertainty_prior(1));
-    constraint.information(2, 2) =
-        prior_weight_scale * (1.0 / translation_uncertainty_prior(2));
-    constraint.information(3, 3) =
-        prior_weight_scale *
-        (1.0 / (rotation_uncertainty_prior(0) * r_t_scale));
-    constraint.information(4, 4) =
-        prior_weight_scale *
-        (1.0 / (rotation_uncertainty_prior(1) * r_t_scale));
-    constraint.information(5, 5) =
-        prior_weight_scale *
-        (1.0 / (rotation_uncertainty_prior(2) * r_t_scale));
+    constraint.SetInformation(std_rotation_prior, std_translation_prior);
     pgo_configs.AddVertexConstraint(constraint);
   }
 
@@ -1635,32 +1625,16 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       constraint.type = PoseGraphEdgeConstraint::POSE_PRIOR;
       constraint.image_id1 = image_id1;
       constraint.image_id2 = image_id2;
-      constraint.information = Eigen::Matrix<double, 6, 6>::Identity();
-      constraint.information(0, 0) = 1.0 / translation_uncertainty_two_view(0);
-      constraint.information(1, 1) = 1.0 / translation_uncertainty_two_view(1);
-      constraint.information(2, 2) = 1.0 / translation_uncertainty_two_view(2);
-      constraint.information(3, 3) =
-          1.0 / (rotation_uncertainty_two_view(0) * r_t_scale);
-      constraint.information(4, 4) =
-          1.0 / (rotation_uncertainty_two_view(1) * r_t_scale);
-      constraint.information(5, 5) =
-          1.0 / (rotation_uncertainty_two_view(2) * r_t_scale);
+      constraint.SetInformation(std_rotation_two_view,
+                                std_translation_two_view);
       constraint.qvec12 = image_pair.second.qvec;
       constraint.tvec12 = image_pair.second.tvec * baseline;
     } else {
       constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
       constraint.image_id1 = image_id1;
       constraint.image_id2 = image_id2;
-      constraint.information = Eigen::Matrix<double, 6, 6>::Identity();
-      constraint.information(0, 0) = 1.0 / translation_uncertainty_two_view(0);
-      constraint.information(1, 1) = 1.0 / translation_uncertainty_two_view(1);
-      constraint.information(2, 2) = 1.0 / translation_uncertainty_two_view(2);
-      constraint.information(3, 3) =
-          1.0 / (rotation_uncertainty_two_view(0) * r_t_scale);
-      constraint.information(4, 4) =
-          1.0 / (rotation_uncertainty_two_view(1) * r_t_scale);
-      constraint.information(5, 5) =
-          1.0 / (rotation_uncertainty_two_view(2) * r_t_scale);
+      constraint.SetInformation(std_rotation_two_view,
+                                std_translation_two_view);
       constraint.qvec12 = image_pair.second.qvec;
       constraint.tvec12 = image_pair.second.tvec;
     }
@@ -1669,6 +1643,16 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
 
   // Add smooth motion constraint.
   for (size_t idx = 1; idx < num_images - 1; idx++) {
+    const image_t image_id1 = ordered_image_ids[idx - 1];
+    const image_t image_id2 = ordered_image_ids[idx];
+    const image_t image_id3 = ordered_image_ids[idx + 1];
+
+    PoseGraphSmoothMotionConstraint constriant;
+    constriant.image_id1 = image_id1;
+    constriant.image_id2 = image_id2;
+    constriant.image_id3 = image_id3;
+    constriant.SetInformation(std_rotation_smooth, std_translation_smooth);
+    pgo_configs.AddSmoothMotionConstraint(constriant);
   }
   return pgo_configs;
 }

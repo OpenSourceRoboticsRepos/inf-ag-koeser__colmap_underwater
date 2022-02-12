@@ -87,6 +87,11 @@ void PoseGraphOptimizationConfig::AddVertexConstraint(
   vertex_constraints_.push_back(constraint);
 }
 
+void PoseGraphOptimizationConfig::AddSmoothMotionConstraint(
+    const PoseGraphSmoothMotionConstraint& constraint) {
+  smooth_motion_constraints_.push_back(constraint);
+}
+
 const std::vector<PoseGraphEdgeConstraint,
                   Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
 PoseGraphOptimizationConfig::EdgeConstraints() {
@@ -107,6 +112,17 @@ PoseGraphOptimizationConfig::VertexConstraints() {
 const PoseGraphVertexConstraint& PoseGraphOptimizationConfig::VertexConstraint(
     const size_t index) {
   return vertex_constraints_[index];
+}
+
+const std::vector<PoseGraphSmoothMotionConstraint,
+                  Eigen::aligned_allocator<PoseGraphSmoothMotionConstraint>>&
+PoseGraphOptimizationConfig::SmoothMotionConstraints() const {
+  return smooth_motion_constraints_;
+}
+
+const PoseGraphSmoothMotionConstraint&
+PoseGraphOptimizationConfig::SmoothMotionConstraint(const size_t index) const {
+  return smooth_motion_constraints_[index];
 }
 
 void PoseGraphOptimizationConfig::SetConstantPose(const image_t image_id) {
@@ -189,16 +205,25 @@ const ceres::Solver::Summary& PoseGraphOptimizer::Summary() const {
 void PoseGraphOptimizer::SetUp(Reconstruction* reconstruction,
                                ceres::LossFunction* loss_function) {
   const std::vector<PoseGraphVertexConstraint,
-                    Eigen::aligned_allocator<PoseGraphVertexConstraint>>
+                    Eigen::aligned_allocator<PoseGraphVertexConstraint>>&
       vertex_constraints = config_.VertexConstraints();
   const std::vector<PoseGraphEdgeConstraint,
                     Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
       edge_constraints = config_.EdgeConstraints();
+  const std::vector<PoseGraphSmoothMotionConstraint,
+                    Eigen::aligned_allocator<PoseGraphSmoothMotionConstraint>>&
+      smooth_motion_constraints = config_.SmoothMotionConstraints();
+
   for (const PoseGraphVertexConstraint& constraint : vertex_constraints) {
     AddVertexConstraintToProblem(constraint, reconstruction, loss_function);
   }
   for (const PoseGraphEdgeConstraint& constraint : edge_constraints) {
     AddEdgeConstraintToProblem(constraint, reconstruction, loss_function);
+  }
+  for (const PoseGraphSmoothMotionConstraint& constraint :
+       smooth_motion_constraints) {
+    AddSmoothMotionConstraintToProblem(constraint, reconstruction,
+                                       loss_function);
   }
 }
 
@@ -297,6 +322,54 @@ void PoseGraphOptimizer::AddVertexConstraintToProblem(
     problem_->SetParameterBlockConstant(tvec_data);
   } else {
     problem_->SetParameterization(qvec_data, quaternion_parameterization);
+  }
+}
+
+void PoseGraphOptimizer::AddSmoothMotionConstraintToProblem(
+    const PoseGraphSmoothMotionConstraint& constraint,
+    Reconstruction* reconstruction, ceres::LossFunction* loss_function) {
+  Image& image1 = reconstruction->Image(constraint.image_id1);
+  Image& image2 = reconstruction->Image(constraint.image_id2);
+  Image& image3 = reconstruction->Image(constraint.image_id3);
+
+  const bool constant_pose1 = config_.HasConstantPose(constraint.image_id1);
+  const bool constant_pose2 = config_.HasConstantPose(constraint.image_id2);
+  const bool constant_pose3 = config_.HasConstantPose(constraint.image_id3);
+
+  Eigen::Matrix<double, 6, 6> sqrt_information =
+      constraint.information.llt().matrixL();
+
+  ceres::CostFunction* cost_function =
+      SmoothMotion6DCostFunction::Create(sqrt_information);
+
+  problem_->AddResidualBlock(cost_function, loss_function, image1.Qvec().data(),
+                             image1.Tvec().data(), image2.Qvec().data(),
+                             image2.Tvec().data(), image3.Qvec().data(),
+                             image3.Tvec().data());
+
+  // Set pose parameterization.
+  ceres::LocalParameterization* quaternion_parameterization =
+      new ceres::QuaternionParameterization;
+  if (constant_pose1) {
+    problem_->SetParameterBlockConstant(image1.Qvec().data());
+    problem_->SetParameterBlockConstant(image1.Tvec().data());
+  } else {
+    problem_->SetParameterization(image1.Qvec().data(),
+                                  quaternion_parameterization);
+  }
+  if (constant_pose2) {
+    problem_->SetParameterBlockConstant(image2.Qvec().data());
+    problem_->SetParameterBlockConstant(image2.Tvec().data());
+  } else {
+    problem_->SetParameterization(image2.Qvec().data(),
+                                  quaternion_parameterization);
+  }
+  if (constant_pose3) {
+    problem_->SetParameterBlockConstant(image3.Qvec().data());
+    problem_->SetParameterBlockConstant(image3.Tvec().data());
+  } else {
+    problem_->SetParameterization(image3.Qvec().data(),
+                                  quaternion_parameterization);
   }
 }
 

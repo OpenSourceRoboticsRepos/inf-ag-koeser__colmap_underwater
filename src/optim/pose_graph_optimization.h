@@ -62,6 +62,17 @@ struct PoseGraphEdgeConstraint {
 
   // Information matrix for the pose constraint.
   Eigen::Matrix<double, 6, 6> information;
+
+  void SetInformation(const Eigen::Vector3d& std_rotation,
+                      const Eigen::Vector3d& std_translation) {
+    information.setZero();
+    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
+    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
+    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
+    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
+    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
+    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
+  }
 };
 
 // Pose graph vertex constraint.
@@ -77,6 +88,38 @@ struct PoseGraphVertexConstraint {
 
   // Information matrix for the pose constraint.
   Eigen::Matrix<double, 6, 6> information;
+
+  void SetInformation(const Eigen::Vector3d& std_rotation,
+                      const Eigen::Vector3d& std_translation) {
+    information.setZero();
+    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
+    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
+    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
+    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
+    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
+    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
+  }
+};
+
+struct PoseGraphSmoothMotionConstraint {
+  EIGEN_MAKE_ALIGNED_OPERATOR_NEW
+
+  image_t image_id1;
+  image_t image_id2;
+  image_t image_id3;
+
+  Eigen::Matrix<double, 6, 6> information;
+
+  void SetInformation(const Eigen::Vector3d& std_rotation,
+                      const Eigen::Vector3d& std_translation) {
+    information.setZero();
+    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
+    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
+    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
+    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
+    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
+    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
+  }
 };
 
 struct PoseGraphOptimizationOptions {
@@ -139,17 +182,30 @@ class PoseGraphOptimizationConfig {
   // Add pose graph vertex constraint.
   void AddVertexConstraint(const PoseGraphVertexConstraint& constraint);
 
+  // Add pose graph smooth motion constraint.
+  void AddSmoothMotionConstraint(
+      const PoseGraphSmoothMotionConstraint& constraint);
+
   // Access const edge constraint data.
   const std::vector<PoseGraphEdgeConstraint,
                     Eigen::aligned_allocator<PoseGraphEdgeConstraint>>&
   EdgeConstraints();
+
   const PoseGraphEdgeConstraint& EdgeConstraint(const size_t index);
 
   // Access const vertex constraint data.
   const std::vector<PoseGraphVertexConstraint,
                     Eigen::aligned_allocator<PoseGraphVertexConstraint>>&
   VertexConstraints();
+
   const PoseGraphVertexConstraint& VertexConstraint(const size_t index);
+
+  const std::vector<PoseGraphSmoothMotionConstraint,
+                    Eigen::aligned_allocator<PoseGraphSmoothMotionConstraint>>&
+  SmoothMotionConstraints() const;
+
+  const PoseGraphSmoothMotionConstraint& SmoothMotionConstraint(
+      const size_t index) const;
 
   // Set the pose of added images as constant. The pose is defined as the
   // rotational and translational part of the projection matrix.
@@ -164,6 +220,9 @@ class PoseGraphOptimizationConfig {
   std::vector<PoseGraphVertexConstraint,
               Eigen::aligned_allocator<PoseGraphVertexConstraint>>
       vertex_constraints_;
+  std::vector<PoseGraphSmoothMotionConstraint,
+              Eigen::aligned_allocator<PoseGraphSmoothMotionConstraint>>
+      smooth_motion_constraints_;
   std::unordered_set<image_t> constant_poses_;
 };
 
@@ -188,6 +247,9 @@ class PoseGraphOptimizer {
   void AddVertexConstraintToProblem(const PoseGraphVertexConstraint& constraint,
                                     Reconstruction* reconstruction,
                                     ceres::LossFunction* loss_function);
+  void AddSmoothMotionConstraintToProblem(
+      const PoseGraphSmoothMotionConstraint& constraint,
+      Reconstruction* reconstruction, ceres::LossFunction* loss_function);
 
   void TearDown(Reconstruction* reconstruction);
 

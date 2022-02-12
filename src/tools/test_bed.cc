@@ -35,22 +35,63 @@
 #include "base/pose.h"
 #include "util/math.h"
 
+using namespace colmap;
+
 int main(int argc, char** argv) {
+  const double rx = DegToRad(1.0);
+  const double ry = DegToRad(1.0);
+  const double rz = DegToRad(1.0);
+
+  const double tx = 0.03;
+
+  Eigen::Vector4d qvec =
+      RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(rx, ry, rz));
+
+  std::cout << "qvec: " << qvec << std::endl;
+
+  const double r_t_scale_0 = rx * tx / (tx * 2.0 * qvec(1));
+  const double r_t_scale_1 = ry * tx / (tx * 2.0 * qvec(2));
+  const double r_t_scale_2 = rz * tx / (tx * 2.0 * qvec(3));
+  std::cout << "r_t_scale_0: " << r_t_scale_0 << std::endl;
+  std::cout << "r_t_scale_1: " << r_t_scale_1 << std::endl;
+  std::cout << "r_t_scale_2: " << r_t_scale_2 << std::endl;
+
+  //std::cout << "lhs: " << tx * 1.0 / (tx * tx) << std::endl;
   
-  double rx = colmap::DegToRad(1.0);
-  double ry = colmap::DegToRad(1.0);
-  double rz = colmap::DegToRad(1.0);
-  Eigen::Matrix3d R = colmap::EulerAnglesToRotationMatrix(rx, ry, rz);
-  Eigen::Vector4d qvec = colmap::RotationMatrixToQuaternion(R);
 
-  double scale1 = 0.03 / qvec(1);
-  double scale2 = 0.03 / qvec(2);
-  double scale3 = 0.03 / qvec(3);
+  Eigen::Matrix<double, 6, 6> information =
+      Eigen::Matrix<double, 6, 6>::Identity();
 
-  double prior_weight_scale = 0.5 * 13000.0 / 2555.0;
-  std::cout << scale1 << " , " << scale2 << " , " << scale3 << std::endl;
+  Eigen::Vector3d rotation_error(DegToRad(1.0), DegToRad(1.0),
+                                       DegToRad(1.0));
+  Eigen::Vector3d translation_error(0.01, 0.01, 0.01);
 
-  std::cout << prior_weight_scale << std::endl;
+  Eigen::Vector4d qvec_error = RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(rotation_error(0), rotation_error(1), rotation_error(2)));
+
+  information(0, 0) = 1.0 / (0.3 * 0.3);
+  information(1, 1) = 1.0 / (0.3 * 0.3);
+  information(2, 2) = 1.0 / (0.3 * 0.3);
+  information(3, 3) = 1.0 / (DegToRad(10.0) * DegToRad(10.0));
+  information(4, 4) = 1.0 / (DegToRad(10.0) * DegToRad(10.0));
+  information(5, 5) = 1.0 / (DegToRad(10.0) * DegToRad(10.0));
+
+  Eigen::Matrix<double, 6, 6> sqrt_information = information.llt().matrixL();
+
+  std::cout << "sqrt_info1: \n" << sqrt_information << std::endl;
+
+  Eigen::Matrix<double, 6, 1> error, weighted_error;
+  error(0) = translation_error(0);
+  error(1) = translation_error(1);
+  error(2) = translation_error(2);
+  error(3) = 2.0 * qvec_error(1);
+  error(4) = 2.0 * qvec_error(2);
+  error(5) = 2.0 * qvec_error(3);
+
+  weighted_error = error;
+  weighted_error.applyOnTheLeft(sqrt_information);
+
+  std::cout << "         error: " << error.transpose() << std::endl;
+  std::cout << "weighted error: " << weighted_error.transpose() << std::endl;
+
   return 0;
-
 }
