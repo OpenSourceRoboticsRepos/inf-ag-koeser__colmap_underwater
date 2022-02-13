@@ -1587,9 +1587,9 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
                                         DegToRad(5.0));
   Eigen::Vector3d std_translation_two_view(0.1, 0.1, 0.1);
 
-  Eigen::Vector3d std_rotation_smooth(DegToRad(2.5), DegToRad(2.5),
-                                      DegToRad(2.5));
-  Eigen::Vector3d std_translation_smooth(0.05, 0.05, 0.05);
+  Eigen::Vector3d std_rotation_smooth(DegToRad(5.0), DegToRad(5.0),
+                                      DegToRad(5.0));
+  Eigen::Vector3d std_translation_smooth(0.1, 0.1, 0.1);
 
   // Add absolute pose constraint to pose graph.
   for (const auto& image : reconstruction_->Images()) {
