@@ -504,7 +504,8 @@ void IncrementalMapperController::Reconstruct(
       reconstruction.SetTvecCameraToPrior(tvec_c2p);
     }
 
-    // EstimateInitialGlobalPoseGraph(*options_, &mapper);
+    // Estimate global pose graph.
+    EstimateInitialGlobalPoseGraph(*options_, &mapper);
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {
