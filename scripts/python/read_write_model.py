@@ -29,8 +29,10 @@
 #
 # Author: Johannes L. Schoenberger (jsch-at-demuc-dot-de)
 
+from gc import collect
 import os
 import collections
+from nbformat import write
 import numpy as np
 import struct
 import argparse
@@ -38,8 +40,10 @@ import argparse
 
 CameraModel = collections.namedtuple(
     "CameraModel", ["model_id", "model_name", "num_params"])
+CameraNonSvpModel = collections.namedtuple(
+    "CameraNonSvpModel", ["non_svp_model_id", "non_svp_model_name", "num_non_svp_params"])
 Camera = collections.namedtuple(
-    "Camera", ["id", "model", "width", "height", "params"])
+    "Camera", ["id", "model", "non_svp_model", "width", "height", "params", "non_svp_params"])
 BaseImage = collections.namedtuple(
     "Image", ["id", "qvec", "tvec", "camera_id", "name", "xys", "point3D_ids"])
 Point3D = collections.namedtuple(
@@ -62,13 +66,23 @@ CAMERA_MODELS = {
     CameraModel(model_id=7, model_name="FOV", num_params=5),
     CameraModel(model_id=8, model_name="SIMPLE_RADIAL_FISHEYE", num_params=4),
     CameraModel(model_id=9, model_name="RADIAL_FISHEYE", num_params=5),
-    CameraModel(model_id=10, model_name="THIN_PRISM_FISHEYE", num_params=12)
+    CameraModel(model_id=10, model_name="THIN_PRISM_FISHEYE", num_params=12),
+    CameraModel(model_id=11, model_name="OPENCV_3RADIAL", num_params=9),
+    CameraModel(model_id=12, model_name="METASHAPE_FISHEYE", num_params=10)
 }
 CAMERA_MODEL_IDS = dict([(camera_model.model_id, camera_model)
                          for camera_model in CAMERA_MODELS])
 CAMERA_MODEL_NAMES = dict([(camera_model.model_name, camera_model)
                            for camera_model in CAMERA_MODELS])
 
+CAMERA_NON_SVP_MODELS = {
+    CameraNonSvpModel(non_svp_model_id=0, non_svp_model_name="THICK_SPHERICAL_REFRACTION", num_non_svp_params=8),
+    CameraNonSvpModel(non_svp_model_id=1, non_svp_model_name="THICK_PLANAR_REFRACTION", num_non_svp_params=8)
+}
+CAMERA_NON_SVP_MODEL_IDS = dict([(camera_non_svp_model.non_svp_model_id, camera_non_svp_model)
+                                 for camera_non_svp_model in CAMERA_NON_SVP_MODELS])
+CAMERA_NON_SVP_MODEL_NAMES = dict([(camera_non_svp_model.non_svp_model_name, camera_non_svp_model)
+                                 for camera_non_svp_model in CAMERA_NON_SVP_MODELS])
 
 def read_next_bytes(fid, num_bytes, format_char_sequence, endian_character="<"):
     """Read and unpack the next bytes from a binary file.
@@ -117,10 +131,18 @@ def read_cameras_text(path):
                 model = elems[1]
                 width = int(elems[2])
                 height = int(elems[3])
-                params = np.array(tuple(map(float, elems[4:])))
-                cameras[camera_id] = Camera(id=camera_id, model=model,
+                num_params = CAMERA_MODEL_NAMES[model].num_params
+                params = np.array(tuple(map(float, elems[4:4+num_params])))
+                # Extend to read NON_SVP_MODEL and NON_SVP_PARAMS
+                non_svp_model_id = -1
+                non_svp_params = None
+                non_svp_model = elems[4+num_params]
+                if not non_svp_model == "NONE":
+                    non_svp_model_id = CAMERA_NON_SVP_MODEL_NAMES[non_svp_model].non_svp_model_id
+                    non_svp_params = np.array(tuple(map(float, elems[5+num_params:])))
+                cameras[camera_id] = Camera(id=camera_id, model=model, non_svp_model=non_svp_model,
                                             width=width, height=height,
-                                            params=params)
+                                            params=params, non_svp_params=non_svp_params)
     return cameras
 
 
@@ -144,11 +166,21 @@ def read_cameras_binary(path_to_model_file):
             num_params = CAMERA_MODEL_IDS[model_id].num_params
             params = read_next_bytes(fid, num_bytes=8*num_params,
                                      format_char_sequence="d"*num_params)
+            # Extend to read NON_SVP_MODEL and NON_SVP_PARAMS.
+            non_svp_model_id = read_next_bytes(fid, num_bytes=4, format_char_sequence="i")
+            non_svp_model_id = non_svp_model_id[0]
+            non_svp_model_name = "NONE"
+            num_non_svp_params = 0 
+            non_svp_params = None
+            if non_svp_model_id != -1:
+                non_svp_model_name = CAMERA_NON_SVP_MODEL_IDS[non_svp_model_id].non_svp_model_name
+                num_non_svp_params = CAMERA_NON_SVP_MODEL_IDS[non_svp_model_id].num_non_svp_params
+                non_svp_params = np.array(read_next_bytes(fid, num_bytes=8*num_non_svp_params, format_char_sequence="d"*num_non_svp_params))
+                
             cameras[camera_id] = Camera(id=camera_id,
-                                        model=model_name,
-                                        width=width,
-                                        height=height,
-                                        params=np.array(params))
+                                        model=model_name, non_svp_model=non_svp_model_name, 
+                                        width=width, height=height,
+                                        params=np.array(params), non_svp_params=non_svp_params)
         assert len(cameras) == num_cameras
     return cameras
 
@@ -160,12 +192,15 @@ def write_cameras_text(cameras, path):
         void Reconstruction::ReadCamerasText(const std::string& path)
     """
     HEADER = "# Camera list with one line of data per camera:\n" + \
-             "#   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[]\n" + \
+             "#   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[] NON_SVP_MODEL NON_SVP_PARAMS[]\n" + \
              "# Number of cameras: {}\n".format(len(cameras))
     with open(path, "w") as fid:
         fid.write(HEADER)
         for _, cam in cameras.items():
-            to_write = [cam.id, cam.model, cam.width, cam.height, *cam.params]
+            if cam.non_svp_model == "NONE":
+                to_write = [cam.id, cam.model, cam.width, cam.height, *cam.params, cam.non_svp_model]
+            else:
+                to_write = [cam.id, cam.model, cam.width, cam.height, *cam.params, cam.non_svp_model, *cam.non_svp_params]
             line = " ".join([str(elem) for elem in to_write])
             fid.write(line + "\n")
 
@@ -187,6 +222,13 @@ def write_cameras_binary(cameras, path_to_model_file):
             write_next_bytes(fid, camera_properties, "iiQQ")
             for p in cam.params:
                 write_next_bytes(fid, float(p), "d")
+            if cam.non_svp_model == "NONE":
+                write_next_bytes(fid, int(-1), "i")
+            else:
+                write_next_bytes(fid, CAMERA_NON_SVP_MODEL_NAMES[cam.non_svp_model].non_svp_model_id, "i")
+                for p in cam.non_svp_params:
+                    write_next_bytes(fid, float(p), "d")
+
     return cameras
 
 
