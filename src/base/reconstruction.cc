@@ -1612,7 +1612,7 @@ void Reconstruction::ReadCamerasText(const std::string& path) {
 
     // PARAMS
     camera.Params().clear();
-    const int num_params = CameraModelNumParams(camera.ModelId());
+    const size_t num_params = CameraModelNumParams(camera.ModelId());
     for (size_t i = 0; i < num_params; i++) {
       std::getline(line_stream, item, ' ');
       camera.Params().push_back(std::stold(item));
