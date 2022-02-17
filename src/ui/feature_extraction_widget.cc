@@ -206,7 +206,7 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   camera_params_text_->setEnabled(false);
 
   single_camera_cb_ = new QCheckBox("Shared for all images", this);
-  single_camera_cb_->setChecked(false);
+  single_camera_cb_->setChecked(true);
 
   single_camera_per_folder_cb_ = new QCheckBox("Shared per sub-folder", this);
   single_camera_per_folder_cb_->setChecked(false);
