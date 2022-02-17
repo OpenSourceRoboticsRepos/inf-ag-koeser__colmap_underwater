@@ -194,6 +194,7 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   camera_params_exif_rb_->setChecked(true);
 
   camera_params_custom_rb_ = new QRadioButton(tr("Custom parameters"), this);
+  camera_params_load_custom_pb_ = new QPushButton(tr("Load"), this);
 
   camera_params_info_ = new QLabel(tr(""), this);
   QPalette pal = QPalette(camera_params_info_->palette());
@@ -212,12 +213,17 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   QGroupBox* box = new QGroupBox(tr("Camera model"), this);
 
   QVBoxLayout* vbox = new QVBoxLayout(box);
+
+  QHBoxLayout* hbox_custom_calibration = new QHBoxLayout(box);
+  hbox_custom_calibration->addWidget(camera_params_custom_rb_);
+  hbox_custom_calibration->addWidget(camera_params_load_custom_pb_);
+
   vbox->addWidget(camera_model_cb_);
   vbox->addWidget(camera_params_info_);
   vbox->addWidget(single_camera_cb_);
   vbox->addWidget(single_camera_per_folder_cb_);
   vbox->addWidget(camera_params_exif_rb_);
-  vbox->addWidget(camera_params_custom_rb_);
+  vbox->addLayout(hbox_custom_calibration);
   vbox->addWidget(camera_params_text_);
   vbox->addStretch(1);
 
@@ -232,6 +238,12 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
           &QLineEdit::setDisabled);
   connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_text_,
           &QLineEdit::setEnabled);
+  connect(camera_params_exif_rb_, &QRadioButton::clicked, camera_params_load_custom_pb_,
+          &QPushButton::setDisabled);
+  connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_load_custom_pb_,
+          &QPushButton::setEnabled);
+  connect(camera_params_load_custom_pb_, &QPushButton::clicked,
+          this, &FeatureExtractionWidget::LoadCameraParametersFromFile);
 
   return box;
 }
