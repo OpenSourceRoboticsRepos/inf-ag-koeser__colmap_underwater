@@ -195,6 +195,7 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
 
   camera_params_custom_rb_ = new QRadioButton(tr("Custom parameters"), this);
   camera_params_load_custom_pb_ = new QPushButton(tr("Load"), this);
+  camera_params_load_custom_pb_->setEnabled(false);
 
   camera_params_info_ = new QLabel(tr(""), this);
   QPalette pal = QPalette(camera_params_info_->palette());
