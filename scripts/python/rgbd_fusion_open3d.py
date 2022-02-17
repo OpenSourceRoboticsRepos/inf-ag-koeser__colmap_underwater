@@ -20,7 +20,7 @@ def parse_args():
         required=False,
         help="single voxel length in meters",
         type=float,
-        default=0.001,
+        default=0.005,
     )
     parser.add_argument(
         "--sdf_trunc",
