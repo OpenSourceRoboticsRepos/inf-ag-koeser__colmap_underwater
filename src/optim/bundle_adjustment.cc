@@ -505,14 +505,16 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     // const double pose_center_robust_fitting_error =
     //     config_.PoseCenterRobustFittingError();
     // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
-    Eigen::Matrix<double, 6, 6> information =
+
+
+      Eigen::Matrix<double, 6, 6> information =
         Eigen::Matrix<double, 6, 6>::Identity();
-    information(0, 0) = 40000;
-    information(1, 1) = 40000;
-    information(2, 2) = 40000;
-    information(3, 3) = 40000;
-    information(4, 4) = 40000;
-    information(5, 5) = 40000;
+      information(0, 0) = options_.information_matrix.at(0);
+      information(1, 1) = options_.information_matrix.at(1);
+      information(2, 2) = options_.information_matrix.at(2);
+      information(3, 3) = options_.information_matrix.at(3);
+      information(4, 4) = options_.information_matrix.at(4);
+      information(5, 5) = options_.information_matrix.at(5);
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         information.llt().matrixL();
     ceres::CostFunction* cost_function = nullptr;

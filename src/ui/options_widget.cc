@@ -148,8 +148,10 @@ QCheckBox* OptionsWidget::AddOptionBool(bool* option,
 }
 
 QLineEdit* OptionsWidget::AddOptionText(std::string* option,
-                                        const std::string& label_text) {
+                                        const std::string& label_text,
+                                        const std::string default_text) {
   QLineEdit* line_edit = new QLineEdit(this);
+  line_edit->setText(QString::fromStdString(default_text));
 
   AddOptionRow(label_text, line_edit, option);
 

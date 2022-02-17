@@ -84,8 +84,13 @@ struct BundleAdjustmentOptions {
   double pose_center_prior_weight_x = 1.0;
   double pose_center_prior_weight_y = 1.0;
   double pose_center_prior_weight_z = 1.0;
+
+  // Navigation weights
+  std::vector<double> information_matrix;
+
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
+
 
   BundleAdjustmentOptions() {
     solver_options.function_tolerance = 0.0;

@@ -59,7 +59,7 @@ class OptionsWidget : public QWidget {
       double* option, const std::string& label_text, const double min = 0,
       const double max = 1e7, const double step = 0.01, const int decimals = 2);
   QCheckBox* AddOptionBool(bool* option, const std::string& label_text);
-  QLineEdit* AddOptionText(std::string* option, const std::string& label_text);
+  QLineEdit* AddOptionText(std::string* option, const std::string& label_text, const std::string default_text = "");
   QLineEdit* AddOptionFilePath(std::string* option,
                                const std::string& label_text);
   QLineEdit* AddOptionDirPath(std::string* option,

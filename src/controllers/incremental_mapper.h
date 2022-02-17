@@ -156,6 +156,9 @@ struct IncrementalMapperOptions {
   // QW, QX, QY, QZ, TX, TY, TZ. Short: (T_camera_to_prior, or T_c2p)
   std::string transform_camera_to_prior = "";
 
+  // Set navigation weights as information matrix
+  std::string ba_information_matrix = "0.01, 0.01, 0.01, 0.01, 0.01, 0.01";
+
   // Whether to optimize the camera-to-prior transformation during bundle adjustment.
   bool optimize_transform_camera_to_prior = false;
 

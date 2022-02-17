@@ -264,6 +264,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
   options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
   options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
+  options.information_matrix = CSVToVector<double>(ba_information_matrix);
   return options;
 }
 
@@ -293,6 +294,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
   options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
   options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
+  options.information_matrix = CSVToVector<double>(ba_information_matrix);
   return options;
 }
 
