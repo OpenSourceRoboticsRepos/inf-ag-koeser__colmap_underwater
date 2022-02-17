@@ -126,7 +126,7 @@ def rgbd_fusion(cameras,
     print("Extracting a triangle mesh from the volume.")
     mesh = volume.extract_triangle_mesh()
     mesh.compute_vertex_normals()
-    print("Obtained mesh:\n", mesh)
+    print(mesh)
     o3d.io.write_triangle_mesh(os.path.join(data_path, "mesh.ply"), mesh)
 
     if color_map_optimization:
@@ -148,7 +148,7 @@ def rgbd_fusion(cameras,
                         maximum_iteration=maximum_iteration))
 
         print("Finished color map optimization")
-        print("Obtained mesh:\n", mesh)
+        print(mesh)
         o3d.io.write_triangle_mesh(
             os.path.join(data_path, "mesh-color-optimized.ply"), mesh)
 
