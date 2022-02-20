@@ -31,6 +31,7 @@
 #include <iostream>
 
 #include <Eigen/Dense>
+#include <ceres/rotation.h>
 
 #include "base/pose.h"
 #include "util/math.h"
@@ -38,60 +39,60 @@
 using namespace colmap;
 
 int main(int argc, char** argv) {
-  const double rx = DegToRad(1.0);
-  const double ry = DegToRad(1.0);
-  const double rz = DegToRad(1.0);
+  const Eigen::Vector3d std_rotation(DegToRad(0.5), DegToRad(0.5),
+                                     DegToRad(0.5));
+  const Eigen::Vector3d std_translation(0.005, 0.005, 0.005);
 
-  const double tx = 0.03;
+  int method = 2;
 
-  Eigen::Vector4d qvec =
-      RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(rx, ry, rz));
-
-  std::cout << "qvec: " << qvec << std::endl;
-
-  const double r_t_scale_0 = rx * tx / (tx * 2.0 * qvec(1));
-  const double r_t_scale_1 = ry * tx / (tx * 2.0 * qvec(2));
-  const double r_t_scale_2 = rz * tx / (tx * 2.0 * qvec(3));
-  std::cout << "r_t_scale_0: " << r_t_scale_0 << std::endl;
-  std::cout << "r_t_scale_1: " << r_t_scale_1 << std::endl;
-  std::cout << "r_t_scale_2: " << r_t_scale_2 << std::endl;
-
-  //std::cout << "lhs: " << tx * 1.0 / (tx * tx) << std::endl;
-  
-
+  // Set information matrix
   Eigen::Matrix<double, 6, 6> information =
       Eigen::Matrix<double, 6, 6>::Identity();
+  if (method == 1) {
+    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
+    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
+    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
+    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
+    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
+    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
+  } else if (method == 2) {
+    Eigen::Vector4d std_qvec =
+        RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
+            std_rotation(0), std_rotation(1), std_rotation(2)));
+    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
+    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
+    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
+    information(3, 3) = 1.0 / (4.0 * std_qvec(1) * std_qvec(1));
+    information(4, 4) = 1.0 / (4.0 * std_qvec(2) * std_qvec(2));
+    information(5, 5) = 1.0 / (4.0 * std_qvec(3) * std_qvec(3));
+  }
 
-  Eigen::Vector3d rotation_error(DegToRad(1.0), DegToRad(1.0),
-                                       DegToRad(1.0));
-  Eigen::Vector3d translation_error(0.01, 0.01, 0.01);
-
-  Eigen::Vector4d qvec_error = RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(rotation_error(0), rotation_error(1), rotation_error(2)));
-
-  information(0, 0) = 1.0 / (0.3 * 0.3);
-  information(1, 1) = 1.0 / (0.3 * 0.3);
-  information(2, 2) = 1.0 / (0.3 * 0.3);
-  information(3, 3) = 1.0 / (DegToRad(10.0) * DegToRad(10.0));
-  information(4, 4) = 1.0 / (DegToRad(10.0) * DegToRad(10.0));
-  information(5, 5) = 1.0 / (DegToRad(10.0) * DegToRad(10.0));
-
+  //information = Eigen::Matrix<double, 6, 6>::Identity() * 40000;
   Eigen::Matrix<double, 6, 6> sqrt_information = information.llt().matrixL();
 
-  std::cout << "sqrt_info1: \n" << sqrt_information << std::endl;
+  Eigen::Vector3d translation_error(0.03, 0.03, 0.03);
+  Eigen::Vector3d rotation_error(DegToRad(5.0), DegToRad(5.0), DegToRad(5.0));
 
-  Eigen::Matrix<double, 6, 1> error, weighted_error;
-  error(0) = translation_error(0);
-  error(1) = translation_error(1);
-  error(2) = translation_error(2);
-  error(3) = 2.0 * qvec_error(1);
-  error(4) = 2.0 * qvec_error(2);
-  error(5) = 2.0 * qvec_error(3);
+  Eigen::Vector4d qvec_error =
+      RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
+          rotation_error(0), rotation_error(1), rotation_error(2)));
+  Eigen::Vector3d angle_axis_error;
+  ceres::QuaternionToAngleAxis(qvec_error.data(), angle_axis_error.data());
+  Eigen::Vector6d pose_error;
+  pose_error(0) = translation_error(0);
+  pose_error(1) = translation_error(1);
+  pose_error(2) = translation_error(2);
+  pose_error(3) = 2.0 * qvec_error(1);
+  pose_error(4) = 2.0 * qvec_error(2);
+  pose_error(5) = 2.0 * qvec_error(3);
 
-  weighted_error = error;
-  weighted_error.applyOnTheLeft(sqrt_information);
+  Eigen::Vector6d weighted_pose_error = pose_error;
+  weighted_pose_error.applyOnTheLeft(sqrt_information);
 
-  std::cout << "         error: " << error.transpose() << std::endl;
-  std::cout << "weighted error: " << weighted_error.transpose() << std::endl;
-
+  
+  std::cout << "sqrt information: \n" << sqrt_information << std::endl;
+  std::cout << "         error: " << pose_error.transpose() << std::endl;
+  std::cout << "weighted error: " << weighted_pose_error.transpose()
+            << std::endl;
   return 0;
 }

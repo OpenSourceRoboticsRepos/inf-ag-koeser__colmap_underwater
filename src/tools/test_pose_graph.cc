@@ -62,9 +62,24 @@ int main(int argc, char* argv[]) {
   pgo_options.solver_options.max_num_iterations = 500;
   pgo_options.solver_options.max_linear_solver_iterations = 200;
 
+  pgo_options.use_smooth_motion_constraint = true;
+  pgo_options.use_two_view_geometry = false;
+  reconstruction.SetOptimizeTransformCameraToPrior(false);
+
   // Run pose graph
   mapper.EstimateInitialGlobalPoseGraph(mapper_options, pgo_options);
 
+  // Run second time with two-view geometry.
+  pgo_options.use_two_view_geometry = true;
+  //mapper.EstimateInitialGlobalPoseGraph(mapper_options, pgo_options);
+
+  if (reconstruction.ApplyTransformCameraToPrior() &&
+      reconstruction.OptimizeTransformCameraToPrior()) {
+    std::cout << "Optimized camera-to-prior transformation: \n"
+              << "Qvec: " << reconstruction.QvecCameraToPrior().transpose()
+              << " , Tvec: " << reconstruction.TvecCameraToPrior().transpose()
+              << std::endl;
+  }
   // Output
   reconstruction.WriteText(output_path);
 

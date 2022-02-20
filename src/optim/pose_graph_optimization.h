@@ -62,17 +62,6 @@ struct PoseGraphEdgeConstraint {
 
   // Information matrix for the pose constraint.
   Eigen::Matrix<double, 6, 6> information;
-
-  void SetInformation(const Eigen::Vector3d& std_rotation,
-                      const Eigen::Vector3d& std_translation) {
-    information.setZero();
-    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
-    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
-    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
-    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
-    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
-    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
-  }
 };
 
 // Pose graph vertex constraint.
@@ -88,17 +77,6 @@ struct PoseGraphVertexConstraint {
 
   // Information matrix for the pose constraint.
   Eigen::Matrix<double, 6, 6> information;
-
-  void SetInformation(const Eigen::Vector3d& std_rotation,
-                      const Eigen::Vector3d& std_translation) {
-    information.setZero();
-    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
-    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
-    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
-    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
-    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
-    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
-  }
 };
 
 struct PoseGraphSmoothMotionConstraint {
@@ -109,17 +87,6 @@ struct PoseGraphSmoothMotionConstraint {
   image_t image_id3;
 
   Eigen::Matrix<double, 6, 6> information;
-
-  void SetInformation(const Eigen::Vector3d& std_rotation,
-                      const Eigen::Vector3d& std_translation) {
-    information.setZero();
-    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
-    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
-    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
-    information(3, 3) = 1.0 / (std_rotation(0) * std_rotation(0));
-    information(4, 4) = 1.0 / (std_rotation(1) * std_rotation(1));
-    information(5, 5) = 1.0 / (std_rotation(2) * std_rotation(2));
-  }
 };
 
 struct PoseGraphOptimizationOptions {
@@ -130,11 +97,11 @@ struct PoseGraphOptimizationOptions {
   // Scaling factor determines residual at which robustfication takes place.
   double loss_function_scale = 1.0;
 
-  /// TODO: (add a switch) Whether to use pose priors (requires pose priors).
-  // bool use_pose_priors = true;
+  // Whether to use two-view geometry for pose graph edge constraint.
+  bool use_two_view_geometry = true;
 
-  /// TODO: (add a switch) Whether to use two-view geometry.
-  // bool use_two_view_geometry = true;
+  // Whether to use smooth motion constraint.
+  bool use_smooth_motion_constraint = false;
 
   // Whether to print a final summary.
   bool print_summary = true;

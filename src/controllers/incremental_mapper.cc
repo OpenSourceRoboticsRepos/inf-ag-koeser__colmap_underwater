@@ -149,6 +149,14 @@ void EstimateInitialGlobalPoseGraph(const IncrementalMapperOptions& options,
   custom_mapper_options.init_max_forward_motion = 1.0;
   custom_mapper_options.init_min_tri_angle = 0.0;
 
+  // First phase, we smooth the pose priors.
+  pgo_options.use_smooth_motion_constraint = true;
+  pgo_options.use_two_view_geometry = false;
+  mapper->EstimateInitialGlobalPoseGraph(custom_mapper_options, pgo_options);
+
+  // Second phase, we use two-view geometries but no smooth motion constraint.
+  pgo_options.use_smooth_motion_constraint = false;
+  pgo_options.use_two_view_geometry = true;
   mapper->EstimateInitialGlobalPoseGraph(custom_mapper_options, pgo_options);
 }
 

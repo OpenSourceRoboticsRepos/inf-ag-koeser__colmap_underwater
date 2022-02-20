@@ -505,14 +505,19 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     // const double pose_center_robust_fitting_error =
     //     config_.PoseCenterRobustFittingError();
     // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
+    Eigen::Vector3d std_rotation(DegToRad(0.5), DegToRad(0.5), DegToRad(0.5));
+    Eigen::Vector3d std_translation(0.005, 0.005, 0.005);
+    Eigen::Vector4d std_qvec =
+        RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
+            std_rotation(0), std_rotation(1), std_rotation(2)));
     Eigen::Matrix<double, 6, 6> information =
         Eigen::Matrix<double, 6, 6>::Identity();
-    information(0, 0) = 40000;
-    information(1, 1) = 40000;
-    information(2, 2) = 40000;
-    information(3, 3) = 40000;
-    information(4, 4) = 40000;
-    information(5, 5) = 40000;
+    information(0, 0) = 1.0 / (std_translation(0) * std_translation(0));
+    information(1, 1) = 1.0 / (std_translation(1) * std_translation(1));
+    information(2, 2) = 1.0 / (std_translation(2) * std_translation(2));
+    information(3, 3) = 1.0 / (4.0 * std_qvec(1) * std_qvec(1));
+    information(4, 4) = 1.0 / (4.0 * std_qvec(2) * std_qvec(2));
+    information(5, 5) = 1.0 / (4.0 * std_qvec(3) * std_qvec(3));
     const Eigen::Matrix<double, 6, 6> sqrt_information =
         information.llt().matrixL();
     ceres::CostFunction* cost_function = nullptr;
@@ -720,7 +725,8 @@ void BundleAdjuster::ParameterizePoints(Reconstruction* reconstruction) {
 
 void BundleAdjuster::ParameterizeCameraToPriorTransformation(
     Reconstruction* reconstruction) {
-  if (reconstruction->OptimizeTransformCameraToPrior()) {
+  if (reconstruction->ApplyTransformCameraToPrior() &&
+      reconstruction->OptimizeTransformCameraToPrior()) {
     ceres::LocalParameterization* quaternion_parameterization =
         new ceres::QuaternionParameterization;
     problem_->SetParameterization(reconstruction->QvecCameraToPrior().data(),

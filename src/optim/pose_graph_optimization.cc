@@ -296,17 +296,28 @@ void PoseGraphOptimizer::AddVertexConstraintToProblem(
 
   ceres::CostFunction* cost_function = nullptr;
   if (reconstruction->ApplyTransformCameraToPrior()) {
-    Eigen::Vector4d qvec_p2c, qvec_w2c;
-    Eigen::Vector3d tvec_p2c, tvec_w2c;
-    InvertPose(reconstruction->QvecCameraToPrior(),
-               reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
-    ConcatenatePoses(constraint.qvec, constraint.tvec, qvec_p2c, tvec_p2c,
-                     &qvec_w2c, &tvec_w2c);
+    if (!reconstruction->OptimizeTransformCameraToPrior()) {
+      // If the camera-to-prior transformation is not optimized.
+      Eigen::Vector4d qvec_p2c, qvec_w2c;
+      Eigen::Vector3d tvec_p2c, tvec_w2c;
+      InvertPose(reconstruction->QvecCameraToPrior(),
+                 reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+      ConcatenatePoses(constraint.qvec, constraint.tvec, qvec_p2c, tvec_p2c,
+                       &qvec_w2c, &tvec_w2c);
 
-    cost_function = AbsolutePose6DoFCostFunction::Create(qvec_w2c, tvec_w2c,
-                                                         sqrt_information);
-    problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
-                               tvec_data);
+      cost_function = AbsolutePose6DoFCostFunction::Create(qvec_w2c, tvec_w2c,
+                                                           sqrt_information);
+      problem_->AddResidualBlock(cost_function, loss_function, qvec_data,
+                                 tvec_data);
+    } else {
+      // Optimize the camera-to-prior transformation together in pose graph
+      // optimization.
+      cost_function = AbsolutePose6DoFWithRelTransformCostFunction::Create(
+          image.QvecPrior(), image.TvecPrior(), sqrt_information);
+      problem_->AddResidualBlock(cost_function, loss_function, qvec_data, tvec_data,
+                                 reconstruction->QvecCameraToPrior().data(),
+                                 reconstruction->TvecCameraToPrior().data());
+    }
   } else {
     cost_function = AbsolutePose6DoFCostFunction::Create(
         constraint.qvec, constraint.tvec, sqrt_information);
@@ -322,6 +333,11 @@ void PoseGraphOptimizer::AddVertexConstraintToProblem(
     problem_->SetParameterBlockConstant(tvec_data);
   } else {
     problem_->SetParameterization(qvec_data, quaternion_parameterization);
+  }
+  if (reconstruction->ApplyTransformCameraToPrior() &&
+      reconstruction->OptimizeTransformCameraToPrior()) {
+    problem_->SetParameterization(reconstruction->QvecCameraToPrior().data(),
+                                  quaternion_parameterization);
   }
 }
 
