@@ -1520,17 +1520,17 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
   // Some experimental setting for measurement uncertainties.
   /// TODO: add them to PoseGraphOptimizationOptions.
 
-  Eigen::Vector3d std_rotation_prior(DegToRad(10.0), DegToRad(10.0),
-                                     DegToRad(10.0));
-  Eigen::Vector3d std_translation_prior(0.03, 0.03, 0.03);
+  Eigen::Vector3d std_rotation_prior(DegToRad(20.0), DegToRad(20.0),
+                                     DegToRad(20.0));
+  Eigen::Vector3d std_translation_prior(0.3, 0.3, 0.3);
 
-  Eigen::Vector3d std_rotation_two_view(DegToRad(5.0), DegToRad(5.0),
-                                        DegToRad(5.0));
-  Eigen::Vector3d std_translation_two_view(0.1, 0.1, 0.1);
+  Eigen::Vector3d std_rotation_two_view(DegToRad(2.5), DegToRad(2.5),
+                                        DegToRad(2.5));
+  Eigen::Vector3d std_translation_two_view(0.01, 0.01, 0.01);
 
-  Eigen::Vector3d std_rotation_smooth(DegToRad(10.0), DegToRad(10.0),
-                                      DegToRad(10.0));
-  Eigen::Vector3d std_translation_smooth(0.01, 0.01, 0.01);
+  Eigen::Vector3d std_rotation_smooth(DegToRad(5.0), DegToRad(5.0),
+                                      DegToRad(5.0));
+  Eigen::Vector3d std_translation_smooth(0.05, 0.05, 0.05);
 
   Eigen::Vector4d std_qvec_prior(RotationMatrixToQuaternion(
       EulerAnglesToRotationMatrix(std_rotation_prior(0), std_rotation_prior(1),
@@ -1543,30 +1543,6 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
       RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
           std_rotation_smooth(0), std_rotation_smooth(1),
           std_rotation_smooth(2))));
-
-  // Sort images by its name (requires the images are taken by a temporary
-  // order).
-  std::vector<image_t> ordered_image_ids;
-  ordered_image_ids.reserve(reconstruction_->NumImages());
-  for (const auto& image : reconstruction_->Images()) {
-    ordered_image_ids.push_back(image.first);
-  }
-  const Reconstruction* tmp_reconstruction = reconstruction_;
-  std::sort(
-      ordered_image_ids.begin(), ordered_image_ids.end(),
-      [tmp_reconstruction](const image_t& image_id1, const image_t& image_id2) {
-        const Image& image1 = tmp_reconstruction->Image(image_id1);
-        const Image& image2 = tmp_reconstruction->Image(image_id2);
-        return image1.Name() < image2.Name();
-      });
-
-  // Convert ordered image ids and its corresponding index into an unordered_map
-  // such that the index can be searched efficiently.
-  std::unordered_map<image_t, int> ordered_image_ids_and_indices;
-  for (size_t idx = 0; idx < ordered_image_ids.size(); idx++) {
-    ordered_image_ids_and_indices.insert(
-        std::make_pair(ordered_image_ids[idx], static_cast<int>(idx)));
-  }
 
   // Add absolute pose constraint to pose graph (requires to have pose priors).
   for (const auto& image : reconstruction_->Images()) {
@@ -1621,38 +1597,18 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
     std::cout << "Succesfully computed " << num_image_pairs
               << " two view geometries." << std::endl;
     // Add relative pose constraint to pose graph.
-    const size_t local_window_size =
-        10;  // consider this number as a local window size
+
     for (const auto& image_pair : two_view_geometries) {
       PoseGraphEdgeConstraint constraint;
       image_t image_id1, image_id2;
       Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
 
-      if (abs(ordered_image_ids_and_indices[image_id1] -
-              abs(ordered_image_ids_and_indices[image_id2])) <
-          local_window_size) {
-        // consider this image pair is neighboring
+      constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
+      constraint.image_id1 = image_id1;
+      constraint.image_id2 = image_id2;
+      constraint.qvec12 = image_pair.second.qvec;
+      constraint.tvec12 = image_pair.second.tvec;
 
-        const Image& image1 = reconstruction_->Image(image_id1);
-        const Image& image2 = reconstruction_->Image(image_id2);
-
-        const double baseline =
-            CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
-                              image2.QvecPrior(), image2.TvecPrior())
-                .norm();
-
-        constraint.type = PoseGraphEdgeConstraint::POSE_PRIOR;
-        constraint.image_id1 = image_id1;
-        constraint.image_id2 = image_id2;
-        constraint.qvec12 = image_pair.second.qvec;
-        constraint.tvec12 = image_pair.second.tvec * baseline;
-      } else {
-        constraint.type = PoseGraphEdgeConstraint::TWO_VIEW_GEOMETRY;
-        constraint.image_id1 = image_id1;
-        constraint.image_id2 = image_id2;
-        constraint.qvec12 = image_pair.second.qvec;
-        constraint.tvec12 = image_pair.second.tvec;
-      }
       const Eigen::Vector4d std_qvec(
           RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
               std_rotation_two_view(0), std_rotation_two_view(1),
@@ -1676,6 +1632,29 @@ PoseGraphOptimizationConfig IncrementalMapper::ConfigureGlobalPoseGraph(
 
   // Add smooth motion constraint.
   if (pgo_options.use_smooth_motion_constraint) {
+    // Sort images by its name (requires the images are taken by a temporary
+    // order).
+    std::vector<image_t> ordered_image_ids;
+    ordered_image_ids.reserve(reconstruction_->NumImages());
+    for (const auto& image : reconstruction_->Images()) {
+      ordered_image_ids.push_back(image.first);
+    }
+    const Reconstruction* tmp_reconstruction = reconstruction_;
+    std::sort(ordered_image_ids.begin(), ordered_image_ids.end(),
+              [tmp_reconstruction](const image_t& image_id1,
+                                   const image_t& image_id2) {
+                const Image& image1 = tmp_reconstruction->Image(image_id1);
+                const Image& image2 = tmp_reconstruction->Image(image_id2);
+                return image1.Name() < image2.Name();
+              });
+
+    // Convert ordered image ids and its corresponding index into an
+    // unordered_map such that the index can be searched efficiently.
+    std::unordered_map<image_t, int> ordered_image_ids_and_indices;
+    for (size_t idx = 0; idx < ordered_image_ids.size(); idx++) {
+      ordered_image_ids_and_indices.insert(
+          std::make_pair(ordered_image_ids[idx], static_cast<int>(idx)));
+    }
     for (size_t idx = 1; idx < num_images - 1; idx++) {
       const image_t image_id1 = ordered_image_ids[idx - 1];
       const image_t image_id2 = ordered_image_ids[idx];

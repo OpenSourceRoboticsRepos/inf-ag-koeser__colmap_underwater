@@ -505,7 +505,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     // const double pose_center_robust_fitting_error =
     //     config_.PoseCenterRobustFittingError();
     // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
-    Eigen::Vector3d std_rotation(DegToRad(0.5), DegToRad(0.5), DegToRad(0.5));
+    Eigen::Vector3d std_rotation(DegToRad(0.3), DegToRad(0.3), DegToRad(0.3));
     Eigen::Vector3d std_translation(0.005, 0.005, 0.005);
     Eigen::Vector4d std_qvec =
         RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
