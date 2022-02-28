@@ -194,6 +194,8 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   camera_params_exif_rb_->setChecked(true);
 
   camera_params_custom_rb_ = new QRadioButton(tr("Custom parameters"), this);
+  camera_params_load_custom_pb_ = new QPushButton(tr("Load"), this);
+  camera_params_load_custom_pb_->setEnabled(false);
 
   camera_params_info_ = new QLabel(tr(""), this);
   QPalette pal = QPalette(camera_params_info_->palette());
@@ -204,7 +206,7 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   camera_params_text_->setEnabled(false);
 
   single_camera_cb_ = new QCheckBox("Shared for all images", this);
-  single_camera_cb_->setChecked(false);
+  single_camera_cb_->setChecked(true);
 
   single_camera_per_folder_cb_ = new QCheckBox("Shared per sub-folder", this);
   single_camera_per_folder_cb_->setChecked(false);
@@ -212,12 +214,17 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   QGroupBox* box = new QGroupBox(tr("Camera model"), this);
 
   QVBoxLayout* vbox = new QVBoxLayout(box);
+
+  QHBoxLayout* hbox_custom_calibration = new QHBoxLayout(box);
+  hbox_custom_calibration->addWidget(camera_params_custom_rb_);
+  hbox_custom_calibration->addWidget(camera_params_load_custom_pb_);
+
   vbox->addWidget(camera_model_cb_);
   vbox->addWidget(camera_params_info_);
   vbox->addWidget(single_camera_cb_);
   vbox->addWidget(single_camera_per_folder_cb_);
   vbox->addWidget(camera_params_exif_rb_);
-  vbox->addWidget(camera_params_custom_rb_);
+  vbox->addLayout(hbox_custom_calibration);
   vbox->addWidget(camera_params_text_);
   vbox->addStretch(1);
 
@@ -232,6 +239,12 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
           &QLineEdit::setDisabled);
   connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_text_,
           &QLineEdit::setEnabled);
+  connect(camera_params_exif_rb_, &QRadioButton::clicked, camera_params_load_custom_pb_,
+          &QPushButton::setDisabled);
+  connect(camera_params_custom_rb_, &QRadioButton::clicked, camera_params_load_custom_pb_,
+          &QPushButton::setEnabled);
+  connect(camera_params_load_custom_pb_, &QPushButton::clicked,
+          this, &FeatureExtractionWidget::LoadCameraParametersFromFile);
 
   return box;
 }
@@ -357,7 +370,7 @@ void FeatureExtractionWidget::WriteOptions() {
 void FeatureExtractionWidget::SelectCameraModel(const int idx) {
   const int code = camera_model_ids_[idx];
   camera_params_info_->setText(QString::fromStdString(StringPrintf(
-      "<small>Parameters: %s</small>", CameraModelParamsInfo(code).c_str())));
+                                                        "<small>Parameters: %s</small>", CameraModelParamsInfo(code).c_str())));
 }
 
 void FeatureExtractionWidget::SelectCameraNonSvpModel(const int idx) {
@@ -437,5 +450,101 @@ void FeatureExtractionWidget::Extract() {
   camera_params_text_->setText(old_camera_params_text);
   camera_non_svp_params_text_->setText(old_camera_non_svp_params_text);
 }
+
+
+void FeatureExtractionWidget::LoadCameraParametersFromFile()
+{
+  const std::string camera_parameters_path =
+      QFileDialog::getOpenFileName(this, tr("Select cameras file"), "",
+                                   tr("Project file (*.cameras.txt)"))
+      .toUtf8()
+      .constData();
+
+
+  std::ifstream file(camera_parameters_path);
+  CHECK(file.is_open()) << camera_parameters_path;
+
+  std::string line;
+  std::string item;
+
+  while (std::getline(file, line)) {
+    StringTrim(&line);
+
+    if (line.empty() || line[0] == '#') {
+      continue;
+    }
+
+    std::stringstream line_stream(line);
+
+    class Camera camera;
+
+    // ID
+    std::getline(line_stream, item, ' ');
+
+    // MODEL
+    std::getline(line_stream, item, ' ');
+    camera.SetModelIdFromName(item);
+    int model_id = colmap::CameraModelNameToId(item);
+    int count_cameras = camera_model_ids_.size();
+    int model_id_cb = 0;
+    bool found_cb_id = false;
+    for(int i=0;i<count_cameras;i++) {
+      if(camera_model_ids_[i]==model_id){
+        model_id_cb = i;
+        found_cb_id = true;
+        break;
+      }
+    }
+    if(!found_cb_id) {
+      // TODO show error
+      return;
+    }
+    camera_model_cb_->setCurrentIndex(model_id_cb);
+
+    // WIDTH
+    std::getline(line_stream, item, ' ');
+    camera.SetWidth(std::stoll(item));
+
+    // HEIGHT
+    std::getline(line_stream, item, ' ');
+    camera.SetHeight(std::stoll(item));
+
+    // PARAMS
+    camera.Params().clear();
+    camera_params_text_->clear();
+    const int num_params = CameraModelNumParams(camera.ModelId());
+    for (size_t i = 0; i < num_params; i++) {
+      std::getline(line_stream, item, ' ');
+      camera.Params().push_back(std::stold(item));
+      camera_params_text_->setText(camera_params_text_->text() + QString::fromStdString(item));
+      if(i<num_params-1) {
+        camera_params_text_->setText(camera_params_text_->text() + ", ");
+      }
+    }
+
+    CHECK(camera.VerifyParams());
+
+
+    // NON_SVP_MODEL
+    bool moreParamsToCome = false;
+    std::string oldLastParam = item;
+    std::getline(line_stream, item, ' ');
+    if(item!=oldLastParam) {
+      moreParamsToCome = true;
+    }
+
+    if (moreParamsToCome && item != "NONE") {
+      camera.SetNonSvpModelIdFromName(item);
+      camera.NonSvpParams().clear();
+      while (!line_stream.eof()) {
+        std::getline(line_stream, item, ' ');
+        camera.NonSvpParams().push_back(std::stold(item));
+      }
+      CHECK(camera.VerifyNonSvpParams());
+
+    }
+  }
+}
+
 
 }  // namespace colmap

@@ -60,15 +60,22 @@ bool ImageReaderOptions::Check() const {
     CHECK_OPTION(CameraNonSvpModelVerifyParams(
         non_svp_model_id, CSVToVector<double>(camera_non_svp_params)));
   }
-  
+
   return true;
 }
+
+//ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
+//    : options_(options),
+//      database_(database),
+//      image_index_(0) {
 
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
     : options_(options),
       database_(database),
       image_index_(0),
       global_tvec_prior_offset_(-999999.9, -999999.9, -999999.9) {
+
+
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.
@@ -175,7 +182,8 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
   //////////////////////////////////////////////////////////////////////////////
 
   if (mask && !options_.mask_path.empty()) {
-    const std::string mask_path =
+    const std::string mask_path = options_.camera_mask_path;
+
         JoinPaths(options_.mask_path,
                   GetRelativePath(options_.image_path, image_path) + ".png");
     if (ExistsFile(mask_path) && !mask->Read(mask_path, false)) {
@@ -315,19 +323,27 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
                         std::find(csv_header_values.begin(),
                                   csv_header_values.end(), "roll"));
 
-      // TODO check if existent
+      bool read_yaw_pitch_roll = true;
+      if(iter_yaw == iter_pitch && iter_pitch == iter_roll) {
+        read_yaw_pitch_roll = false;
+      }
 
       getline(fileStream, csv);
 
       auto csv_values = CSVToVector<std::string>(csv);
 
+
+
       auto latitude = atof(csv_values.at(iter_lat).c_str());
       auto longitude = atof(csv_values.at(iter_long).c_str());
       auto depth = atof(csv_values.at(iter_depth).c_str());
-      auto yaw = atof(csv_values.at(iter_yaw).c_str());
-      auto pitch = atof(csv_values.at(iter_pitch).c_str());
-      auto roll = atof(csv_values.at(iter_roll).c_str());
+      double yaw, pitch, roll;
+      if(read_yaw_pitch_roll) {
+        yaw = atof(csv_values.at(iter_yaw).c_str());
+        pitch = atof(csv_values.at(iter_pitch).c_str());
+        roll = atof(csv_values.at(iter_roll).c_str());
 
+      }
       Eigen::Vector3d tvec_prior_to_world;
 
 #ifdef GDAL_ENABLED
@@ -351,6 +367,12 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
 #endif
 
       if (options_.normalize_tvec_priors) {
+//        if (options_.global_tvec_prior_offset[0] == -999999.9 &&
+//            options_.global_tvec_prior_offset[1] == -999999.9 &&
+//            options_.global_tvec_prior_offset[2] == -999999.9) {
+//          options_.global_tvec_prior_offset = position_prior;
+//        }
+//        position_prior -= options_.global_tvec_prior_offset;
         if (global_tvec_prior_offset_[0] == -999999.9 &&
             global_tvec_prior_offset_[1] == -999999.9 &&
             global_tvec_prior_offset_[2] == -999999.9) {
@@ -370,6 +392,14 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
       Eigen::Matrix3d R_prior_to_world =
           EulerAnglesToRotationMatrix(roll, pitch, yaw);
 
+//      // If apply camera-odometry transformation?
+//      bool apply_camera_odometry_transform =
+//          options_.transform_camera_to_odometry.empty() ? false : true;
+//      if (!apply_camera_odometry_transform && read_yaw_pitch_roll) {
+//        const Eigen::Vector4d qvec_odometry_to_world =
+//            RotationMatrixToQuaternion(R_odometry_to_world);
+//        Eigen::Vector4d qvec_prior;
+//        Eigen::Vector3d tvec_prior;
       const Eigen::Vector4d qvec_prior_to_world =
           RotationMatrixToQuaternion(R_prior_to_world);
       Eigen::Vector4d qvec_world_to_prior;

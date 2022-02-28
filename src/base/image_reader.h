@@ -67,7 +67,7 @@ struct ImageReaderOptions {
   std::string camera_non_svp_model = "NONE";
 
   // Whether to use the same camera for all images.
-  bool single_camera = false;
+  bool single_camera = true;
 
   // Whether to use the same camera for all images in the same sub-folder.
   bool single_camera_per_folder = false;
@@ -101,11 +101,12 @@ struct ImageReaderOptions {
   // Read pose prior from CSV files. (Yaw, Pitch Roll, Latitude, Longitude,
   // Depth). If CSV file is provided, it should have the same filename with the
   // corresponding image name.
-  bool read_pose_prior_from_csv = false;
+  bool read_pose_prior_from_csv = true;
 
   // Whether to normalize the tvec priors by subtracting the first tvec prior.
   // (For data like GPS, this helps to remove big numbers).
   bool normalize_tvec_priors = true;
+  Eigen::Vector3d global_tvec_prior_offset = {-999999.9, -999999.9, -999999.9};
 
   bool Check() const;
 };
@@ -147,6 +148,7 @@ class ImageReader {
   // This is to remember the first tvec prior as the global tvec prior and
   // subtract all other tvec priors by the global tve prior.
   Eigen::Vector3d global_tvec_prior_offset_;
+  // TODO move this into ImageReaderOptions
 };
 
 }  // namespace colmap

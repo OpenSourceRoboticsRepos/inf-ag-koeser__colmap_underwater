@@ -240,12 +240,16 @@ std::vector<image_t> IncrementalMapper::FindNextImages(const Options& options) {
     // Only consider images with a sufficient number of visible points.
     if (image.second.NumVisiblePoints3D() <
         static_cast<size_t>(options.abs_pose_min_num_inliers)) {
+      std::cout << "Not enough visual points in img " << image.second.Name() << " (" << image.second.NumVisiblePoints3D() << "<" << options.abs_pose_min_num_inliers << "). Skipping." << std::endl;
+
       continue;
     }
 
     // Only try registration for a certain maximum number of times.
     const size_t num_reg_trials = num_reg_trials_[image.first];
     if (num_reg_trials >= static_cast<size_t>(options.max_reg_trials)) {
+      std::cout << "Too many registration tries for img " << image.second.Name() << " (max" << options.abs_pose_min_num_inliers << ") Skipping." << std::endl;
+
       continue;
     }
 
