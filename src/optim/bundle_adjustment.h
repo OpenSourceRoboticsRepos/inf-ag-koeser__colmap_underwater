@@ -77,16 +77,14 @@ struct BundleAdjustmentOptions {
   // Whether to enable Non-SVP camera model if the Non-SVP camera model exists.
   bool enable_non_svp_camera_model = false;
 
-  // Whether to use pose center prior (requires GPS data and GDAL).
-  bool use_pose_center_prior = false;
+  // Whether to use pose prior (requires navigation data).
+  bool use_pose_prior = false;
 
-  // Projection center weight when using projection center prior constraint.
-  double pose_center_prior_weight_x = 1.0;
-  double pose_center_prior_weight_y = 1.0;
-  double pose_center_prior_weight_z = 1.0;
-
-  // Navigation weights
-  std::vector<double> information_matrix;
+  // Pose prior uncertainty when using pose prior constraint.
+  // Uncertainty of the pose prior is specified as:
+  // first 3 translation uncertainty in meters and
+  // last 3 rotation uncertinaty in degrees.
+  std::vector<double> pose_prior_uncertainty;
 
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;

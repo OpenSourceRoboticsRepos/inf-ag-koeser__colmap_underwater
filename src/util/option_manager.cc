@@ -555,14 +555,10 @@ void OptionManager::AddMapperOptions() {
                               &mapper->fix_existing_images);
 
   // Use pose center prior in bundle adjustment.
-  AddAndRegisterDefaultOption("Mapper.ba_use_pose_center_prior",
-                              &mapper->ba_use_pose_center_prior);
-  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_x",
-                              &mapper->ba_pose_center_prior_weight_x);
-  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_y",
-                              &mapper->ba_pose_center_prior_weight_y);
-  AddAndRegisterDefaultOption("Mapper.ba_pose_center_prior_weight_z",
-                              &mapper->ba_pose_center_prior_weight_z);
+  AddAndRegisterDefaultOption("Mapper.ba_use_pose_prior",
+                              &mapper->ba_use_pose_prior);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_prior_uncertainty",
+                              &mapper->ba_pose_prior_uncertainty);
   AddAndRegisterDefaultOption("Mapper.transform_camera_to_prior",
                               &mapper->transform_camera_to_prior);
 

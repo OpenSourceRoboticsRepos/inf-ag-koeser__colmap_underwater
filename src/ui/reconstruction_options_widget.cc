@@ -152,21 +152,14 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
   AddSpacer();
 
   AddSection(
-      "Use pose center prior in Bundle Adjustment (requires GPS and GDAL)");
-  AddOptionBool(&options->mapper->ba_use_pose_center_prior,
-                "use_pose_center_prior");
-  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_x,
-                  "pose_center_prior_weight_x", 0.0, 10000, 0.000001, 6);
-  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_y,
-                  "pose_center_prior_weight_y", 0.0, 10000, 0.000001, 6);
-  AddOptionDouble(&options->mapper->ba_pose_center_prior_weight_z,
-                  "pose_center_prior_weight_z", 0.0, 10000, 0.000001, 6);
+      "Use pose prior in Bundle Adjustment (requires navigation and GDAL)");
+  AddOptionBool(&options->mapper->ba_use_pose_prior, "use_pose_prior");
+  AddOptionText(&options->mapper->ba_pose_prior_uncertainty,
+                "pose prior uncertainty");
   AddOptionText(&options->mapper->transform_camera_to_prior,
-                "Transform camera-to-prior");
-  AddOptionText(&options->mapper->ba_information_matrix,
-                "Information Matrix");
+                "transform camera-to-prior");
   AddOptionBool(&options->mapper->optimize_transform_camera_to_prior,
-                "Optimize camera-to-prior\ntransformation");
+                "optimize camera-to-prior\ntransformation");
 }
 
 MapperFilteringOptionsWidget::MapperFilteringOptionsWidget(

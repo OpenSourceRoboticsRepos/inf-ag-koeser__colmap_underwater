@@ -70,10 +70,11 @@ ceres::LossFunction* BundleAdjustmentOptions::CreateLossFunction() const {
 
 bool BundleAdjustmentOptions::Check() const {
   CHECK_OPTION_GE(loss_function_scale, 0);
-  if (use_pose_center_prior) {
-    CHECK_OPTION_GE(pose_center_prior_weight_x, 0.0);
-    CHECK_OPTION_GE(pose_center_prior_weight_y, 0.0);
-    CHECK_OPTION_GE(pose_center_prior_weight_z, 0.0);
+  if (use_pose_prior) {
+    CHECK_OPTION_EQ(pose_prior_uncertainty.size(), 6);
+    for (const double& val : pose_prior_uncertainty) {
+      CHECK_OPTION_GE(val, 0.0);
+    }
 #ifndef GDAL_ENABLED
     std::cerr << "ERROR: GDAL is disabled, can not use pose center prior "
                  "constraint in bundle adjustment, please enable GDAL in CMake"
@@ -487,26 +488,15 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     }
   }
 
-  // Add pose center prior constraints to problem. (If pose center prior
+  // Add pose prior constraints to problem. (If pose prior
   // constraint is enabled).
-  if (options_.use_pose_center_prior && (!constant_pose)) {
-    // const Eigen::Vector3d pose_center_prior_weight(
-    //     options_.pose_center_prior_weight_x,
-    //     options_.pose_center_prior_weight_y,
-    //     options_.pose_center_prior_weight_z);
-    // const Eigen::Vector3d tvec_prior =
-    //     image.HasQvecPrior()
-    //         ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
-    //         : image.TvecPrior();
-
-    // ceres::CostFunction* cost_function =
-    // ProjectionCenterCostFunction::Create(
-    //     tvec_prior, pose_center_prior_weight);
-    // const double pose_center_robust_fitting_error =
-    //     config_.PoseCenterRobustFittingError();
-    // problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
-    Eigen::Vector3d std_rotation(DegToRad(0.3), DegToRad(0.3), DegToRad(0.3));
-    Eigen::Vector3d std_translation(0.005, 0.005, 0.005);
+  if (options_.use_pose_prior && (!constant_pose)) {
+    Eigen::Vector3d std_translation(options_.pose_prior_uncertainty[0],
+                                    options_.pose_prior_uncertainty[1],
+                                    options_.pose_prior_uncertainty[2]);
+    Eigen::Vector3d std_rotation(DegToRad(options_.pose_prior_uncertainty[3]),
+                                 DegToRad(options_.pose_prior_uncertainty[4]),
+                                 DegToRad(options_.pose_prior_uncertainty[5]));
     Eigen::Vector4d std_qvec =
         RotationMatrixToQuaternion(EulerAnglesToRotationMatrix(
             std_rotation(0), std_rotation(1), std_rotation(2)));

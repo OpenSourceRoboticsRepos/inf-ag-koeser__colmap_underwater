@@ -307,7 +307,7 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
     return false;
   }
 
-  if (options.use_pose_center_prior) {
+  if (options.use_pose_prior) {
     const Eigen::Vector3d baseline =
         CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
                           image2.QvecPrior(), image2.TvecPrior());
@@ -760,10 +760,10 @@ bool IncrementalMapper::AdjustGlobalBundle(
   }
 
   // Fix 7-DOFs of the bundle adjustment problem.
-  if (!options.use_pose_center_prior && !non_svp_camera_model_usage_status) {
+  if (!options.use_pose_prior && !non_svp_camera_model_usage_status) {
     ba_config.SetConstantPose(reg_image_ids[0]);
   }
-  if (!options.use_pose_center_prior && !non_svp_camera_model_usage_status) {
+  if (!options.use_pose_prior && !non_svp_camera_model_usage_status) {
     if (!options.fix_existing_images ||
         !existing_image_ids_.count(reg_image_ids[1])) {
       ba_config.SetConstantTvec(reg_image_ids[1], {0});
@@ -771,7 +771,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
   }
 
   // If pose center prior constraint is used.
-  if (options.use_pose_center_prior) {
+  if (options.use_pose_prior) {
     /// TODO: Compute a outlier threshold for robust estimator
     if (reg_image_ids.size() < 3) {
       ba_config.SetPoseCenterRobustFittingError(0.5);
@@ -789,7 +789,7 @@ bool IncrementalMapper::AdjustGlobalBundle(
 
   // Normalize scene for numerical stability and
   // to avoid large scale changes in viewer.
-  if (!options.use_pose_center_prior && !non_svp_camera_model_usage_status) {
+  if (!options.use_pose_prior && !non_svp_camera_model_usage_status) {
     reconstruction_->Normalize();
   }
   std::cout << "DEBUG: Camera-to-prior transformation, Qvec: "

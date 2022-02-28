@@ -139,27 +139,26 @@ struct IncrementalMapperOptions {
   // If reconstruction is provided as input, fix the existing image poses.
   bool fix_existing_images = false;
 
-  // Whether to use pose center prior (requires GPS data).
-  bool ba_use_pose_center_prior = false;
+  // Whether to use pose prior (requires navigation data).
+  bool ba_use_pose_prior = false;
 
-  // Pose center prior weight when using pose center prior constraint.
-  double ba_pose_center_prior_weight_x = 100.0;
-  double ba_pose_center_prior_weight_y = 100.0;
-  double ba_pose_center_prior_weight_z = 100.0;
+  // Pose prior uncertainty when using pose prior constraint.
+  // Uncertainty of the pose prior is specified as:
+  // first 3 translation uncertainty in meters and
+  // last 3 rotation uncertinaty in degrees.
+  std::string ba_pose_prior_uncertainty = "0.01, 0.01, 0.01, 10.0, 10.0, 10.0";
 
   // If we need to read pose prior from the CSV files, a camera-prior
   // transformation matrix is needed to by specified. This describes the
   // relative orientation between the camera sensor and the prior coordinate
   // system where the orientation is measured. (e.g Vehicle body, navigation
   // sensor, platform frame, etc.) If empty, the transformation is identity. The
-  // format is the transformation matrix of the Camera frame to the Prior frame in:
-  // QW, QX, QY, QZ, TX, TY, TZ. Short: (T_camera_to_prior, or T_c2p)
+  // format is the transformation matrix of the Camera frame to the Prior frame
+  // in: QW, QX, QY, QZ, TX, TY, TZ. Short: (T_camera_to_prior, or T_c2p)
   std::string transform_camera_to_prior = "";
 
-  // Set navigation weights as information matrix
-  std::string ba_information_matrix = "0.01, 0.01, 0.01, 0.01, 0.01, 0.01";
-
-  // Whether to optimize the camera-to-prior transformation during bundle adjustment.
+  // Whether to optimize the camera-to-prior transformation during bundle
+  // adjustment.
   bool optimize_transform_camera_to_prior = false;
 
   IncrementalMapper::Options Mapper() const;

@@ -217,7 +217,7 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   options.abs_pose_refine_focal_length = ba_refine_focal_length;
   options.abs_pose_refine_extra_params = ba_refine_extra_params;
   options.enable_non_svp_camera_model = enable_non_svp_camera_model;
-  options.use_pose_center_prior = ba_use_pose_center_prior;
+  options.use_pose_prior = ba_use_pose_prior;
   options.transform_camera_to_prior = transform_camera_to_prior;
   options.optimize_transform_camera_to_prior =
       optimize_transform_camera_to_prior;
@@ -263,11 +263,9 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.loss_function_scale = 1.0;
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::SOFT_L1;
-  options.use_pose_center_prior = ba_use_pose_center_prior;
-  options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
-  options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
-  options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
-  options.information_matrix = CSVToVector<double>(ba_information_matrix);
+  options.use_pose_prior = ba_use_pose_prior;
+  options.pose_prior_uncertainty =
+      CSVToVector<double>(ba_pose_prior_uncertainty);
   return options;
 }
 
@@ -293,11 +291,9 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
       ba_min_num_residuals_for_multi_threading;
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
-  options.use_pose_center_prior = ba_use_pose_center_prior;
-  options.pose_center_prior_weight_x = ba_pose_center_prior_weight_x;
-  options.pose_center_prior_weight_y = ba_pose_center_prior_weight_y;
-  options.pose_center_prior_weight_z = ba_pose_center_prior_weight_z;
-  options.information_matrix = CSVToVector<double>(ba_information_matrix);
+  options.use_pose_prior = ba_use_pose_prior;
+  options.pose_prior_uncertainty =
+      CSVToVector<double>(ba_pose_prior_uncertainty);
   return options;
 }
 
@@ -355,10 +351,13 @@ bool IncrementalMapperOptions::Check() const {
   CHECK_OPTION_GE(snapshot_images_freq, 0);
   CHECK_OPTION(Mapper().Check());
   CHECK_OPTION(Triangulation().Check());
-  if (ba_use_pose_center_prior) {
-    CHECK_OPTION_GE(ba_pose_center_prior_weight_x, 0.0);
-    CHECK_OPTION_GE(ba_pose_center_prior_weight_y, 0.0);
-    CHECK_OPTION_GE(ba_pose_center_prior_weight_z, 0.0);
+  if (ba_use_pose_prior) {
+    std::vector<double> pose_prior_uncertainty =
+        CSVToVector<double>(ba_pose_prior_uncertainty);
+    CHECK_OPTION_EQ(pose_prior_uncertainty.size(), 6);
+    for (const double& val : pose_prior_uncertainty) {
+      CHECK_OPTION_GE(val, 0.0);
+    }
 
     if (!transform_camera_to_prior.empty()) {
       const std::vector<double> params =

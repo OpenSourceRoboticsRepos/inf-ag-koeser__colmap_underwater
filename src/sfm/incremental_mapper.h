@@ -132,8 +132,8 @@ class IncrementalMapper {
     // Number of threads.
     int num_threads = -1;
 
-    // Whether to use pose center prior (requires GPS data).
-    bool use_pose_center_prior = false;
+    // Whether to use pose prior (requires navigation data).
+    bool use_pose_prior = false;
 
     // If we need to read pose prior from the CSV files, a camera-prior
     // transformation matrix is needed to by specified. This describes the
