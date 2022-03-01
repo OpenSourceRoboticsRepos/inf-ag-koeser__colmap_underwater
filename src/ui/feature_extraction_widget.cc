@@ -456,9 +456,11 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
 {
   const std::string camera_parameters_path =
       QFileDialog::getOpenFileName(this, tr("Select cameras file"), "",
-                                   tr("Project file (*.cameras.txt)"))
+                                   tr("Camera file (*.cameras.txt)"))
       .toUtf8()
       .constData();
+
+  if(camera_parameters_path.empty()) return;
 
 
   std::ifstream file(camera_parameters_path);
