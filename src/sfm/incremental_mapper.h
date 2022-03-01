@@ -135,6 +135,9 @@ class IncrementalMapper {
     // Whether to use pose prior (requires navigation data).
     bool use_pose_prior = false;
 
+    // Whether to estimate an initial pose graph.
+    bool estimate_initial_pose_graph = false;
+
     // If we need to read pose prior from the CSV files, a camera-prior
     // transformation matrix is needed to by specified. This describes the
     // relative orientation between the camera sensor and the prior coordinate

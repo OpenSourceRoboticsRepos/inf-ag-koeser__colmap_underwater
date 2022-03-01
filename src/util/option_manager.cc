@@ -561,6 +561,10 @@ void OptionManager::AddMapperOptions() {
                               &mapper->ba_pose_prior_uncertainty);
   AddAndRegisterDefaultOption("Mapper.transform_camera_to_prior",
                               &mapper->transform_camera_to_prior);
+  AddAndRegisterDefaultOption("Mapper.optimize_camera_to_prior_transform",
+                              &mapper->optimize_transform_camera_to_prior);
+  AddAndRegisterDefaultOption("Mapper.estimate_initial_pose_graph",
+                              &mapper->estimate_initial_pose_graph);
 
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",

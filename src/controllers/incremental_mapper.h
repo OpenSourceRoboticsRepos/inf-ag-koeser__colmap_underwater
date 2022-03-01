@@ -161,6 +161,9 @@ struct IncrementalMapperOptions {
   // adjustment.
   bool optimize_transform_camera_to_prior = false;
 
+  // Whether to estimate an initial pose graph.
+  bool estimate_initial_pose_graph = false;
+  
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;
   BundleAdjustmentOptions LocalBundleAdjustment() const;

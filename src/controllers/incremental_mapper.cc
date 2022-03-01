@@ -221,7 +221,8 @@ IncrementalMapper::Options IncrementalMapperOptions::Mapper() const {
   options.transform_camera_to_prior = transform_camera_to_prior;
   options.optimize_transform_camera_to_prior =
       optimize_transform_camera_to_prior;
-
+  options.estimate_initial_pose_graph = estimate_initial_pose_graph;
+  
   options.min_focal_length_ratio = min_focal_length_ratio;
   options.max_focal_length_ratio = max_focal_length_ratio;
   options.max_extra_param = max_extra_param;
@@ -509,7 +510,9 @@ void IncrementalMapperController::Reconstruct(
     }
 
     // Estimate global pose graph.
-    EstimateInitialGlobalPoseGraph(*options_, &mapper);
+    if (init_mapper_options.estimate_initial_pose_graph) {
+      EstimateInitialGlobalPoseGraph(*options_, &mapper);
+    }
 
     // If Non-SVP camera is enabled, compute its closest SVP cameras
     if (init_mapper_options.enable_non_svp_camera_model) {
