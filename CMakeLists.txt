@@ -64,6 +64,7 @@ option(TESTS_ENABLED "Whether to build test binaries" OFF)
 option(PROFILING_ENABLED "Whether to enable google-perftools linker flags" OFF)
 option(CGAL_ENABLED "Whether to enable the CGAL library" ON)
 option(GDAL_ENABLED "Whether to enable the GDAL library" OFF)
+option(YAML_CPP_ENABLED "Whether to enable the yaml-cpp library" OFF)
 option(BOOST_STATIC "Whether to enable static boost library linker flags" ON)
 option(LEGACY_ENABLED "Whether to enable legacy output format" ON)
 set(CUDA_ARCHS "Auto" CACHE STRING "List of CUDA architectures for which to \
@@ -152,6 +153,16 @@ if(GDAL_ENABLED)
         set(GDAL_ENABLED OFF)
     endif()
 endif()
+
+#if(YAML_CPP_ENABLED)
+    find_package(YAML-CPP)
+    if(YAML_CPP_FOUND)
+        message(STATUS "Found YAML-CPP")
+    else()
+        set(YAML_CPP_ENABLED OFF)
+        message(STATUS "YAML-CPP not found")
+    endif()
+#endif()
 
 if(LEGACY_ENABLED)
     message(STATUS "Enable Legacy")
@@ -297,6 +308,13 @@ else()
     message(STATUS "Disabling GDAL support")
 endif()
 
+if(YAML_CPP_ENABLED AND YAML_CPP_FOUND)
+    message(STATUS "Enabling YAML-CPP support")
+    add_definitions("-DYAML_CPP_ENABLED")
+else()
+    message(STATUS "Disabling YAML support")
+endif()
+
 ################################################################################
 # Add sources
 ################################################################################
@@ -346,6 +364,11 @@ endif()
 if(GDAL_ENABLED AND GDAL_FOUND)
     list(APPEND COLMAP_INCLUDE_DIRS ${GDAL_INCLUDE_DIR})
     list(APPEND COLMAP_EXTERNAL_LIBRARIES ${GDAL_LIBRARIES})
+endif()
+
+if(GDAL_ENABLED AND GDAL_FOUND)
+    list(APPEND COLMAP_INCLUDE_DIRS ${YAML_CPP_INCLUDE_DIR})
+    list(APPEND COLMAP_EXTERNAL_LIBRARIES ${YAML_CPP_LIBRARIES})
 endif()
 
 if(UNIX)

@@ -473,7 +473,7 @@ void FeatureWriterThread::Run() {
       }
 
       if (image_data.status != ImageReader::Status::SUCCESS) {
-        continue;
+        if(image_data.status != ImageReader::Status::IMAGE_EXISTS) continue;
       }
 
       std::cout << StringPrintf("  Dimensions:      %d x %d",
