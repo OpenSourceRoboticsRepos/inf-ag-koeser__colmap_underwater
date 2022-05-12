@@ -479,17 +479,10 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
 #ifdef YAML_CPP_ENABLED
     std::cout << "Reading camera information from .yaml format." << std::endl;
     YAML::Node camerafile = YAML::LoadFile(camera_parameters_path);
-    CameraIntrinsicsOMV camera_intrinsics(camerafile);
-    class Camera camera;
-    camera.SetModelId(1);
-    camera.SetModelIdFromName(camera_intrinsics.model_);
-    camera.SetWidth(camera_intrinsics.width_);
-    camera.SetHeight(camera_intrinsics.height_);
 
-    camera.Params().clear();
-    for(auto p : camera_intrinsics.parameters_) {
-      camera.Params().push_back(p);
-    }
+    CameraIntrinsicsOMV camera_intrinsics(camerafile);
+
+    class Camera camera = camera_intrinsics.get_colmap_camera(); // This is not really needed but provides a the parameter verification
 
     int model_id = colmap::CameraModelNameToId(camera_intrinsics.model_);
     int count_cameras = camera_model_ids_.size();
@@ -506,15 +499,16 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
       // TODO show error
       return;
     }
+
+
     camera_model_cb_->setCurrentIndex(model_id_cb);
 
     camera_params_text_->clear();
     camera_params_text_->setText(QString::fromStdString(camera_intrinsics.get_parameters_comma_separated()));
 
-    // TODO add non-svp parameters
-
-    CHECK(camera.VerifyParams());
 #endif
+
+    // TODO what to do when yaml not built?
 
   } else {
     std::cout << "Reading camera information from .cameras.txt format." << std::endl;

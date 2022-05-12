@@ -4,6 +4,7 @@
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
 #include "base/pose.h"
+#include "base/camera.h"
 #include "feature/extraction.h"
 #include "ui/options_widget.h"
 #include "ui/qt_utils.h"
@@ -113,7 +114,21 @@ namespace colmap {
     */
     CameraIntrinsicsOMV(YAML::Node camerafile);
 
-    YAML::Node export_to_yaml();
+    CameraIntrinsicsOMV(Camera camera);
+
+    Camera get_colmap_camera();
+
+    /**
+     * @brief get_yaml returns the camera in YAML, encased in a singular "camera" node
+     * @return
+     */
+    YAML::Node get_yaml();
+
+    /**
+     * @brief export_yaml saves the camera as YAML at the path
+     * @param path
+     */
+    void export_yaml(std::string path);
 
   };
 }

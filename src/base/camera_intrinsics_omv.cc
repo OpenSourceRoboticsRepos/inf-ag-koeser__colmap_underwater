@@ -1,4 +1,5 @@
 #include "camera_intrinsics_omv.h"
+#include <fstream>
 
 
 colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV()
@@ -70,25 +71,101 @@ colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(YAML::Node camerafile) {
   }
 
   // TODO remove
-//  export_to_yaml();
+  auto retval = get_yaml();
+  auto retcam = retval["camera"];
+  std::cout << "Returned width is " << retcam["width"].as<std::string>() << std::endl;
+  export_yaml("/home/lppetersen/Desktop/exported_yaml.yaml");
 }
 
-YAML::Node colmap::CameraIntrinsicsOMV::export_to_yaml()
+colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(colmap::Camera camera)
 {
-//  YAML::Node intrinsics;
-//  intrinsics["width"] = width_;
-//  intrinsics["height"] = height_;
 
-////  if(reference_offset_.size()>0) {
-////    for(double ref_offset : reference_offset_) {
-//////      intrinsics["reference_offset"].push_back(ref_offset);
-////    }
-////  }
+}
+
+colmap::Camera colmap::CameraIntrinsicsOMV::get_colmap_camera()
+{
+  class Camera camera;
+  camera.SetModelId(1);
+  camera.SetModelIdFromName(model_);
+  camera.SetWidth(width_);
+  camera.SetHeight(height_);
+
+  camera.Params().clear();
+  for(auto p : parameters_) {
+    camera.Params().push_back(p);
+  }
+
+  CHECK(camera.VerifyParams());
+  return camera;
+}
+
+YAML::Node colmap::CameraIntrinsicsOMV::get_yaml()
+{
+  YAML::Node intrinsics;
+
+  intrinsics["name"] = name_;
+  intrinsics["version"] = version_;
+  intrinsics["reference_frame"] = reference_frame_;
+  intrinsics["model"] = model_;
+  intrinsics["non_svp_model"] = non_svp_model_;
+  intrinsics["width"] = width_;
+  intrinsics["height"] = height_;
+
+  if(reference_offset_.size()>0) {
+    for(auto ref_offset : reference_offset_) {
+      intrinsics["reference_offset"].push_back(ref_offset);
+    }
+  }
+
+  if(cam_to_world_rotation_rowmajor_.size()>0) {
+    for(auto rowmajor : cam_to_world_rotation_rowmajor_) {
+      intrinsics["cam_to_world_rotation_rowmajor"].push_back(rowmajor);
+    }
+  }
+
+  if(cam_to_world_translation_.size()>0) {
+    for(auto translation : cam_to_world_translation_) {
+      intrinsics["cam_to_world_translation"].push_back(translation);
+    }
+  }
+
+  if(parameters_.size()>0) {
+    for(auto parameter : parameters_) {
+      intrinsics["parameters"].push_back(parameter);
+    }
+  }
+
+  if(reference_offset_.size()>0) {
+    for(auto parameter : non_svp_parameters_) {
+      intrinsics["non_svp_parameters"].push_back(parameter);
+    }
+  }
 
 
-//  YAML::Node camera;
-//  camera["camera"] = intrinsics;
+  int i = 0;
+  for(std::map<double, double> values : response_values_) {
+    for(std::map<double, double>::const_iterator it = values.begin(); it != values.end(); it++)
+    {
+        intrinsics["response_values"][i][it->first] = it->second;
+    }
+    i++;
+  }
 
-//  std::cout << intrinsics["width"].as<std::string>();
-  return YAML::Node();
+
+  YAML::Node camera;
+  camera["camera"] = intrinsics;
+
+  return camera;
+}
+
+void colmap::CameraIntrinsicsOMV::export_yaml(std::string path)
+{
+  YAML::Node camera = get_yaml();
+  YAML::Emitter out;
+  out << YAML::Flow;
+  out << YAML::TrueFalseBool;
+  out << camera;
+  std::ofstream fout(path);
+  fout << out.c_str(); // dump it back into the file
+
 }
