@@ -62,6 +62,7 @@ COLMAP_ADD_SOURCES(
     warp.h warp.cc
 	ray3d.h ray3d.cc
     camera_non_svp_models.h camera_non_svp_models.cc
+    camera_intrinsics_omv.h camera_intrinsics_omv.cc
 )
 
 COLMAP_ADD_TEST(camera_database_test camera_database_test.cc)

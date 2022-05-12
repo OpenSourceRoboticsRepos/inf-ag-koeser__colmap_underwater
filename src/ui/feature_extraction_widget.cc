@@ -34,152 +34,20 @@
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
 #include "base/pose.h"
+#include "base/camera_intrinsics_omv.h"
 #include "feature/extraction.h"
 #include "ui/options_widget.h"
 #include "ui/qt_utils.h"
 #include "ui/thread_control_widget.h"
 #include <map>
 
-#ifdef YAML_ENABLED
+#ifdef YAML_CPP_ENABLED
 #include <yaml-cpp/yaml.h>
 #include <fstream>
 #endif
-#include <yaml-cpp/yaml.h>
+
 
 namespace colmap {
-
-
-  class CameraIntrinsics {
-
-  public:
-
-    /**
-     * @brief version in case we need to modify the format later, just to distinguish
-     */
-    std::string version_;
-
-    /**
-     * @brief name can be any descriptive name, such as Anton-Camera-CoRaMo-2
-     */
-    std::string name_;
-
-    /**
-     * @brief width in pixels
-     */
-    int width_;
-    /**
-     * @brief height in pixels
-     */
-    int height_;
-
-    /**
-     * @brief reference_frame what is the coordinate system reference ? What is the UTM zone ?
-     * could be LOCAL, in case we work in the pool
-     */
-    std::string reference_frame_;
-
-    /**
-     * @brief reference_offset to avoid small differences of large numbers, we can consider this reference offset
-     * (to be added to cam_to_world_translation)
-     */
-    std::vector<float> reference_offset_;
-
-    /**
-     * @brief cam_to_world_rotation_rowmajor a Euclidean 3D point in camera coordinates X_C is transformed into a
-     * 3D point X_W in world coordinates by X_W = cam_to_world_rotation * X_C + cam_to_world_translation
-     */
-    std::vector<int> cam_to_world_rotation_rowmajor_;
-    std::vector<int> cam_to_world_translation_;
-
-
-    /**
-     * @brief model any of the omv-colmap types
-     */
-    std::string model_;
-    /**
-     * @brief parameters like in colmap, number depends on model
-     */
-    std::vector<float> parameters_;
-
-    std::string get_parameters_comma_separated() {
-      std::string parameterstring;
-      for(unsigned int i=0;i<parameters_.size();i++) {
-        parameterstring.append(std::to_string(parameters_.at(i)));
-        if (i < parameters_.size()-1) {
-          parameterstring.append(", ");
-        }
-      }
-      return parameterstring;
-    }
-
-    std::string non_svp_model_;
-    std::vector<float> non_svp_parameters_;
-
-    /**
-     * @brief response_values if we measure an RGB value of [7,8,250]
-     * the corrected value should be response_values.r(7), response_values.g(8), response_values.b(250)
-     * applying this transform makes the numbers linear: doubling the exposure time will produces
-     * twice as high pixel values
-     */
-    std::vector<std::map<float, float>> response_values_;
-
-    /**
-     * reads the YAML format. Must be encased in "camera" node
-
-    */
-    CameraIntrinsics(YAML::Node camerafile) {
-
-      YAML::Node camera = camerafile["camera"];
-
-
-      name_ = camera["name"].as<std::string>();
-      version_ = camera["version"].as<std::string>();
-      reference_frame_ = camera["reference_frame"].as<std::string>();
-      model_ = camera["model"].as<std::string>();
-      non_svp_model_ = camera["non_svp_model"].as<std::string>();
-      width_ = camera["width"].as<int>();
-      height_ = camera["height"].as<int>();
-
-      auto reference_offset_yaml = camera["reference_offset"].as<YAML::Node>();
-      for(YAML::const_iterator it=reference_offset_yaml.begin();it!=reference_offset_yaml.end();++it) {
-        reference_offset_.push_back(it->as<float>());
-      }
-
-      auto cam_to_world_rotation_rowmajor_yaml = camera["cam_to_world_rotation_rowmajor"].as<YAML::Node>();
-      for(YAML::const_iterator it=cam_to_world_rotation_rowmajor_yaml.begin();it!=cam_to_world_rotation_rowmajor_yaml.end();++it) {
-        cam_to_world_rotation_rowmajor_.push_back(it->as<int>());
-      }
-
-      auto cam_to_world_translation = camera["cam_to_world_translation"].as<YAML::Node>();
-      for(YAML::const_iterator it=cam_to_world_translation.begin();it!=cam_to_world_translation.end();++it) {
-        cam_to_world_translation_.push_back(it->as<int>());
-      }
-
-      auto parameters = camera["parameters"].as<YAML::Node>();
-      for(YAML::const_iterator it=parameters.begin();it!=parameters.end();++it) {
-        parameters_.push_back(it->as<float>());
-      }
-
-      auto non_svp_parameters = camera["non_svp_parameters"].as<YAML::Node>();
-      for(YAML::const_iterator it=non_svp_parameters.begin();it!=non_svp_parameters.end();++it) {
-        non_svp_parameters_.push_back(it->as<float>());
-      }
-
-      auto response_values_yaml = camera["response_values"];
-      for (YAML::const_iterator it = response_values_yaml.begin();it != response_values_yaml.end(); ++it) {
-        YAML::Node response_values_map = it->as<YAML::Node>();
-        std::map<float, float> value_pairs;
-        for (YAML::const_iterator at = response_values_map.begin();at != response_values_map.end(); ++at) {
-          assert(at->size() == 1);
-          YAML::Node::const_iterator sub_it = at->begin(); //
-          float key = sub_it->first.as<float>();
-          float value = sub_it->second.as<float>();
-          value_pairs[key] = value;
-        }
-        response_values_.push_back(value_pairs);
-      }
-    }
-  };
 
 
 class ExtractionWidget : public OptionsWidget {
@@ -602,23 +470,16 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
 
   if(camera_parameters_path.empty()) return;
 
-  // TODO figure this out
-#ifdef YAML_CPP_ENABLED
-  YAML::Node camerafile = YAML::LoadFile(camera_parameters_path);
-
-#endif
-
   int dotpos = camera_parameters_path.find('.');
   QString fileEnding = QString::fromStdString(camera_parameters_path.substr(dotpos));
   std::cout << fileEnding.toStdString() << std::endl;
 
   if(fileEnding == ".yaml") {
-    // TODO check if yaml is built
+
+#ifdef YAML_CPP_ENABLED
     std::cout << "Reading camera information from .yaml format." << std::endl;
-
     YAML::Node camerafile = YAML::LoadFile(camera_parameters_path);
-    CameraIntrinsics camera_intrinsics(camerafile);
-
+    CameraIntrinsicsOMV camera_intrinsics(camerafile);
     class Camera camera;
     camera.SetModelId(1);
     camera.SetModelIdFromName(camera_intrinsics.model_);
@@ -653,6 +514,7 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
     // TODO add non-svp parameters
 
     CHECK(camera.VerifyParams());
+#endif
 
   } else {
     std::cout << "Reading camera information from .cameras.txt format." << std::endl;
@@ -709,7 +571,7 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
       camera.Params().clear();
       camera_params_text_->clear();
       const int num_params = CameraModelNumParams(camera.ModelId());
-      for (size_t i = 0; i < num_params; i++) {
+      for (int i = 0; i < num_params; i++) {
         std::getline(line_stream, item, ' ');
         camera.Params().push_back(std::stold(item));
         camera_params_text_->setText(camera_params_text_->text() + QString::fromStdString(item));
