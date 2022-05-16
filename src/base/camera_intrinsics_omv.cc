@@ -79,13 +79,26 @@ colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(YAML::Node camerafile) {
 
 colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(colmap::Camera camera)
 {
+  CHECK(camera.VerifyParams());
+
+  name_ = "Camera exported from colmap";
+  model_ = camera.ModelName();
+  width_ = camera.Width();
+  height_ = camera.Height();
+
+  for(double p : camera.Params()) {
+    parameters_.push_back(p);
+  }
+
+  for(double p : camera.NonSvpParams()) {
+    non_svp_parameters_.push_back(p);
+  }
 
 }
 
 colmap::Camera colmap::CameraIntrinsicsOMV::get_colmap_camera()
 {
   class Camera camera;
-  camera.SetModelId(1);
   camera.SetModelIdFromName(model_);
   camera.SetWidth(width_);
   camera.SetHeight(height_);
@@ -93,6 +106,10 @@ colmap::Camera colmap::CameraIntrinsicsOMV::get_colmap_camera()
   camera.Params().clear();
   for(auto p : parameters_) {
     camera.Params().push_back(p);
+  }
+
+  for(auto p : non_svp_parameters_) {
+    camera.NonSvpParams().push_back(p);
   }
 
   CHECK(camera.VerifyParams());

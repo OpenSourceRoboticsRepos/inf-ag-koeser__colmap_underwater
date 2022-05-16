@@ -482,7 +482,7 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
 
     CameraIntrinsicsOMV camera_intrinsics(camerafile);
 
-    class Camera camera = camera_intrinsics.get_colmap_camera(); // This is not really needed but provides a the parameter verification
+    class Camera camera = camera_intrinsics.get_colmap_camera(); // This is not really needed but provides the parameter verification
 
     int model_id = colmap::CameraModelNameToId(camera_intrinsics.model_);
     int count_cameras = camera_model_ids_.size();
@@ -499,7 +499,6 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
       // TODO show error
       return;
     }
-
 
     camera_model_cb_->setCurrentIndex(model_id_cb);
 
