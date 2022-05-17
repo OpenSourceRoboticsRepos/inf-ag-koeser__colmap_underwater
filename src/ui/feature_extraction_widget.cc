@@ -506,8 +506,7 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
     camera_params_text_->setText(QString::fromStdString(camera_intrinsics.get_parameters_comma_separated()));
 
 #endif
-
-    // TODO what to do when yaml not built?
+    std::cout << "YAML Support not enabled in CMAKE!" << std::endl;
 
   } else {
     std::cout << "Reading camera information from .cameras.txt format." << std::endl;
