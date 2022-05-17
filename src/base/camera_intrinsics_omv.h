@@ -58,6 +58,8 @@ namespace colmap {
     std::vector<int> cam_to_world_rotation_rowmajor_;
     std::vector<int> cam_to_world_translation_;
 
+    void set_cam_to_world_translation_from_image(Image image);
+
 
     /**
    * @brief model any of the omv-colmap types
@@ -108,6 +110,7 @@ namespace colmap {
      * @brief aperture_radius_ aperture radius in meters
      */
     double aperture_radius_;
+
 
     /**
     * reads the YAML format. Must be encased in "camera" node

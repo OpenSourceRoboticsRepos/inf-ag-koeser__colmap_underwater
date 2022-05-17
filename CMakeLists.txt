@@ -64,7 +64,7 @@ option(TESTS_ENABLED "Whether to build test binaries" OFF)
 option(PROFILING_ENABLED "Whether to enable google-perftools linker flags" OFF)
 option(CGAL_ENABLED "Whether to enable the CGAL library" ON)
 option(GDAL_ENABLED "Whether to enable the GDAL library" OFF)
-option(YAML-CPP_ENABLED "Whether to enable the yaml-cpp library" ON)
+option(YAML-CPP_ENABLED "Whether to enable the yaml-cpp library" OFF)
 option(BOOST_STATIC "Whether to enable static boost library linker flags" ON)
 option(LEGACY_ENABLED "Whether to enable legacy output format" ON)
 set(CUDA_ARCHS "Auto" CACHE STRING "List of CUDA architectures for which to \

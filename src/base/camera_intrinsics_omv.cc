@@ -1,10 +1,26 @@
 #include "camera_intrinsics_omv.h"
+#include "base/image.h"
 #include <fstream>
 
 
 colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV()
 {
 
+}
+
+void colmap::CameraIntrinsicsOMV::set_cam_to_world_translation_from_image(colmap::Image image)
+{
+  Eigen::Matrix3d R = image.RotationMatrix(); // This is world to cam
+  auto C = image.ProjectionCenter();
+
+  for(int i = 0;i<3;i++)
+  {
+    cam_to_world_translation_.push_back(C.data()[i]);
+  }
+  for(int i = 0;i<9;i++)
+  {
+    cam_to_world_rotation_rowmajor_.push_back(R.data()[i]); // This is R^T because Eigen stores in colon major order
+  }
 }
 
 std::string colmap::CameraIntrinsicsOMV::get_parameters_comma_separated() {
@@ -30,6 +46,11 @@ colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(YAML::Node camerafile) {
   non_svp_model_ = camera["non_svp_model"].as<std::string>();
   width_ = camera["width"].as<int>();
   height_ = camera["height"].as<int>();
+  std::cout << "read cam" << std::endl;
+  reference_type_ = camera["reference_type"].as<std::string>();
+  focus_distance_ = camera["focus_distance"].as<double>();
+  aperture_radius_ = camera["aperture_radius"].as<double>();
+  response_function_type_ = camera["response_function_type"].as<std::string>();
 
   auto reference_offset_yaml = camera["reference_offset"].as<YAML::Node>();
   for(YAML::const_iterator it=reference_offset_yaml.begin();it!=reference_offset_yaml.end();++it) {
@@ -54,6 +75,11 @@ colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(YAML::Node camerafile) {
   auto non_svp_parameters = camera["non_svp_parameters"].as<YAML::Node>();
   for(YAML::const_iterator it=non_svp_parameters.begin();it!=non_svp_parameters.end();++it) {
     non_svp_parameters_.push_back(it->as<double>());
+  }
+
+  auto ref_exp = camera["reference_exposure"].as<YAML::Node>();
+  for(YAML::const_iterator it=ref_exp.begin();it!=ref_exp.end();++it) {
+    reference_exposure_.push_back(it->as<double>());
   }
 
   auto response_values_yaml = camera["response_values"];
@@ -127,6 +153,11 @@ YAML::Node colmap::CameraIntrinsicsOMV::get_yaml()
   intrinsics["non_svp_model"] = non_svp_model_;
   intrinsics["width"] = width_;
   intrinsics["height"] = height_;
+  intrinsics["reference_type"] = reference_type_;
+  intrinsics["focus_distance"] = focus_distance_;
+  intrinsics["aperture_radius"] = aperture_radius_;
+  intrinsics["response_function_type_"] = response_function_type_;
+
 
   if(reference_offset_.size()>0) {
     for(auto ref_offset : reference_offset_) {
@@ -158,6 +189,11 @@ YAML::Node colmap::CameraIntrinsicsOMV::get_yaml()
     }
   }
 
+  if(reference_exposure_.size()>0) {
+    for(auto exposure_value : reference_exposure_) {
+      intrinsics["reference_exposure"].push_back(exposure_value);
+    }
+  }
 
   int i = 0;
   for(std::map<double, double> values : response_values_) {
@@ -179,7 +215,7 @@ void colmap::CameraIntrinsicsOMV::export_yaml(std::string path)
 {
   YAML::Node camera = get_yaml();
   YAML::Emitter out;
-  out << YAML::Flow;
+  out << YAML::Flow; // This decides how the YAML looks lile. See YAML/emittermanip.h (Follow definition of YAML::Flow)
   out << YAML::TrueFalseBool;
   out << camera;
   std::ofstream fout(path);

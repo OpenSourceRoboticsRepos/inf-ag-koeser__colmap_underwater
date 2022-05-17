@@ -782,6 +782,7 @@ void MainWindow::Export() {
         reconstruction.WriteBinary(export_path);
         options_.Write(project_path);
       });
+  // Do yaml for each img
 }
 
 void MainWindow::ExportAll() {
