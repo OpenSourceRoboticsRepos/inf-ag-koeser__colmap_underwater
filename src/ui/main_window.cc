@@ -35,6 +35,12 @@
 
 #include "util/version.h"
 
+#ifdef YAML_CPP_ENABLED
+#include <yaml-cpp/yaml.h>
+#include <fstream>
+#include "base/camera_intrinsics_omv.h"
+#endif
+
 namespace colmap {
 
 MainWindow::MainWindow(const OptionManager& options)
@@ -776,13 +782,27 @@ void MainWindow::Export() {
   }
 
   thread_control_widget_->StartFunction(
-      "Exporting...", [this, export_path, project_path]() {
-        const auto& reconstruction =
-            reconstruction_manager_.Get(SelectedReconstructionIdx());
-        reconstruction.WriteBinary(export_path);
-        options_.Write(project_path);
-      });
-  // Do yaml for each img
+        "Exporting...", [this, export_path, project_path]() {
+    const auto& reconstruction =
+        reconstruction_manager_.Get(SelectedReconstructionIdx());
+    reconstruction.WriteBinary(export_path);
+    options_.Write(project_path);
+
+
+#ifdef YAML_CPP_ENABLED
+    auto cams = reconstruction.Cameras();
+
+    for (const auto& image_pair : reconstruction.Images()) {
+      Image img = image_pair.second;
+
+      Camera cam = cams[img.CameraId()];
+      CameraIntrinsicsOMV intrinsics(cam);
+      intrinsics.set_cam_to_world_translation_from_image(img);
+      intrinsics.export_yaml(JoinPaths(export_path, img.Name()) + ".yaml"); // TODO
+    }
+#endif
+  });
+
 }
 
 void MainWindow::ExportAll() {

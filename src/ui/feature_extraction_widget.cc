@@ -34,7 +34,6 @@
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
 #include "base/pose.h"
-#include "base/camera_intrinsics_omv.h"
 #include "feature/extraction.h"
 #include "ui/options_widget.h"
 #include "ui/qt_utils.h"
@@ -44,6 +43,7 @@
 #ifdef YAML_CPP_ENABLED
 #include <yaml-cpp/yaml.h>
 #include <fstream>
+#include "base/camera_intrinsics_omv.h"
 #endif
 
 
@@ -505,9 +505,9 @@ void FeatureExtractionWidget::LoadCameraParametersFromFile()
     camera_params_text_->clear();
     camera_params_text_->setText(QString::fromStdString(camera_intrinsics.get_parameters_comma_separated()));
 
-#endif
+#else
     std::cout << "YAML Support not enabled in CMAKE!" << std::endl;
-
+#endif
   } else {
     std::cout << "Reading camera information from .cameras.txt format." << std::endl;
 

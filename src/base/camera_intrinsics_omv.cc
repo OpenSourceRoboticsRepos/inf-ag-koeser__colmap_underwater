@@ -95,12 +95,6 @@ colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(YAML::Node camerafile) {
     }
     response_values_.push_back(value_pairs);
   }
-
-  // TODO remove
-  auto retval = get_yaml();
-  auto retcam = retval["camera"];
-  std::cout << "Returned width is " << retcam["width"].as<std::string>() << std::endl;
-  export_yaml("/home/lppetersen/Desktop/exported_yaml.yaml");
 }
 
 colmap::CameraIntrinsicsOMV::CameraIntrinsicsOMV(colmap::Camera camera)
@@ -158,41 +152,28 @@ YAML::Node colmap::CameraIntrinsicsOMV::get_yaml()
   intrinsics["aperture_radius"] = aperture_radius_;
   intrinsics["response_function_type_"] = response_function_type_;
 
-
-  if(reference_offset_.size()>0) {
-    for(auto ref_offset : reference_offset_) {
-      intrinsics["reference_offset"].push_back(ref_offset);
-    }
+  for(auto ref_offset : reference_offset_) {
+    intrinsics["reference_offset"].push_back(ref_offset);
   }
 
-  if(cam_to_world_rotation_rowmajor_.size()>0) {
-    for(auto rowmajor : cam_to_world_rotation_rowmajor_) {
-      intrinsics["cam_to_world_rotation_rowmajor"].push_back(rowmajor);
-    }
+  for(auto rowmajor : cam_to_world_rotation_rowmajor_) {
+    intrinsics["cam_to_world_rotation_rowmajor"].push_back(rowmajor);
   }
 
-  if(cam_to_world_translation_.size()>0) {
-    for(auto translation : cam_to_world_translation_) {
-      intrinsics["cam_to_world_translation"].push_back(translation);
-    }
+  for(auto translation : cam_to_world_translation_) {
+    intrinsics["cam_to_world_translation"].push_back(translation);
   }
 
-  if(parameters_.size()>0) {
-    for(auto parameter : parameters_) {
-      intrinsics["parameters"].push_back(parameter);
-    }
+  for(auto parameter : parameters_) {
+    intrinsics["parameters"].push_back(parameter);
   }
 
-  if(reference_offset_.size()>0) {
-    for(auto parameter : non_svp_parameters_) {
-      intrinsics["non_svp_parameters"].push_back(parameter);
-    }
+  for(auto parameter : non_svp_parameters_) {
+    intrinsics["non_svp_parameters"].push_back(parameter);
   }
 
-  if(reference_exposure_.size()>0) {
-    for(auto exposure_value : reference_exposure_) {
-      intrinsics["reference_exposure"].push_back(exposure_value);
-    }
+  for(auto exposure_value : reference_exposure_) {
+    intrinsics["reference_exposure"].push_back(exposure_value);
   }
 
   int i = 0;
