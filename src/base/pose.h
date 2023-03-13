@@ -36,6 +36,8 @@
 
 #include <Eigen/Core>
 
+#include <ceres/rotation.h>
+
 #include "util/alignment.h"
 #include "util/types.h"
 
@@ -96,6 +98,15 @@ Eigen::Vector4d NormalizeQuaternion(const Eigen::Vector4d& qvec);
 // @return              Inverse Quaternion rotation coefficients (w, x, y, z).
 Eigen::Vector4d InvertQuaternion(const Eigen::Vector4d& qvec);
 
+// Invert Quaternion vector to return Quaternion of inverse rotation (templated
+// version).
+//
+// @param qvec          Quaternion rotation coefficients (w, x, y, z).
+//
+// @return              Inverse Quaternion rotation coefficients (w, x, y, z).
+template <typename T>
+void InvertQuaternion(const T* const qvec, T* inv_qvec);
+
 // Concatenate Quaternion rotations such that the rotation of `qvec1` is applied
 // before the rotation of `qvec2`.
 //
@@ -147,6 +158,17 @@ Eigen::Vector3d ProjectionCenterFromMatrix(
 Eigen::Vector3d ProjectionCenterFromPose(const Eigen::Vector4d& qvec,
                                          const Eigen::Vector3d& tvec);
 
+// Extract camera projection center from projection parameters (templated
+// version).
+//
+// @param qvec           Unit Quaternion rotation coefficients (w, x, y, z).
+// @param tvec           3x1 translation vector.
+//
+// @return               3x1 camera projection center.
+template <typename T>
+void ProjectionCenterFromPose(const T* const qvec, const T* const tvec,
+                              T* position);
+
 // Compute the relative transformation from pose 1 to 2.
 //
 // @param qvec1, tvec1      First camera pose.
@@ -157,6 +179,16 @@ void ComputeRelativePose(const Eigen::Vector4d& qvec1,
                          const Eigen::Vector4d& qvec2,
                          const Eigen::Vector3d& tvec2, Eigen::Vector4d* qvec12,
                          Eigen::Vector3d* tvec12);
+
+// Compute the relative transformation from pose 1 to 2 (templated version).
+//
+// @param qvec1, tvec1      First camera pose.
+// @param qvec2, tvec2      Second camera pose.
+// @param qvec12, tvec12    Relative pose.
+template <typename T>
+void ComputeRelativePose(const T* const qvec1, const T* const tvec1,
+                         const T* const qvec2, const T* const tvec2, T* qvec12,
+                         T* tvec12);
 
 // Concatenate the transformations of the two poses.
 //
@@ -174,6 +206,13 @@ void ConcatenatePoses(const Eigen::Vector4d& qvec1,
 // @param inv_qvec, inv_tvec  Inverse camera pose.
 void InvertPose(const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
                 Eigen::Vector4d* inv_qvec, Eigen::Vector3d* inv_tvec);
+
+// Invert transformation of the pose (templated version).
+// @param qvec, tvec          Input camera pose.
+// @param inv_qvec, inv_tvec  Inverse camera pose.
+template <typename T>
+void InvertPose(const T* const qvec, const T* const tvec, T* inv_qvec,
+                T* inv_tvec);
 
 // Linearly interpolate camera pose.
 //
@@ -217,12 +256,105 @@ bool CheckCheirality(const Eigen::Matrix3d& R, const Eigen::Vector3d& t,
                      const std::vector<Eigen::Vector2d>& points2,
                      std::vector<Eigen::Vector3d>* points3D);
 
+// Compute the rotation difference between qvec 1 and qvec 2.
+//
+// @param qvec1     Unit quaternion of rotation 1.
+// @param qvec2     Unit quaternion of rotation 2.
+//
+// @return error    3x1 error vector R12' = R2 * R1^T
+template <typename T>
+void ComputeRotationError(const T* const qvec1, const T* const qvec2, T* error);
+
+// Compute the 6-DOFs absolute difference between pose 1 and pose 2.
+// The error vector has 6 dimensions as following:
+// [ rotation (3x1) error]
+// [ translation error];
+//
+// @param qvec1       4x1 vector of the first quaternion.
+// @param tvec1       3x1 vector of the first translation.
+// @param qvec2       4x1 vector of the second quaternion.
+// @param tvec2       3x1 vector of the second translation.
+// @param error       Output pose error of pose 1 to pose 2.
+template <typename T>
+void ComputePoseError(const T* const qvec1, const T* const tvec1,
+                      const T* const qvec2, const T* const tvec2, T* error);
+
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
 ////////////////////////////////////////////////////////////////////////////////
 
 Eigen::Vector4d ComposeIdentityQuaternion() {
   return Eigen::Vector4d(1, 0, 0, 0);
+}
+
+template <typename T>
+void InvertQuaternion(const T* const qvec, T* inv_qvec) {
+  inv_qvec[0] = qvec[0];
+  inv_qvec[1] = -qvec[1];
+  inv_qvec[2] = -qvec[2];
+  inv_qvec[3] = -qvec[3];
+}
+
+template <typename T>
+void ProjectionCenterFromPose(const T* const qvec, const T* const tvec,
+                              T* position) {
+  T inv_qvec[4];
+  InvertQuaternion(qvec, inv_qvec);
+  ceres::QuaternionRotatePoint(inv_qvec, tvec, position);
+  position[0] = -position[0];
+  position[1] = -position[1];
+  position[2] = -position[2];
+}
+
+template <typename T>
+void ComputeRelativePose(const T* const qvec1, const T* const tvec1,
+                         const T* const qvec2, const T* const tvec2, T* qvec12,
+                         T* tvec12) {
+  T inv_qvec1[4];
+  InvertQuaternion(qvec1, inv_qvec1);
+  ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+  ceres::QuaternionRotatePoint(qvec12, tvec1, tvec12);
+  tvec12[0] = tvec2[0] - tvec12[0];
+  tvec12[1] = tvec2[1] - tvec12[1];
+  tvec12[2] = tvec2[2] - tvec12[2];
+}
+
+template <typename T>
+void InvertPose(const T* const qvec, const T* const tvec, T* inv_qvec,
+                T* inv_tvec) {
+  InvertQuaternion(qvec, inv_qvec);
+  ceres::QuaternionRotatePoint(inv_qvec, tvec, inv_tvec);
+  inv_tvec[0] = -inv_tvec[0];
+  inv_tvec[1] = -inv_tvec[1];
+  inv_tvec[2] = -inv_tvec[2];
+}
+
+template <typename T>
+void ComputeRotationError(const T* const qvec1, const T* const qvec2,
+                          T* error) {
+  T inv_qvec1[4];
+  InvertQuaternion(qvec1, inv_qvec1);
+  T qvec12[4];
+  ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+  error[0] = 2.0 * qvec12[1];
+  error[1] = 2.0 * qvec12[2];
+  error[2] = 2.0 * qvec12[3];
+}
+
+template <typename T>
+void ComputePoseError(const T* const qvec1, const T* const tvec1,
+                      const T* const qvec2, const T* const tvec2, T error[6]) {
+  T qvec12[4];
+  T tvec12[3];
+
+  ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, qvec12, tvec12);
+
+  error[0] = 2.0 * qvec12[1];
+  error[1] = 2.0 * qvec12[2];
+  error[2] = 2.0 * qvec12[3];
+  error[3] = tvec12[0];
+  error[4] = tvec12[1];
+  error[5] = tvec12[2];
 }
 
 }  // namespace colmap
