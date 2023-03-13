@@ -290,6 +290,14 @@ BOOST_AUTO_TEST_CASE(TestIsUndistorted) {
   camera.SetParams(
       {1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001});
   BOOST_CHECK(!camera.IsUndistorted());
+  camera.InitializeWithId(OpenCV3RadialCameraModel::model_id, 1.0, 1, 1);
+  BOOST_CHECK(camera.IsUndistorted());
+  camera.SetParams({1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.001});
+  BOOST_CHECK(!camera.IsUndistorted());
+  camera.InitializeWithId(MetashapeFisheyeCameraModel::model_id, 1.0, 1, 1);
+  BOOST_CHECK(camera.IsUndistorted());
+  camera.SetParams({1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001});
+  BOOST_CHECK(!camera.IsUndistorted());
 }
 
 BOOST_AUTO_TEST_CASE(TestIsCameraNonSingleViewPoint) {

@@ -45,7 +45,8 @@ Camera::Camera()
       model_id_(kInvalidCameraModelId),
       width_(0),
       height_(0),
-      prior_focal_length_(false) {}
+      prior_focal_length_(false),
+      non_svp_model_id_(kInvalidCameraNonSvpModelId) {}
 
 std::string Camera::ModelName() const { return CameraModelIdToName(model_id_); }
 
@@ -217,6 +218,10 @@ bool Camera::VerifyParams() const {
   return CameraModelVerifyParams(model_id_, params_);
 }
 
+bool Camera::VerifyNonSvpParams() const {
+  return CameraNonSvpModelVerifyParams(non_svp_model_id_, non_svp_params_);
+}
+
 bool Camera::HasBogusParams(const double min_focal_length_ratio,
                             const double max_focal_length_ratio,
                             const double max_extra_param) const {
@@ -269,6 +274,32 @@ Eigen::Vector2d Camera::WorldToImage(const Eigen::Vector2d& world_point) const {
   Eigen::Vector2d image_point;
   CameraModelWorldToImage(model_id_, params_, world_point(0), world_point(1),
                           &image_point(0), &image_point(1));
+  return image_point;
+}
+
+Ray3D Camera::ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const {
+  Ray3D ray;
+  CameraNonSvpModelImageToWorld(model_id_, non_svp_model_id_, params_,
+                                non_svp_params_, image_point(0), image_point(1),
+                                &ray.ori, &ray.dir);
+  return ray;
+}
+
+Eigen::Vector3d Camera::ImageToWorldPointNonSvp(
+    const Eigen::Vector2d& image_point, const double depth) const {
+  Eigen::Vector3d world_point;
+  CameraNonSvpModelImageToWorldPoint(model_id_, non_svp_model_id_, params_,
+                                     non_svp_params_, image_point(0),
+                                     image_point(1), depth, &world_point);
+  return world_point;
+}
+
+Eigen::Vector2d Camera::WorldToImageNonSvp(
+    const Eigen::Vector3d& world_point) const {
+  Eigen::Vector2d image_point;
+  CameraNonSvpModelWorldToImage(model_id_, non_svp_model_id_, params_,
+                                non_svp_params_, world_point, &image_point(0),
+                                &image_point(1));
   return image_point;
 }
 

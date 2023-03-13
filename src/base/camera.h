@@ -136,6 +136,10 @@ class Camera {
   // the correct dimensions that match the specified camera model.
   bool VerifyParams() const;
 
+  // Check whether non-SVP parameters are valid, i.e. the parameter vector
+  // has the correct dimensions that match the specified non-SVP camera model.
+  bool VerifyNonSvpParams() const;
+
   // Check whether camera is already undistorted
   bool IsUndistorted() const;
 
@@ -163,6 +167,19 @@ class Camera {
 
   // Project point from world / infinity to image plane.
   Eigen::Vector2d WorldToImage(const Eigen::Vector2d& world_point) const;
+
+  // Project point in image plane to world ray using Non-Single-View-Point
+  // camera model.
+  Ray3D ImageToWorldNonSvp(const Eigen::Vector2d& image_point) const;
+
+  // Project point in image plane to world point using Non-Single-View-Point
+  // camera model.
+  Eigen::Vector3d ImageToWorldPointNonSvp(const Eigen::Vector2d& image_point,
+                                          const double depth) const;
+
+  // Project point from world / infinity to image plane using
+  // Non-Single-View-Point camera model.
+  Eigen::Vector2d WorldToImageNonSvp(const Eigen::Vector3d& world_point) const;
 
   // Rescale camera dimensions and accordingly the focal length and
   // and the principal point.
