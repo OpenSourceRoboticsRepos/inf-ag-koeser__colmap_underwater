@@ -34,6 +34,7 @@
 
 #include "base/camera.h"
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 
 using namespace colmap;
 
@@ -51,6 +52,14 @@ BOOST_AUTO_TEST_CASE(TestEmpty) {
   BOOST_CHECK_EQUAL(camera.NumParams(), 0);
   BOOST_CHECK_EQUAL(camera.Params().size(), 0);
   BOOST_CHECK_EQUAL(camera.ParamsData(), camera.Params().data());
+  BOOST_CHECK_EQUAL(camera.NonSvpModelId(), kInvalidCameraNonSvpModelId);
+  BOOST_CHECK_EQUAL(camera.NonSvpModelName(), "");
+  BOOST_CHECK_EQUAL(camera.IsCameraNonSingleViewPoint(), false);
+  BOOST_CHECK_THROW(camera.NonSvpParamsInfo(), std::domain_error);
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsToString(), "");
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(), 0);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams().size(), 0);
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsData(), camera.NonSvpParams().data());
 }
 
 BOOST_AUTO_TEST_CASE(TestCameraId) {
@@ -74,6 +83,21 @@ BOOST_AUTO_TEST_CASE(TestModelId) {
                     static_cast<int>(SimpleRadialCameraModel::model_id));
   BOOST_CHECK_EQUAL(camera.ModelName(), "SIMPLE_RADIAL");
   BOOST_CHECK_EQUAL(camera.NumParams(), SimpleRadialCameraModel::num_params);
+}
+
+BOOST_AUTO_TEST_CASE(TestNonSvpModelId) {
+  Camera camera;
+  BOOST_CHECK_EQUAL(camera.NonSvpModelId(), kInvalidCameraNonSvpModelId);
+  BOOST_CHECK_EQUAL(camera.NonSvpModelName(), "");
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+  BOOST_CHECK_EQUAL(
+      camera.NonSvpModelId(),
+      static_cast<int>(
+          DoubleLayerSphericalRefractiveInterface::non_svp_model_id));
+  BOOST_CHECK_EQUAL(camera.NonSvpModelName(), "THICK_SPHERICAL_REFRACTION");
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(),
+                    DoubleLayerSphericalRefractiveInterface::num_params);
 }
 
 BOOST_AUTO_TEST_CASE(TestWidthHeight) {
@@ -154,6 +178,15 @@ BOOST_AUTO_TEST_CASE(TestParamsInfo) {
   BOOST_CHECK_EQUAL(camera.ParamsInfo(), "f, cx, cy, k");
 }
 
+BOOST_AUTO_TEST_CASE(TestNonSvpParamsInfo) {
+  Camera camera;
+  BOOST_CHECK_THROW(camera.NonSvpParamsInfo(), std::domain_error);
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsInfo(),
+                    "Cx, Cy, Cz, int_radius, int_thick, na, ng, nw");
+}
+
 BOOST_AUTO_TEST_CASE(TestParams) {
   Camera camera;
   BOOST_CHECK_EQUAL(camera.NumParams(), 0);
@@ -172,6 +205,29 @@ BOOST_AUTO_TEST_CASE(TestParams) {
   BOOST_CHECK_EQUAL(camera.Params(0), 2.0);
   BOOST_CHECK_EQUAL(camera.Params(1), 1.0);
   BOOST_CHECK_EQUAL(camera.Params(2), 1.0);
+}
+
+BOOST_AUTO_TEST_CASE(TestNonSvpParams) {
+  Camera camera;
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(), 0);
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(), camera.NonSvpParams().size());
+  camera.InitializeWithId(SimplePinholeCameraModel::model_id, 1.0, 1, 1);
+  std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
+                                     0.007, 1.0,   1.52, 1.33};
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+  camera.SetNonSvpParams(non_svp_params);
+  BOOST_CHECK_EQUAL(camera.NumNonSvpParams(), 8);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams().size(), camera.NumNonSvpParams());
+  BOOST_CHECK_EQUAL(camera.NonSvpParamsData(), camera.NonSvpParams().data());
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(0), non_svp_params[0]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(1), non_svp_params[1]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(2), non_svp_params[2]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(3), non_svp_params[3]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(4), non_svp_params[4]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(5), non_svp_params[5]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(6), non_svp_params[6]);
+  BOOST_CHECK_EQUAL(camera.NonSvpParams(7), non_svp_params[7]);
 }
 
 BOOST_AUTO_TEST_CASE(TestParamsToString) {
@@ -201,6 +257,18 @@ BOOST_AUTO_TEST_CASE(TestVerifyParams) {
   BOOST_CHECK_EQUAL(camera.VerifyParams(), false);
 }
 
+BOOST_AUTO_TEST_CASE(TestVerifyNonSvpParams) {
+  Camera camera;
+  BOOST_CHECK_THROW(camera.VerifyNonSvpParams(), std::domain_error);
+  std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
+                                     0.007, 1.0,   1.52, 1.33};
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+  BOOST_CHECK_EQUAL(camera.VerifyNonSvpParams(), true);
+  camera.NonSvpParams().resize(2);
+  BOOST_CHECK_EQUAL(camera.VerifyNonSvpParams(), false);
+}
+
 BOOST_AUTO_TEST_CASE(TestIsUndistorted) {
   Camera camera;
   camera.InitializeWithId(SimplePinholeCameraModel::model_id, 1.0, 1, 1);
@@ -222,6 +290,18 @@ BOOST_AUTO_TEST_CASE(TestIsUndistorted) {
   camera.SetParams(
       {1.0, 1.0, 0.5, 0.5, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.001});
   BOOST_CHECK(!camera.IsUndistorted());
+}
+
+BOOST_AUTO_TEST_CASE(TestIsCameraNonSingleViewPoint) {
+  Camera camera;
+  camera.InitializeWithId(SimplePinholeCameraModel::model_id, 1.0, 1, 1);
+  BOOST_CHECK_EQUAL(camera.IsCameraNonSingleViewPoint(), false);
+  std::vector<double> non_svp_params{0.001, 0.001, 0.02, 0.05,
+                                     0.007, 1.0,   1.52, 1.33};
+  camera.SetNonSvpModelId(
+      DoubleLayerSphericalRefractiveInterface::non_svp_model_id);
+
+  BOOST_CHECK_EQUAL(camera.IsCameraNonSingleViewPoint(), true);
 }
 
 BOOST_AUTO_TEST_CASE(TestHasBogusParams) {

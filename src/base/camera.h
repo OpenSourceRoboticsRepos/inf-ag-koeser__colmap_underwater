@@ -34,6 +34,7 @@
 
 #include <vector>
 
+#include "base/ray3d.h"
 #include "util/types.h"
 
 namespace colmap {
@@ -55,6 +56,12 @@ class Camera {
   std::string ModelName() const;
   void SetModelId(const int model_id);
   void SetModelIdFromName(const std::string& model_name);
+
+  // Access the non-SVP camera model.
+  inline int NonSvpModelId() const;
+  std::string NonSvpModelName() const;
+  void SetNonSvpModelId(const int non_svp_model_id);
+  void SetNonSvpModelIdFromName(const std::string& non_svp_model_name);
 
   // Access dimensions of the camera sensor.
   inline size_t Width() const;
@@ -93,6 +100,7 @@ class Camera {
 
   // Get human-readable information about the parameter vector ordering.
   std::string ParamsInfo() const;
+  std::string NonSvpParamsInfo() const;
 
   // Access the raw parameter vector.
   inline size_t NumParams() const;
@@ -104,11 +112,25 @@ class Camera {
   inline double* ParamsData();
   inline void SetParams(const std::vector<double>& params);
 
+  // Access the raw non-SVP parameter vector.
+  inline size_t NumNonSvpParams() const;
+  inline const std::vector<double>& NonSvpParams() const;
+  inline std::vector<double>& NonSvpParams();
+  inline double NonSvpParams(const size_t idx) const;
+  inline double& NonSvpParams(const size_t idx);
+  inline const double* NonSvpParamsData() const;
+  inline double* NonSvpParamsData();
+  inline void SetNonSvpParams(const std::vector<double>& non_svp_params);
+
   // Concatenate parameters as comma-separated list.
   std::string ParamsToString() const;
+  std::string NonSvpParamsToString() const;
 
   // Set camera parameters from comma-separated list.
   bool SetParamsFromString(const std::string& string);
+
+  // Set non-SVP parameters from comma-separated list.
+  bool SetNonSvpParamsFromString(const std::string& string);
 
   // Check whether parameters are valid, i.e. the parameter vector has
   // the correct dimensions that match the specified camera model.
@@ -116,6 +138,9 @@ class Camera {
 
   // Check whether camera is already undistorted
   bool IsUndistorted() const;
+
+  // Check whether the camera is a Non-Single-View-Point camera.
+  bool IsCameraNonSingleViewPoint() const;
 
   // Check whether camera has bogus parameters.
   bool HasBogusParams(const double min_focal_length_ratio,
@@ -164,6 +189,14 @@ class Camera {
   // Whether there is a safe prior for the focal length,
   // e.g. manually provided or extracted from EXIF
   bool prior_focal_length_;
+
+  // The identifier of the non-SVP camera model.
+  // If the camera non-SVP model is not specified or the camera is SVP camera
+  // the identifier is `kInvalidCameraNonSvpModelId`
+  int non_svp_model_id_;
+
+  // Non-SVP camera model parameters
+  std::vector<double> non_svp_params_;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -175,6 +208,8 @@ camera_t Camera::CameraId() const { return camera_id_; }
 void Camera::SetCameraId(const camera_t camera_id) { camera_id_ = camera_id; }
 
 int Camera::ModelId() const { return model_id_; }
+
+int Camera::NonSvpModelId() const { return non_svp_model_id_; }
 
 size_t Camera::Width() const { return width_; }
 
@@ -205,6 +240,30 @@ const double* Camera::ParamsData() const { return params_.data(); }
 double* Camera::ParamsData() { return params_.data(); }
 
 void Camera::SetParams(const std::vector<double>& params) { params_ = params; }
+
+size_t Camera::NumNonSvpParams() const { return non_svp_params_.size(); }
+
+const std::vector<double>& Camera::NonSvpParams() const {
+  return non_svp_params_;
+}
+
+std::vector<double>& Camera::NonSvpParams() { return non_svp_params_; }
+
+double Camera::NonSvpParams(const size_t idx) const {
+  return non_svp_params_[idx];
+}
+
+double& Camera::NonSvpParams(const size_t idx) { return non_svp_params_[idx]; }
+
+const double* Camera::NonSvpParamsData() const {
+  return non_svp_params_.data();
+}
+
+double* Camera::NonSvpParamsData() { return non_svp_params_.data(); }
+
+void Camera::SetNonSvpParams(const std::vector<double>& non_svp_params) {
+  non_svp_params_ = non_svp_params;
+}
 
 }  // namespace colmap
 

@@ -65,6 +65,8 @@ option(PROFILING_ENABLED "Whether to enable google-perftools linker flags" OFF)
 option(CCACHE_ENABLED "Whether to enable compiler caching, if available" ON)
 option(CGAL_ENABLED "Whether to enable the CGAL library" ON)
 option(BOOST_STATIC "Whether to enable static boost library linker flags" ON)
+option(GDAL_ENABLED "Whether to enable the GDAL library" ON)
+option(LEGACY_ENABLED "Whether to enable legacy output format" OFF)
 
 if(TESTS_ENABLED)
     enable_testing()
@@ -181,6 +183,22 @@ if(CGAL_FOUND)
     message(STATUS "  Libraries : ${CGAL_LIBRARY}")
 endif()
 
+if(GDAL_ENABLED)
+    find_package(GDAL 3 QUIET)
+    if(GDAL_FOUND)
+        message(STATUS "Found GDAL")
+        message(STATUS "  Version: ${GDAL_VERSION}")
+        message(STATUS "  Includes: ${GDAL_INCLUDE_DIR}")
+        message(STATUS "  Libraries: ${GDAL_LIBRARIES}")
+    else()
+        set(GDAL_ENABLED OFF)
+    endif()
+endif()
+
+if(LEGACY_ENABLED)
+    message(STATUS "Enable Legacy")
+    add_definitions("-DLEGACY_ENABLED")
+endif()
 
 ################################################################################
 # Compiler specific configuration
