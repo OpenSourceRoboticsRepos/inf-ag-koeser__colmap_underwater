@@ -36,6 +36,7 @@
 
 #include "SiftGPU/SiftGPU.h"
 #include "base/gps.h"
+#include "base/pose.h"
 #include "feature/utils.h"
 #include "retrieval/visual_index.h"
 #include "util/cuda.h"
@@ -1239,12 +1240,15 @@ void SpatialFeatureMatcher::Run() {
       location_matrix(num_locations, 1) = static_cast<float>(xyzs[0](1));
       location_matrix(num_locations, 2) = static_cast<float>(xyzs[0](2));
     } else {
-      location_matrix(num_locations, 0) =
-          static_cast<float>(image.TvecPrior(0));
-      location_matrix(num_locations, 1) =
-          static_cast<float>(image.TvecPrior(1));
+      const Eigen::Vector3d tvec_prior =
+          image.HasQvecPrior()
+              ? ProjectionCenterFromPose(image.QvecPrior(), image.TvecPrior())
+              : image.TvecPrior();
+
+      location_matrix(num_locations, 0) = static_cast<float>(tvec_prior(0));
+      location_matrix(num_locations, 1) = static_cast<float>(tvec_prior(1));
       location_matrix(num_locations, 2) =
-          static_cast<float>(options_.ignore_z ? 0 : image.TvecPrior(2));
+          static_cast<float>(options_.ignore_z ? 0 : tvec_prior(2));
     }
 
     num_locations += 1;

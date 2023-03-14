@@ -286,10 +286,28 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
     return false;
   }
 
-  image1.Qvec() = ComposeIdentityQuaternion();
-  image1.Tvec() = Eigen::Vector3d(0, 0, 0);
-  image2.Qvec() = prev_init_two_view_geometry_.qvec;
-  image2.Tvec() = prev_init_two_view_geometry_.tvec;
+  if (options.use_pose_prior) {
+    // If we use pose prior in reconstruction, we would register the first 2
+    // camers with their pose priors.
+    const Eigen::Vector3d baseline =
+        CalculateBaseline(image1.QvecPrior(), image1.TvecPrior(),
+                          image2.QvecPrior(), image2.TvecPrior());
+    const double scale = baseline.norm();
+    // Set Qvec and Tvec of image 1 directly to the pose prior.
+
+    image1.Qvec() = image1.QvecPrior();
+    image1.Tvec() = image1.TvecPrior();
+
+    ConcatenatePoses(image1.Qvec(), image1.Tvec(),
+                     prev_init_two_view_geometry_.qvec,
+                     prev_init_two_view_geometry_.tvec * scale, &image2.Qvec(),
+                     &image2.Tvec());
+  } else {
+    image1.Qvec() = ComposeIdentityQuaternion();
+    image1.Tvec() = Eigen::Vector3d(0, 0, 0);
+    image2.Qvec() = prev_init_two_view_geometry_.qvec;
+    image2.Tvec() = prev_init_two_view_geometry_.tvec;
+  }
 
   const Eigen::Matrix3x4d proj_matrix1 = image1.ProjectionMatrix();
   const Eigen::Matrix3x4d proj_matrix2 = image2.ProjectionMatrix();
