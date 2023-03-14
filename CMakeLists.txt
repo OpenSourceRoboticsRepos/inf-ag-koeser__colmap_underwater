@@ -356,6 +356,13 @@ if(Qt5_FOUND)
     set(CMAKE_AUTORCC ON)
 endif()
 
+if(GDAL_ENABLED AND GDAL_FOUND)
+    message(STATUS "Enabling GDAL support")
+    add_definitions("-DGDAL_ENABLED")
+else()
+    message(STATUS "Disabling GDAL support")
+endif()
+
 ################################################################################
 # Add sources
 ################################################################################
@@ -408,6 +415,11 @@ if(CGAL_FOUND)
     list(APPEND COLMAP_INCLUDE_DIRS ${CGAL_INCLUDE_DIRS} ${GMP_INCLUDE_DIR})
     list(APPEND COLMAP_EXTERNAL_LIBRARIES ${CGAL_LIBRARY} ${GMP_LIBRARIES})
     list(APPEND COLMAP_LINK_DIRS ${CGAL_LIBRARIES_DIR})
+endif()
+
+if(GDAL_ENABLED AND GDAL_FOUND)
+    list(APPEND COLMAP_INCLUDE_DIRS ${GDAL_INCLUDE_DIR})
+    list(APPEND COLMAP_EXTERNAL_LIBRARIES ${GDAL_LIBRARIES})
 endif()
 
 if(UNIX)

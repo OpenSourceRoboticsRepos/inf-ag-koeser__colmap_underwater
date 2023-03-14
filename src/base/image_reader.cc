@@ -34,6 +34,7 @@
 #include "base/camera_models.h"
 #include "base/camera_non_svp_models.h"
 #include "util/misc.h"
+#include "util/pose_prior_utils.h"
 
 namespace colmap {
 
@@ -58,7 +59,10 @@ bool ImageReaderOptions::Check() const {
 }
 
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
-    : options_(options), database_(database), image_index_(0) {
+    : options_(options),
+      database_(database),
+      image_index_(0),
+      pose_prior_(options_.normalize_tvec_priors) {
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.
@@ -66,6 +70,8 @@ ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
       EnsureTrailingSlash(StringReplace(options_.image_path, "\\", "/"));
   options_.mask_path =
       EnsureTrailingSlash(StringReplace(options_.mask_path, "\\", "/"));
+  options_.pose_prior_path =
+      EnsureTrailingSlash(StringReplace(options_.pose_prior_path, "\\", "/"));
 
   // Get a list of all files in the image path, sorted by image name.
   if (options_.image_list.empty()) {
@@ -262,13 +268,31 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     image->SetCameraId(prev_camera_.CameraId());
 
     //////////////////////////////////////////////////////////////////////////////
-    // Extract GPS data.
+    // Extract GPS data (extend this to pose prior data from csv file).
     //////////////////////////////////////////////////////////////////////////////
 
-    if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
-        !bitmap->ExifLongitude(&image->TvecPrior(1)) ||
-        !bitmap->ExifAltitude(&image->TvecPrior(2))) {
-      image->TvecPrior().setConstant(std::numeric_limits<double>::quiet_NaN());
+    if (!options_.pose_prior_path.empty()) {
+      std::string root, ext;
+      SplitFileExtension(image->Name(), &root, &ext);
+      const std::string pose_prior_path =
+          JoinPaths(options_.pose_prior_path, root + ".csv");
+      Eigen::Vector4d qvec_prior;
+      Eigen::Vector3d tvec_prior;
+      if (ExistsFile(pose_prior_path) &&
+          !pose_prior_.Read(pose_prior_path, &qvec_prior, &tvec_prior)) {
+        return Status::POSE_PRIOR_ERROR;
+      }
+
+      image->SetQvecPrior(qvec_prior);
+      image->SetTvecPrior(tvec_prior);
+
+    } else {
+      if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||
+          !bitmap->ExifLongitude(&image->TvecPrior(1)) ||
+          !bitmap->ExifAltitude(&image->TvecPrior(2))) {
+        image->TvecPrior().setConstant(
+            std::numeric_limits<double>::quiet_NaN());
+      }
     }
   }
 

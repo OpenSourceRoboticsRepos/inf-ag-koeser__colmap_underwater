@@ -79,6 +79,9 @@ SIFTExtractionWidget::SIFTExtractionWidget(QWidget* parent,
   AddOptionDirPath(&options->image_reader->mask_path, "mask_path");
   AddOptionFilePath(&options->image_reader->camera_mask_path,
                     "camera_mask_path");
+  
+  AddOptionDirPath(&options->image_reader->pose_prior_path, "pose_prior_path");
+  AddOptionBool(&options->image_reader->normalize_tvec_priors, "normalize_tvec_priors");
 
   AddOptionInt(&options->sift_extraction->max_image_size, "max_image_size");
   AddOptionInt(&options->sift_extraction->max_num_features, "max_num_features");
@@ -156,7 +159,6 @@ FeatureExtractionWidget::FeatureExtractionWidget(QWidget* parent,
 
   grid->addWidget(CreateCameraModelBox(), 0, 0);
   grid->addWidget(CreateCameraNonSvpModelBox(), 1, 0);
-  grid->addWidget(CreateReadPosePriorBox(), 2, 0);
 
   tab_widget_ = new QTabWidget(this);
 
@@ -283,26 +285,6 @@ QGroupBox* FeatureExtractionWidget::CreateCameraNonSvpModelBox() {
   return box;
 }
 
-QGroupBox* FeatureExtractionWidget::CreateReadPosePriorBox() {
-  read_pose_prior_from_csv_rb_ =
-      new QRadioButton(tr("Read Pose Prior from CSV"), this);
-  read_pose_prior_from_csv_rb_->setChecked(false);
-
-  normalize_tvec_priors_cb_ = new QCheckBox(tr("Normalize Tvec Priors"), this);
-  normalize_tvec_priors_cb_->setChecked(true);
-
-  QGroupBox* box = new QGroupBox(tr("Read Pose Prior"), this);
-
-  QVBoxLayout* vbox = new QVBoxLayout(box);
-  vbox->addWidget(read_pose_prior_from_csv_rb_);
-  vbox->addWidget(normalize_tvec_priors_cb_);
-  vbox->addStretch(1);
-
-  box->setLayout(vbox);
-
-  return box;
-}
-
 void FeatureExtractionWidget::showEvent(QShowEvent* event) {
   parent_->setDisabled(true);
   ReadOptions();
@@ -350,10 +332,6 @@ void FeatureExtractionWidget::WriteOptions() {
     options_->image_reader->camera_non_svp_model = "NONE";
     options_->image_reader->camera_non_svp_params = "";
   }
-  options_->image_reader->read_pose_prior_from_csv =
-      read_pose_prior_from_csv_rb_->isChecked();
-  options_->image_reader->normalize_tvec_priors =
-      normalize_tvec_priors_cb_->isChecked();
 }
 
 void FeatureExtractionWidget::SelectCameraModel(const int idx) {

@@ -37,6 +37,7 @@
 #include "base/database.h"
 #include "util/bitmap.h"
 #include "util/threading.h"
+#include "util/pose_prior_utils.h"
 
 namespace colmap {
 
@@ -98,15 +99,16 @@ struct ImageReaderOptions {
   // intensity value 0 in grayscale).
   std::string camera_mask_path = "";
 
-  // Read pose prior from CSV files. (Yaw, Pitch Roll, Latitude, Longitude,
-  // Depth). If CSV file is provided, it should have the same filename with the
-  // corresponding image name.
-  bool read_pose_prior_from_csv = true;
+  // Optional root path to folder which contains pose prior files (stored as .csv). 
+  // For a given image,  the corresponding pose prior file must have the same sub-path below this root
+  // as the image has below image_path. The filename must be equal, aside from the added extension .csv.
+  // For example, for an image image_path/abs/012.jpg, the csv would be pose_prior_path/abc/012.csv.
+  // The file must contain information of Yaw, Pitch, Roll, Latitude, Longitude, Depth.
+  std::string pose_prior_path = "";
 
   // Whether to normalize the tvec priors by subtracting the first tvec prior.
   // (For data like GPS, this helps to remove big numbers).
   bool normalize_tvec_priors = true;
-  Eigen::Vector3d global_tvec_prior_offset = {-999999.9, -999999.9, -999999.9};
 
   bool Check() const;
 };
@@ -123,7 +125,8 @@ class ImageReader {
     BITMAP_ERROR,
     CAMERA_SINGLE_DIM_ERROR,
     CAMERA_EXIST_DIM_ERROR,
-    CAMERA_PARAM_ERROR
+    CAMERA_PARAM_ERROR,
+    POSE_PRIOR_ERROR,
   };
 
   ImageReader(const ImageReaderOptions& options, Database* database);
@@ -144,6 +147,8 @@ class ImageReader {
   // Names of image sub-folders.
   std::string prev_image_folder_;
   std::unordered_set<std::string> image_folders_;
+
+  PosePrior pose_prior_;
 };
 
 }  // namespace colmap

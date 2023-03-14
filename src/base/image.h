@@ -229,9 +229,11 @@ class Image {
   Eigen::Vector4d qvec_;
   Eigen::Vector3d tvec_;
 
-  // The pose prior of the image, e.g. extracted from EXIF tags.
-  // Note: the prior coordinate frame is not necessarily aligned with the camera
-  // coordinate frame.
+  // The pose prior of the image, e.g. extracted from EXIF tags (or .csv pose
+  // prior file). The pose define the transformation from world to prior frame.
+  // If the prior frame is aligned with the camera frame, then this is also the
+  // transformation from world to image. But, the prior frame is not necessarily
+  // aligned with the camera frame.
   Eigen::Vector4d qvec_prior_;
   Eigen::Vector3d tvec_prior_;
 
