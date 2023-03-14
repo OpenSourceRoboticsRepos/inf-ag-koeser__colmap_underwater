@@ -144,13 +144,6 @@ class ImageReader {
   // Names of image sub-folders.
   std::string prev_image_folder_;
   std::unordered_set<std::string> image_folders_;
-
-  // Global tvec prior offset.
-  // This is to remember the first tvec prior as the global tvec prior and
-  // subtract all other tvec priors by the global tvec prior.
-  /// TODO: move this into ImageReaderOptions
-  Eigen::Vector3d global_tvec_prior_offset_ =
-      Eigen::Vector3d(-999999.9, -999999.9, -999999.9);
 };
 
 }  // namespace colmap
