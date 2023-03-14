@@ -63,6 +63,9 @@ struct ImageReaderOptions {
   // Name of the camera model.
   std::string camera_model = "SIMPLE_RADIAL";
 
+  // Name of the Non-Single-View-Point camera model.
+  std::string camera_non_svp_model = "NONE";
+
   // Whether to use the same camera for all images.
   bool single_camera = false;
 
@@ -80,6 +83,11 @@ struct ImageReaderOptions {
   // will be extracted from EXIF, i.e. principal point and focal length.
   std::string camera_params = "";
 
+  // Manual specification of Non-Single-View-Point camera parameters.
+  // If empty then the camera is a Single-View-Point camera.
+  // will be extracted from EXIF, i.e. principal point and focal length.
+  std::string camera_non_svp_params = "";
+
   // If camera parameters are not specified manually and the image does not
   // have focal length EXIF information, the focal length is set to the
   // value `default_focal_length_factor * max(width, height)`.
@@ -89,6 +97,16 @@ struct ImageReaderOptions {
   // features will be extracted in regions where the mask is black (pixel
   // intensity value 0 in grayscale).
   std::string camera_mask_path = "";
+
+  // Read pose prior from CSV files. (Yaw, Pitch Roll, Latitude, Longitude,
+  // Depth). If CSV file is provided, it should have the same filename with the
+  // corresponding image name.
+  bool read_pose_prior_from_csv = true;
+
+  // Whether to normalize the tvec priors by subtracting the first tvec prior.
+  // (For data like GPS, this helps to remove big numbers).
+  bool normalize_tvec_priors = true;
+  Eigen::Vector3d global_tvec_prior_offset = {-999999.9, -999999.9, -999999.9};
 
   bool Check() const;
 };
@@ -126,6 +144,13 @@ class ImageReader {
   // Names of image sub-folders.
   std::string prev_image_folder_;
   std::unordered_set<std::string> image_folders_;
+
+  // Global tvec prior offset.
+  // This is to remember the first tvec prior as the global tvec prior and
+  // subtract all other tvec priors by the global tvec prior.
+  /// TODO: move this into ImageReaderOptions
+  Eigen::Vector3d global_tvec_prior_offset_ =
+      Eigen::Vector3d(-999999.9, -999999.9, -999999.9);
 };
 
 }  // namespace colmap

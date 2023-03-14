@@ -32,6 +32,7 @@
 #include "ui/feature_extraction_widget.h"
 
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "feature/extraction.h"
 #include "ui/options_widget.h"
 #include "ui/qt_utils.h"
@@ -154,6 +155,8 @@ FeatureExtractionWidget::FeatureExtractionWidget(QWidget* parent,
   QGridLayout* grid = new QGridLayout(this);
 
   grid->addWidget(CreateCameraModelBox(), 0, 0);
+  grid->addWidget(CreateCameraNonSvpModelBox(), 1, 0);
+  grid->addWidget(CreateReadPosePriorBox(), 2, 0);
 
   tab_widget_ = new QTabWidget(this);
 
@@ -235,6 +238,71 @@ QGroupBox* FeatureExtractionWidget::CreateCameraModelBox() {
   return box;
 }
 
+QGroupBox* FeatureExtractionWidget::CreateCameraNonSvpModelBox() {
+  camera_non_svp_model_ids_.clear();
+
+  camera_non_svp_model_cb_ = new QComboBox(this);
+
+  camera_non_svp_model_cb_->addItem(QString::fromStdString("NONE"));
+  camera_non_svp_model_ids_.push_back(kInvalidCameraNonSvpModelId);
+#define CAMERA_NON_SVP_MODEL_CASE(CameraNonSvpModel)                    \
+  camera_non_svp_model_cb_->addItem(QString::fromStdString(             \
+      CameraNonSvpModelIdToName(CameraNonSvpModel::non_svp_model_id))); \
+  camera_non_svp_model_ids_.push_back(                                  \
+      static_cast<int>(CameraNonSvpModel::non_svp_model_id));
+
+  CAMERA_NON_SVP_MODEL_CASES
+
+#undef CAMERA_NON_SVP_MODEL_CASE
+
+  camera_non_svp_params_info_ = new QLabel(tr(""), this);
+  QPalette pal = QPalette(camera_non_svp_params_info_->palette());
+  pal.setColor(QPalette::WindowText, QColor(130, 130, 130));
+  camera_non_svp_params_info_->setPalette(pal);
+
+  camera_non_svp_params_text_ = new QLineEdit(this);
+  camera_non_svp_params_text_->setEnabled(false);
+
+  QGroupBox* box =
+      new QGroupBox(tr("Non-Single-View-Point camera model"), this);
+  QVBoxLayout* vbox = new QVBoxLayout(box);
+
+  vbox->addWidget(camera_non_svp_model_cb_);
+  vbox->addWidget(camera_non_svp_params_info_);
+  vbox->addWidget(camera_non_svp_params_text_);
+  vbox->addStretch(1);
+
+  box->setLayout(vbox);
+
+  SelectCameraNonSvpModel(camera_non_svp_model_cb_->currentIndex());
+
+  connect(camera_non_svp_model_cb_,
+          (void (QComboBox::*)(int)) & QComboBox::currentIndexChanged, this,
+          &FeatureExtractionWidget::SelectCameraNonSvpModel);
+
+  return box;
+}
+
+QGroupBox* FeatureExtractionWidget::CreateReadPosePriorBox() {
+  read_pose_prior_from_csv_rb_ =
+      new QRadioButton(tr("Read Pose Prior from CSV"), this);
+  read_pose_prior_from_csv_rb_->setChecked(false);
+
+  normalize_tvec_priors_cb_ = new QCheckBox(tr("Normalize Tvec Priors"), this);
+  normalize_tvec_priors_cb_->setChecked(true);
+
+  QGroupBox* box = new QGroupBox(tr("Read Pose Prior"), this);
+
+  QVBoxLayout* vbox = new QVBoxLayout(box);
+  vbox->addWidget(read_pose_prior_from_csv_rb_);
+  vbox->addWidget(normalize_tvec_priors_cb_);
+  vbox->addStretch(1);
+
+  box->setLayout(vbox);
+
+  return box;
+}
+
 void FeatureExtractionWidget::showEvent(QShowEvent* event) {
   parent_->setDisabled(true);
   ReadOptions();
@@ -270,6 +338,22 @@ void FeatureExtractionWidget::WriteOptions() {
       single_camera_per_folder_cb_->isChecked();
   options_->image_reader->camera_params =
       camera_params_text_->text().toUtf8().constData();
+
+  int camera_non_svp_model_id =
+      camera_non_svp_model_ids_[camera_non_svp_model_cb_->currentIndex()];
+  if (camera_non_svp_model_id != -1) {
+    options_->image_reader->camera_non_svp_model =
+        CameraNonSvpModelIdToName(camera_non_svp_model_id);
+    options_->image_reader->camera_non_svp_params =
+        camera_non_svp_params_text_->text().toUtf8().constData();
+  } else {
+    options_->image_reader->camera_non_svp_model = "NONE";
+    options_->image_reader->camera_non_svp_params = "";
+  }
+  options_->image_reader->read_pose_prior_from_csv =
+      read_pose_prior_from_csv_rb_->isChecked();
+  options_->image_reader->normalize_tvec_priors =
+      normalize_tvec_priors_cb_->isChecked();
 }
 
 void FeatureExtractionWidget::SelectCameraModel(const int idx) {
@@ -278,12 +362,35 @@ void FeatureExtractionWidget::SelectCameraModel(const int idx) {
       "<small>Parameters: %s</small>", CameraModelParamsInfo(code).c_str())));
 }
 
+void FeatureExtractionWidget::SelectCameraNonSvpModel(const int idx) {
+  const int code = camera_non_svp_model_ids_[idx];
+  if (code != kInvalidCameraNonSvpModelId) {
+    camera_non_svp_params_info_->setText(QString::fromStdString(
+        StringPrintf("<small>Parameters: %s</small>",
+                     CameraNonSvpModelParamsInfo(code).c_str())));
+    camera_non_svp_params_text_->setEnabled(true);
+  } else {
+    camera_non_svp_params_info_->setText(QString::fromStdString(StringPrintf(
+        "<small>No parameters, use Single-View-Point camera model</small>")));
+    camera_non_svp_params_text_->setEnabled(false);
+  }
+}
+
 void FeatureExtractionWidget::Extract() {
   // If the custom parameter radiobuttion is not checked, but the
   // parameters textbox contains parameters.
   const auto old_camera_params_text = camera_params_text_->text();
   if (!camera_params_custom_rb_->isChecked()) {
     camera_params_text_->setText("");
+  }
+
+  // If the non-SVP model is selected as NONE, but the
+  // parameters textbox contains parameters.
+  const auto old_camera_non_svp_params_text =
+      camera_non_svp_params_text_->text();
+  if (camera_non_svp_model_ids_[camera_non_svp_model_cb_->currentIndex()] ==
+      -1) {
+    camera_non_svp_params_text_->setText("");
   }
 
   WriteOptions();
@@ -304,11 +411,34 @@ void FeatureExtractionWidget::Extract() {
     return;
   }
 
+  const auto camera_non_svp_model_code =
+      options_->image_reader->camera_non_svp_model;
+  if (camera_non_svp_model_code != "NONE") {
+    if (!ExistsCameraNonSvpModelWithName(camera_non_svp_model_code)) {
+      QMessageBox::critical(
+          this, "", tr("Non-Single-View-Point camera model does not exist"));
+      return;
+    }
+
+    const std::vector<double> camera_non_svp_params =
+        CSVToVector<double>(options_->image_reader->camera_non_svp_params);
+    const int camera_non_svp_model_id =
+        CameraNonSvpModelNameToId(camera_non_svp_model_code);
+    if (!CameraNonSvpModelVerifyParams(camera_non_svp_model_id,
+                                       camera_non_svp_params)) {
+      QMessageBox::critical(
+          this, "",
+          tr("Invalid Non-Single-View-Point camera model parameters"));
+      return;
+    }
+  }
+
   QWidget* widget =
       static_cast<QScrollArea*>(tab_widget_->currentWidget())->widget();
   static_cast<ExtractionWidget*>(widget)->Run();
 
   camera_params_text_->setText(old_camera_params_text);
+  camera_non_svp_params_text_->setText(old_camera_non_svp_params_text);
 }
 
 }  // namespace colmap

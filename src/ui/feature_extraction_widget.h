@@ -52,8 +52,11 @@ class FeatureExtractionWidget : public QWidget {
   void WriteOptions();
 
   QGroupBox* CreateCameraModelBox();
+  QGroupBox* CreateCameraNonSvpModelBox();
+  QGroupBox* CreateReadPosePriorBox();
 
   void SelectCameraModel(const int code);
+  void SelectCameraNonSvpModel(const int code);
   void Extract();
 
   QWidget* parent_;
@@ -61,14 +64,22 @@ class FeatureExtractionWidget : public QWidget {
   OptionManager* options_;
 
   QComboBox* camera_model_cb_;
+  QComboBox* camera_non_svp_model_cb_;
   QCheckBox* single_camera_cb_;
   QCheckBox* single_camera_per_folder_cb_;
   QRadioButton* camera_params_exif_rb_;
   QRadioButton* camera_params_custom_rb_;
+  QPushButton* camera_params_load_custom_pb_;
   QLabel* camera_params_info_;
+  QLabel* camera_non_svp_params_info_;
   QLineEdit* camera_params_text_;
+  QLineEdit* camera_non_svp_params_text_;
+
+  QRadioButton* read_pose_prior_from_csv_rb_;
+  QCheckBox* normalize_tvec_priors_cb_;
 
   std::vector<int> camera_model_ids_;
+  std::vector<int> camera_non_svp_model_ids_;
 
   QTabWidget* tab_widget_;
 };
