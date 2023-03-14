@@ -230,6 +230,8 @@ class Image {
   Eigen::Vector3d tvec_;
 
   // The pose prior of the image, e.g. extracted from EXIF tags.
+  // Note: the prior coordinate frame is not necessarily aligned with the camera
+  // coordinate frame.
   Eigen::Vector4d qvec_prior_;
   Eigen::Vector3d tvec_prior_;
 
