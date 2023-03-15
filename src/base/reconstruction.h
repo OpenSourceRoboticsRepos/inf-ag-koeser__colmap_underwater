@@ -385,6 +385,11 @@ class Reconstruction {
   // Create all image sub-directories in the given path.
   void CreateImageDirs(const std::string& path) const;
 
+  inline const Eigen::Vector4d& QvecCameraToPrior() const;
+  inline const Eigen::Vector3d& TvecCameraToPrior() const;
+  inline Eigen::Vector4d& QvecCameraToPrior();
+  inline Eigen::Vector3d& TvecCameraToPrior();
+
  private:
   size_t FilterPoints3DWithSmallTriangulationAngle(
       const double min_tri_angle,
@@ -430,6 +435,16 @@ class Reconstruction {
 
   // Total number of added 3D points, used to generate unique identifiers.
   point3D_t num_added_points3D_;
+
+  // transformation from the camera coordinate frame to the prior coordinate
+  // frame.
+  /// TODO: This is not the right place to store such a parameter. A better
+  /// place would be
+  // base/image.h cause T_c2p is related to pose of the image. Or, get a new
+  // class platform.h which specifically deal with platforms such as vehicle
+  // body / navigation sensor / odometry stuff like in OpenMVG
+  Eigen::Vector4d qvec_c2p_;
+  Eigen::Vector3d tvec_c2p_;
 };
 
 ////////////////////////////////////////////////////////////////////////////////
@@ -645,6 +660,18 @@ bool Reconstruction::AlignRobust(const std::vector<std::string>& image_names,
 
   return true;
 }
+
+const Eigen::Vector4d& Reconstruction::QvecCameraToPrior() const {
+  return qvec_c2p_;
+}
+
+const Eigen::Vector3d& Reconstruction::TvecCameraToPrior() const {
+  return tvec_c2p_;
+}
+
+Eigen::Vector4d& Reconstruction::QvecCameraToPrior() { return qvec_c2p_; }
+
+Eigen::Vector3d& Reconstruction::TvecCameraToPrior() { return tvec_c2p_; }
 
 }  // namespace colmap
 

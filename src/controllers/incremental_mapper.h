@@ -133,6 +133,15 @@ struct IncrementalMapperOptions {
   // Whether to use pose prior in reconstruction.
   bool use_pose_prior = false;
 
+  // If using pose priors in reconstruction, T_camera_to_prior specifies the
+  // relative transformation from the camera coordinate frame to the prior
+  // coordinate frame. The prior coordinate frame can be e.g. vehicle body,
+  // navigation sensor, etc. If empty, the transformation is identity, meaning
+  // the prior frame is the same as the camera frame. The format of the string
+  // is given by: QW, QX, QY, QZ, TX, TY, TZ. Short: (T_camera_to_prior, or
+  // T_c2p)
+  std::string T_camera_to_prior = "";
+
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;
   BundleAdjustmentOptions LocalBundleAdjustment() const;

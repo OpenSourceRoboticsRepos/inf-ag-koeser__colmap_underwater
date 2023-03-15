@@ -277,6 +277,10 @@ bool IncrementalMapperOptions::Check() const {
   CHECK_OPTION_GT(ba_global_max_refinements, 0);
   CHECK_OPTION_GE(ba_global_max_refinement_change, 0);
   CHECK_OPTION_GE(snapshot_images_freq, 0);
+  if (!T_camera_to_prior.empty()) {
+    const std::vector<double> params = CSVToVector<double>(T_camera_to_prior);
+    CHECK_OPTION_EQ(params.size(), 7);
+  }
   CHECK_OPTION(Mapper().Check());
   CHECK_OPTION(Triangulation().Check());
   return true;
@@ -397,6 +401,18 @@ void IncrementalMapperController::Reconstruct(
         reconstruction_manager_->Get(reconstruction_idx);
 
     mapper.BeginReconstruction(&reconstruction);
+
+    // Set T_camera_to_prior if pose prior is used in reconstruction.
+    if (init_mapper_options.use_pose_prior &&
+        !options_->T_camera_to_prior.empty()) {
+      const std::vector<double> params =
+          CSVToVector<double>(options_->T_camera_to_prior);
+      reconstruction.QvecCameraToPrior() =
+          Eigen::Vector4d(params[0], params[1], params[2], params[3])
+              .normalized();
+      reconstruction.TvecCameraToPrior() =
+          Eigen::Vector3d(params[4], params[5], params[6]);
+    }
 
     ////////////////////////////////////////////////////////////////////////////
     // Register initial pair

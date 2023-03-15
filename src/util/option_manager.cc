@@ -548,6 +548,8 @@ void OptionManager::AddMapperOptions() {
   AddAndRegisterDefaultOption("Mapper.fix_existing_images",
                               &mapper->fix_existing_images);
   AddAndRegisterDefaultOption("Mapper.use_pose_prior", &mapper->use_pose_prior);
+  AddAndRegisterDefaultOption("Mapper.T_camera_to_prior",
+                              &mapper->T_camera_to_prior);
 
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",
@@ -745,6 +747,8 @@ void OptionManager::AddRenderOptions() {
                               &render->image_connections);
   AddAndRegisterDefaultOption("Render.projection_type",
                               &render->projection_type);
+  AddAndRegisterDefaultOption("Render.render_pose_prior",
+                              &render->render_pose_priors);
 }
 
 void OptionManager::Reset() {

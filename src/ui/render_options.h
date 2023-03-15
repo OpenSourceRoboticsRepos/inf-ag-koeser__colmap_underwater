@@ -61,6 +61,9 @@ struct RenderOptions {
   // The projection type of the renderer.
   int projection_type = ProjectionType::PERSPECTIVE;
 
+  // Whether to render pose priors.
+  bool render_pose_priors = true;
+
   bool Check() const;
 };
 

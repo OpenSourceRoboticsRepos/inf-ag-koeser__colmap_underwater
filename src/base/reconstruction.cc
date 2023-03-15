@@ -45,7 +45,10 @@
 namespace colmap {
 
 Reconstruction::Reconstruction()
-    : correspondence_graph_(nullptr), num_added_points3D_(0) {}
+    : correspondence_graph_(nullptr),
+      num_added_points3D_(0),
+      qvec_c2p_(1.0, 0.0, 0.0, 0.0),
+      tvec_c2p_(0.0, 0.0, 0.0) {}
 
 std::unordered_set<point3D_t> Reconstruction::Point3DIds() const {
   std::unordered_set<point3D_t> point3D_ids;

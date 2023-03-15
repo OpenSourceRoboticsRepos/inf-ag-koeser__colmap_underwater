@@ -295,9 +295,15 @@ bool IncrementalMapper::RegisterInitialImagePair(const Options& options,
     const double scale = baseline.norm();
     // Set Qvec and Tvec of image 1 directly to the pose prior.
 
-    image1.Qvec() = image1.QvecPrior();
-    image1.Tvec() = image1.TvecPrior();
+    Eigen::Vector4d qvec_p2c;
+    Eigen::Vector3d tvec_p2c;
+    InvertPose(reconstruction_->QvecCameraToPrior(),
+               reconstruction_->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+    ConcatenatePoses(image1.QvecPrior(), image1.TvecPrior(), qvec_p2c, tvec_p2c,
+                     &image1.Qvec(), &image1.Tvec());
 
+    // Set the pose of image 2 using the estimated 2-view geometry scaled by the
+    // baseline measured from the priors.
     ConcatenatePoses(image1.Qvec(), image1.Tvec(),
                      prev_init_two_view_geometry_.qvec,
                      prev_init_two_view_geometry_.tvec * scale, &image2.Qvec(),
@@ -726,8 +732,9 @@ bool IncrementalMapper::AdjustGlobalBundle(
 
   // Normalize scene for numerical stability and
   // to avoid large scale changes in viewer.
-  reconstruction_->Normalize();
-
+  if (!options.use_pose_prior) {
+    reconstruction_->Normalize();
+  }
   return true;
 }
 
