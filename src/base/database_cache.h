@@ -41,6 +41,7 @@
 
 #include "base/camera.h"
 #include "base/camera_models.h"
+#include "base/camera_non_svp_models.h"
 #include "base/correspondence_graph.h"
 #include "base/database.h"
 #include "base/image.h"

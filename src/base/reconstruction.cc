@@ -1560,12 +1560,26 @@ void Reconstruction::ReadCamerasText(const std::string& path) {
 
     // PARAMS
     camera.Params().clear();
-    while (!line_stream.eof()) {
+    const size_t num_params = CameraModelNumParams(camera.ModelId());
+    for (size_t i = 0; i < num_params; i++) {
       std::getline(line_stream, item, ' ');
       camera.Params().push_back(std::stold(item));
     }
 
     CHECK(camera.VerifyParams());
+
+    // Check if there is more parameters to come.
+    bool more_params = !line_stream.eof();
+    std::getline(line_stream, item, ' ');
+    if (more_params) {
+      camera.SetNonSvpModelIdFromName(item);
+      camera.NonSvpParams().clear();
+      while (!line_stream.eof()) {
+        std::getline(line_stream, item, ' ');
+        camera.NonSvpParams().push_back(std::stold(item));
+      }
+      CHECK(camera.VerifyNonSvpParams());
+    }
 
     cameras_.emplace(camera.CameraId(), camera);
   }
@@ -1765,6 +1779,12 @@ void Reconstruction::ReadCamerasBinary(const std::string& path) {
     camera.SetWidth(ReadBinaryLittleEndian<uint64_t>(&file));
     camera.SetHeight(ReadBinaryLittleEndian<uint64_t>(&file));
     ReadBinaryLittleEndian<double>(&file, &camera.Params());
+    const int non_svp_model_id = ReadBinaryLittleEndian<int>(&file);
+    if (non_svp_model_id != kInvalidCameraNonSvpModelId) {
+      camera.SetNonSvpModelId(non_svp_model_id);
+      ReadBinaryLittleEndian<double>(&file, &camera.NonSvpParams());
+      CHECK(camera.VerifyNonSvpParams());
+    }
     CHECK(camera.VerifyParams());
     cameras_.emplace(camera.CameraId(), camera);
   }
@@ -1869,7 +1889,9 @@ void Reconstruction::WriteCamerasText(const std::string& path) const {
   file.precision(17);
 
   file << "# Camera list with one line of data per camera:" << std::endl;
-  file << "#   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[]" << std::endl;
+  file << "#   CAMERA_ID, MODEL, WIDTH, HEIGHT, PARAMS[] "
+          "OPTIONAL[NON_SVP_MODEL NON_SVP_PARAMS[]]"
+       << std::endl;
   file << "# Number of cameras: " << cameras_.size() << std::endl;
 
   for (const auto& camera : cameras_) {
@@ -1883,6 +1905,14 @@ void Reconstruction::WriteCamerasText(const std::string& path) const {
 
     for (const double param : camera.second.Params()) {
       line << param << " ";
+    }
+
+    const int camera_non_svp_model_id = camera.second.NonSvpModelId();
+    if (camera_non_svp_model_id != kInvalidCameraNonSvpModelId) {
+      line << camera.second.NonSvpModelName() << " ";
+      for (const double param : camera.second.NonSvpParams()) {
+        line << param << " ";
+      }
     }
 
     std::string line_string = line.str();
@@ -2008,6 +2038,10 @@ void Reconstruction::WriteCamerasBinary(const std::string& path) const {
     WriteBinaryLittleEndian<uint64_t>(&file, camera.second.Width());
     WriteBinaryLittleEndian<uint64_t>(&file, camera.second.Height());
     for (const double param : camera.second.Params()) {
+      WriteBinaryLittleEndian<double>(&file, param);
+    }
+    WriteBinaryLittleEndian<int>(&file, camera.second.NonSvpModelId());
+    for (const double param : camera.second.NonSvpParams()) {
       WriteBinaryLittleEndian<double>(&file, param);
     }
   }
