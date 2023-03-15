@@ -627,7 +627,7 @@ IncrementalMapper::AdjustLocalBundle(
     if (local_bundle.size() == 1) {
       ba_config.SetConstantPose(local_bundle[0]);
       ba_config.SetConstantTvec(image_id, {0});
-    } else if (local_bundle.size() > 1) {
+    } else if (local_bundle.size() > 1 && !options.use_pose_prior) {
       const image_t image_id1 = local_bundle[local_bundle.size() - 1];
       const image_t image_id2 = local_bundle[local_bundle.size() - 2];
       ba_config.SetConstantPose(image_id1);
@@ -718,10 +718,12 @@ bool IncrementalMapper::AdjustGlobalBundle(
   }
 
   // Fix 7-DOFs of the bundle adjustment problem.
-  ba_config.SetConstantPose(reg_image_ids[0]);
-  if (!options.fix_existing_images ||
-      !existing_image_ids_.count(reg_image_ids[1])) {
-    ba_config.SetConstantTvec(reg_image_ids[1], {0});
+  if (!options.use_pose_prior) {
+    ba_config.SetConstantPose(reg_image_ids[0]);
+    if (!options.fix_existing_images ||
+        !existing_image_ids_.count(reg_image_ids[1])) {
+      ba_config.SetConstantTvec(reg_image_ids[1], {0});
+    }
   }
 
   // Run bundle adjustment.

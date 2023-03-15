@@ -142,6 +142,16 @@ struct IncrementalMapperOptions {
   // T_c2p)
   std::string T_camera_to_prior = "";
 
+  // Pose prior standard deviation when using pose prior constraint in bundle
+  // adjustment. The standard deviation is specified as:
+  //
+  // First 3 components: standard deviation of 3D rotation.
+  // Last 3 components: standard deviation of translation in [meter].
+  /// TODO: Currently we are using a fixed STD for all images, which is not
+  // optimal of course. Better way to go is to get covariance matrix from sensor
+  // reading
+  std::string ba_pose_prior_std = "0.1, 0.1, 0.1, 0.1, 0.1, 0.1";
+
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;
   BundleAdjustmentOptions LocalBundleAdjustment() const;

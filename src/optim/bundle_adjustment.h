@@ -73,6 +73,13 @@ struct BundleAdjustmentOptions {
   // due to the overhead of threading.
   int min_num_residuals_for_multi_threading = 50000;
 
+  // Whether to use pose prior in reconstruction.
+  bool use_pose_prior = false;
+
+  // BA pose prior standard deviation. This is used to weight the importance of
+  // pose prior in BA.
+  std::vector<double> pose_prior_std;
+
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
 

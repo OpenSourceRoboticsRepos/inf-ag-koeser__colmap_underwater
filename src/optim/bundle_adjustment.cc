@@ -411,6 +411,40 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     }
   }
 
+  // Add pose prior constraints to problem if pose prior is used in
+  // reconstruction.
+  if (options_.use_pose_prior && !constant_pose) {
+    Eigen::Vector4d qvec_prior_w2c, qvec_p2c;
+    Eigen::Vector3d tvec_prior_w2c, tvec_p2c;
+    InvertPose(reconstruction->QvecCameraToPrior(),
+               reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+    ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                     &qvec_prior_w2c, &tvec_prior_w2c);
+
+    Eigen::Matrix3d rotation_cov = Eigen::Matrix3d::Identity();
+    Eigen::Matrix3d translation_cov = Eigen::Matrix3d::Identity();
+    // rotation_cov(0, 0) = std::pow(options_.pose_prior_std[0], 2);
+    // rotation_cov(1, 1) = std::pow(options_.pose_prior_std[1], 2);
+    // rotation_cov(2, 2) = std::pow(options_.pose_prior_std[2], 2);
+    // translation_cov(0, 0) = std::pow(options_.pose_prior_std[3], 2);
+    // translation_cov(1, 1) = std::pow(options_.pose_prior_std[4], 2);
+    // translation_cov(2, 2) = std::pow(options_.pose_prior_std[5], 2);
+    Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
+    information.block<3, 3>(0, 0) = rotation_cov.inverse();
+    information.block<3, 3>(3, 3) = translation_cov.inverse();
+    const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
+
+    ceres::CostFunction* cost_function = nullptr;
+
+    if (false) {
+      /// TODO: Refine T_camera_to_prior.
+    } else {
+      cost_function = AbsolutePoseCostFunction::Create(
+          qvec_prior_w2c, tvec_prior_w2c, sqrt_information);
+      problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data);
+    }
+  }
+
   if (num_observations > 0) {
     camera_ids_.insert(image.CameraId());
 
