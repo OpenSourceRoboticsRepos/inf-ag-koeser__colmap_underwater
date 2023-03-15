@@ -420,6 +420,8 @@ void ModelViewerWidget::ClearReconstruction() {
   images.clear();
   points3D.clear();
   reg_image_ids.clear();
+  qvec_c2p = Eigen::Vector4d(1.0, 0.0, 0.0, 0.0);
+  tvec_c2p = Eigen::Vector3d(0.0, 0.0, 0.0);
   reconstruction = nullptr;
   Upload();
 }
@@ -562,6 +564,7 @@ void ModelViewerWidget::ChangeCameraSize(const float delta) {
   image_size_ = std::max(kMinImageSize, std::min(kMaxImageSize, image_size_));
   UploadImageData();
   UploadMovieGrabberData();
+  UploadPosePriorData();
   update();
 }
 
@@ -591,6 +594,7 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   // Upload data in selection mode (one color per object).
   UploadImageData(true);
   UploadPointData(true);
+  UploadPosePriorData(true);
 
   // Render in selection mode, with larger points to improve selection accuracy.
   const QMatrix4x4 pmv_matrix = projection_matrix_ * model_view_matrix_;
@@ -646,6 +650,7 @@ void ModelViewerWidget::SelectObject(const int x, const int y) {
   UploadImageData();
   UploadPointConnectionData();
   UploadImageConnectionData();
+  UploadPosePriorData();
 
   update();
 }
@@ -708,6 +713,7 @@ void ModelViewerWidget::SetPointSize(const float point_size) {
 void ModelViewerWidget::SetImageSize(const float image_size) {
   image_size_ = image_size;
   UploadImageData();
+  UploadPosePriorData();
 }
 
 void ModelViewerWidget::SetBackgroundColor(const float r, const float g,
@@ -811,6 +817,7 @@ void ModelViewerWidget::Upload() {
   UploadMovieGrabberData();
   UploadPointConnectionData();
   UploadImageConnectionData();
+  UploadPosePriorData();
 
   update();
 }
