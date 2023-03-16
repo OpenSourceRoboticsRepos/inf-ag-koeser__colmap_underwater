@@ -31,6 +31,8 @@
 
 #include "ui/movie_grabber_widget.h"
 
+#include <fstream>
+
 #include "base/pose.h"
 #include "base/projection.h"
 #include "ui/model_viewer_widget.h"
@@ -78,31 +80,42 @@ MovieGrabberWidget::MovieGrabberWidget(QWidget* parent,
           this, &MovieGrabberWidget::SelectionChanged);
   grid->addWidget(table_, 1, 0, 1, 3);
 
-  grid->addWidget(new QLabel(tr("Frame rate"), this), 2, 1);
+  // Save and load
+  save_button_ = new QPushButton(tr("Save"), this);
+  connect(save_button_, &QPushButton::released, this,
+          &MovieGrabberWidget::Save);
+  grid->addWidget(save_button_, 2, 0);
+
+  load_button_ = new QPushButton(tr("Load"), this);
+  connect(load_button_, &QPushButton::released, this,
+          &MovieGrabberWidget::Load);
+  grid->addWidget(load_button_, 2, 1);
+
+  grid->addWidget(new QLabel(tr("Frame rate"), this), 3, 1);
   frame_rate_sb_ = new QSpinBox(this);
   frame_rate_sb_->setMinimum(1);
   frame_rate_sb_->setMaximum(1000);
   frame_rate_sb_->setSingleStep(1);
   frame_rate_sb_->setValue(100);
-  grid->addWidget(frame_rate_sb_, 2, 2);
+  grid->addWidget(frame_rate_sb_, 3, 2);
 
-  grid->addWidget(new QLabel(tr("Smooth transition"), this), 3, 1);
+  grid->addWidget(new QLabel(tr("Smooth transition"), this), 4, 1);
   smooth_cb_ = new QCheckBox(this);
   smooth_cb_->setChecked(true);
-  grid->addWidget(smooth_cb_, 3, 2);
+  grid->addWidget(smooth_cb_, 4, 2);
 
-  grid->addWidget(new QLabel(tr("Smoothness"), this), 4, 1);
+  grid->addWidget(new QLabel(tr("Smoothness"), this), 5, 1);
   smoothness_sb_ = new QDoubleSpinBox(this);
   smoothness_sb_->setMinimum(0);
   smoothness_sb_->setMaximum(1);
   smoothness_sb_->setSingleStep(0.01);
   smoothness_sb_->setValue(0.5);
-  grid->addWidget(smoothness_sb_, 4, 2);
+  grid->addWidget(smoothness_sb_, 5, 2);
 
   assemble_button_ = new QPushButton(tr("Assemble movie"), this);
   connect(assemble_button_, &QPushButton::released, this,
           &MovieGrabberWidget::Assemble);
-  grid->addWidget(assemble_button_, 5, 1, 1, 2);
+  grid->addWidget(assemble_button_, 6, 1, 1, 2);
 }
 
 void MovieGrabberWidget::Add() {
@@ -150,6 +163,115 @@ void MovieGrabberWidget::Clear() {
   }
   views.clear();
   model_viewer_widget_->UpdateMovieGrabber();
+}
+
+void MovieGrabberWidget::Save() {
+  const std::string viewpoints_path =
+      QFileDialog::getSaveFileName(this, tr("Select viewpoints file"), "",
+                                   tr("Viewpoints file (*.txt)"))
+          .toUtf8()
+          .constData();
+  if (viewpoints_path == "") {
+    return;
+  }
+
+  WriteViewpoints(viewpoints_path);
+}
+
+void MovieGrabberWidget::Load() {
+  const std::string viewpoints_path =
+      QFileDialog::getOpenFileName(this, tr("Select viewpoints file"), "",
+                                   tr("Viewpoints file (*.txt)"))
+          .toUtf8()
+          .constData();
+
+  if (viewpoints_path == "") {
+    return;
+  }
+
+  ReadViewPoints(viewpoints_path);
+}
+
+void MovieGrabberWidget::ReadViewPoints(const std::string& path) {
+  Clear();
+
+  std::ifstream file(path);
+  CHECK(file.is_open()) << path;
+
+  std::string line;
+  std::string item;
+
+  double time = 0;
+
+  while (std::getline(file, line)) {
+    StringTrim(&line);
+
+    if (line.empty() || line[0] == '#') {
+      continue;
+    }
+
+    std::stringstream line_stream(line);
+
+    // Model view matrix.
+    QMatrix4x4 model_view_matrix;
+    for (size_t r = 0; r < 4; ++r) {
+      for (size_t c = 0; c < 4; ++c) {
+        std::getline(line_stream, item, ' ');
+        model_view_matrix(r, c) = std::stold(item);
+      }
+    }
+
+    // Point size.
+    std::getline(line_stream, item, ' ');
+    double point_size = std::stold(item);
+
+    // Image size.
+    std::getline(line_stream, item, ' ');
+    double image_size = std::stold(item);
+
+    if (table_->rowCount() > 0) {
+      time = table_->item(table_->rowCount() - 1, 0)->text().toDouble() + 1;
+    }
+
+    QTableWidgetItem* table_item = new QTableWidgetItem();
+    table_item->setData(Qt::DisplayRole, time);
+    table_item->setFlags(Qt::NoItemFlags | Qt::ItemIsEnabled |
+                         Qt::ItemIsSelectable | Qt::ItemIsEditable);
+    table_item->setTextAlignment(Qt::AlignRight);
+
+    ViewData view_data;
+    view_data.model_view_matrix = model_view_matrix;
+    view_data.point_size = (float)point_size;
+    view_data.image_size = (float)image_size;
+    view_data_.emplace(table_item, view_data);
+
+    table_->insertRow(table_->rowCount());
+    table_->setItem(table_->rowCount() - 1, 0, table_item);
+    table_->selectRow(table_->rowCount() - 1);
+
+    model_viewer_widget_->ChangeFocusDistance(-5);
+  }
+}
+
+void MovieGrabberWidget::WriteViewpoints(const std::string& path) const {
+  std::ofstream file(path, std::ios::out);
+  CHECK(file.is_open()) << path;
+
+  file << "# MODEL_VIEW_MATRIX POINT_SIZE IMAGE_SIZE" << std::endl;
+  file.precision(17);
+
+  for (int row = 0; row < table_->rowCount(); ++row) {
+    const auto logical_idx = table_->verticalHeader()->logicalIndex(row);
+    QTableWidgetItem* item = table_->item(logical_idx, 0);
+    const QMatrix4x4& model_view_matrix = view_data_.at(item).model_view_matrix;
+    for (size_t r = 0; r < 4; ++r) {
+      for (size_t c = 0; c < 4; ++c) {
+        file << model_view_matrix(r, c) << " ";
+      }
+    }
+    file << view_data_.at(item).point_size << " "
+         << view_data_.at(item).image_size << std::endl;
+  }
 }
 
 void MovieGrabberWidget::Assemble() {

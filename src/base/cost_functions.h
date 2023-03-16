@@ -347,6 +347,63 @@ class AbsolutePoseCostFunction {
   const Eigen::Matrix6d sqrt_information_;
 };
 
+// Cost function for the absolute difference in 6-DOFs between the estimated and
+// reference pose. This cost function also enables optimizing the relative
+// transform between the current estimated pose and the target pose.
+class AbsolutePoseWithRelTransformCostFunction {
+ public:
+  AbsolutePoseWithRelTransformCostFunction(
+      const Eigen::Vector4d& qvec, const Eigen::Vector3d& tvec,
+      const Eigen::Matrix6d& sqrt_information)
+      : qvec_measured_(qvec),
+        tvec_measured_(tvec),
+        sqrt_information_(sqrt_information) {}
+
+  static ceres::CostFunction* Create(const Eigen::Vector4d& qvec,
+                                     const Eigen::Vector3d& tvec,
+                                     const Eigen::Matrix6d& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<
+        AbsolutePoseWithRelTransformCostFunction, 6, 4, 3, 4, 3>(
+        new AbsolutePoseWithRelTransformCostFunction(qvec, tvec,
+                                                     sqrt_information));
+  }
+
+  // Note: qvec_rel and tvec_rel satisify the following relation:
+  // target_pose = relative_pose * estimated_pose
+  template <typename T>
+  bool operator()(const T* const qvec, const T* const tvec,
+                  const T* const qvec_rel, const T* tvec_rel,
+                  T* residuals) const {
+    const T qvec_measured[4] = {T(qvec_measured_(0)), T(qvec_measured_(1)),
+                                T(qvec_measured_(2)), T(qvec_measured_(3))};
+    const T tvec_measured[3] = {T(tvec_measured_(0)), T(tvec_measured_(1)),
+                                T(tvec_measured_(2))};
+
+    T qvec_target[4];
+    T tvec_target[3];
+
+    ceres::QuaternionProduct(qvec_rel, qvec, qvec_target);
+    ceres::UnitQuaternionRotatePoint(qvec_rel, tvec, tvec_target);
+    tvec_target[0] += tvec_rel[0];
+    tvec_target[1] += tvec_rel[1];
+    tvec_target[2] += tvec_rel[2];
+
+    // Compute the residuals between the target pose and the measured pose.
+    ComputePoseError(qvec_target, tvec_target, qvec_measured, tvec_measured,
+                     residuals);
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
+
+    return true;
+  }
+
+ private:
+  const Eigen::Vector4d qvec_measured_;
+  const Eigen::Vector3d tvec_measured_;
+  const Eigen::Matrix6d sqrt_information_;
+};
+
 inline void SetQuaternionManifold(ceres::Problem* problem, double* qvec) {
 #if CERES_VERSION_MAJOR >= 2 && CERES_VERSION_MINOR >= 1
   problem->SetManifold(qvec, new ceres::QuaternionManifold);

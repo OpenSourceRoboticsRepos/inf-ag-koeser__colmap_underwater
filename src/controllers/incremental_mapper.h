@@ -152,6 +152,9 @@ struct IncrementalMapperOptions {
   // reading
   std::string ba_pose_prior_std = "0.1, 0.1, 0.1, 0.1, 0.1, 0.1";
 
+  // Whether to optimize T_camera_to_prior during bundle adjustment.
+  bool ba_refine_camera_to_prior = false;
+
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;
   BundleAdjustmentOptions LocalBundleAdjustment() const;

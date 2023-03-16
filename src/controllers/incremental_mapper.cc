@@ -60,6 +60,8 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
     custom_ba_options.solver_options.parameter_tolerance /= 10;
     custom_ba_options.solver_options.max_num_iterations *= 2;
     custom_ba_options.solver_options.max_linear_solver_iterations = 200;
+    // In the beginning, we don't want to refine camera_to_prior
+    custom_ba_options.refine_camera_to_prior = false;
   }
 
   PrintHeading1("Global bundle adjustment");
@@ -257,6 +259,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
   options.use_pose_prior = use_pose_prior;
   options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
+  options.refine_camera_to_prior = ba_refine_camera_to_prior;
   return options;
 }
 

@@ -80,6 +80,9 @@ struct BundleAdjustmentOptions {
   // pose prior in BA.
   std::vector<double> pose_prior_std;
 
+  // Whether to optimize T_camera_to_prior during bundle adjustment.
+  bool refine_camera_to_prior = false;
+
   // Ceres-Solver options.
   ceres::Solver::Options solver_options;
 

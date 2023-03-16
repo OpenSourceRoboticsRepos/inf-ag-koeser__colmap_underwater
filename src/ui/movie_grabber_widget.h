@@ -64,6 +64,14 @@ class MovieGrabberWidget : public QWidget {
   void Delete();
   void Clear();
 
+  // Save, load viewpoints.
+  void Save();
+  void Load();
+
+  // Read, write viewpoints data.
+  void ReadViewPoints(const std::string& path);
+  void WriteViewpoints(const std::string& path) const;
+
   // Assemble movie from current viewpoints.
   void Assemble();
 
@@ -84,6 +92,9 @@ class MovieGrabberWidget : public QWidget {
   QPushButton* delete_button_;
   QPushButton* clear_button_;
   QTableWidget* table_;
+
+  QPushButton* save_button_;
+  QPushButton* load_button_;
 
   QSpinBox* frame_rate_sb_;
   QCheckBox* smooth_cb_;

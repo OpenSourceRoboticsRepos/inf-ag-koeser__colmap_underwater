@@ -429,7 +429,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
     translation_cov(0, 0) = std::pow(options_.pose_prior_std[3], 2);
     translation_cov(1, 1) = std::pow(options_.pose_prior_std[4], 2);
     translation_cov(2, 2) = std::pow(options_.pose_prior_std[5], 2);
-    
+
     Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
     information.block<3, 3>(0, 0) = rotation_cov.inverse();
     information.block<3, 3>(3, 3) = translation_cov.inverse();
@@ -437,8 +437,14 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
 
     ceres::CostFunction* cost_function = nullptr;
 
-    if (false) {
-      /// TODO: Refine T_camera_to_prior.
+    if (options_.refine_camera_to_prior) {
+      cost_function = AbsolutePoseWithRelTransformCostFunction::Create(
+          image.QvecPrior(), image.TvecPrior(), sqrt_information);
+      problem_->AddResidualBlock(cost_function, nullptr, qvec_data, tvec_data,
+                                 reconstruction->QvecCameraToPrior().data(),
+                                 reconstruction->TvecCameraToPrior().data());
+      SetQuaternionManifold(problem_.get(),
+                            reconstruction->QvecCameraToPrior().data());
     } else {
       cost_function = AbsolutePoseCostFunction::Create(
           qvec_prior_w2c, tvec_prior_w2c, sqrt_information);
