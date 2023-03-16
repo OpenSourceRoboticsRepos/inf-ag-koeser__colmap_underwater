@@ -230,6 +230,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::SOFT_L1;
   options.use_pose_prior = use_pose_prior;
+  options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
   return options;
 }
 
@@ -255,6 +256,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
   options.use_pose_prior = use_pose_prior;
+  options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
   return options;
 }
 
@@ -282,6 +284,14 @@ bool IncrementalMapperOptions::Check() const {
   if (!T_camera_to_prior.empty()) {
     const std::vector<double> params = CSVToVector<double>(T_camera_to_prior);
     CHECK_OPTION_EQ(params.size(), 7);
+  }
+  if (use_pose_prior) {
+    CHECK_OPTION(!ba_pose_prior_std.empty());
+    const std::vector<double> params = CSVToVector<double>(ba_pose_prior_std);
+    CHECK_OPTION_EQ(params.size(), 6);
+    for (const double& val : params) {
+      CHECK_OPTION_GT(val, 0.0);
+    }
   }
   CHECK_OPTION(Mapper().Check());
   CHECK_OPTION(Triangulation().Check());

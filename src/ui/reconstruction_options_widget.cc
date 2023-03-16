@@ -142,6 +142,11 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
                1);
   AddOptionDouble(&options->mapper->ba_global_max_refinement_change,
                   "max_refinement_change", 0, 1, 1e-6, 6);
+
+  AddSpacer();
+
+  AddSection("Use pose prior in Bundle Adjustment");
+  AddOptionText(&options->mapper->ba_pose_prior_std, "pose_prior_std");
 }
 
 MapperFilteringOptionsWidget::MapperFilteringOptionsWidget(

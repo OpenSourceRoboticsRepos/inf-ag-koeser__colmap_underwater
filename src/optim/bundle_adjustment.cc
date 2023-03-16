@@ -423,12 +423,13 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
 
     Eigen::Matrix3d rotation_cov = Eigen::Matrix3d::Identity();
     Eigen::Matrix3d translation_cov = Eigen::Matrix3d::Identity();
-    // rotation_cov(0, 0) = std::pow(options_.pose_prior_std[0], 2);
-    // rotation_cov(1, 1) = std::pow(options_.pose_prior_std[1], 2);
-    // rotation_cov(2, 2) = std::pow(options_.pose_prior_std[2], 2);
-    // translation_cov(0, 0) = std::pow(options_.pose_prior_std[3], 2);
-    // translation_cov(1, 1) = std::pow(options_.pose_prior_std[4], 2);
-    // translation_cov(2, 2) = std::pow(options_.pose_prior_std[5], 2);
+    rotation_cov(0, 0) = std::pow(options_.pose_prior_std[0], 2);
+    rotation_cov(1, 1) = std::pow(options_.pose_prior_std[1], 2);
+    rotation_cov(2, 2) = std::pow(options_.pose_prior_std[2], 2);
+    translation_cov(0, 0) = std::pow(options_.pose_prior_std[3], 2);
+    translation_cov(1, 1) = std::pow(options_.pose_prior_std[4], 2);
+    translation_cov(2, 2) = std::pow(options_.pose_prior_std[5], 2);
+    
     Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
     information.block<3, 3>(0, 0) = rotation_cov.inverse();
     information.block<3, 3>(3, 3) = translation_cov.inverse();

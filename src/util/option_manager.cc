@@ -550,6 +550,8 @@ void OptionManager::AddMapperOptions() {
   AddAndRegisterDefaultOption("Mapper.use_pose_prior", &mapper->use_pose_prior);
   AddAndRegisterDefaultOption("Mapper.T_camera_to_prior",
                               &mapper->T_camera_to_prior);
+  AddAndRegisterDefaultOption("Mapper.ba_pose_prior_std",
+                              &mapper->ba_pose_prior_std);
 
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",
