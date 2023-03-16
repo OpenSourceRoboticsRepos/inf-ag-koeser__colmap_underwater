@@ -9,24 +9,35 @@ from tqdm import tqdm
 
 def parse_args():
     parser = argparse.ArgumentParser()
-    parser.add_argument("-i", "--image_path", help="path to image directory")
-    parser.add_argument("-n",
-                        "--navigtation_path",
-                        help="path to the raw navigation data",
-                        type=str,
-                        required=True)
-    parser.add_argument("-e",
-                        "--ext",
-                        help="image extension",
-                        type=str,
-                        default=".jpg")
+    parser.add_argument(
+        "-i",
+        "--image_path",
+        help="path to the image directory",
+        type=str,
+        required=True,
+    )
+    parser.add_argument(
+        "-n",
+        "--navigtation_path",
+        help="path to the raw navigation data",
+        type=str,
+        required=True,
+    )
+    parser.add_argument(
+        "-o",
+        "--output_path",
+        help="path to the output directory",
+        type=str,
+        required=True,
+    )
+    parser.add_argument("-e", "--ext", help="image extension", type=str, default=".jpg")
     args = parser.parse_args()
     return args
 
 
 def extract_timestamp(filename):
     substrs = filename.split("_")[4:6]
-    timestr = ' '.join(substrs)
+    timestr = " ".join(substrs)
     time = datetime.strptime(timestr, "%Y%m%d %H%M%S.%f")
     return time
 
@@ -41,21 +52,31 @@ def main():
     args = parse_args()
     csv_data = []
     headers = [
-        "DateTime [%Y-%m-%d %H:%M:%S.%f]", "Latitude [deg]", "Longitude [deg]",
-        "Altitude [m]", "Depth [m]", "North SD [m]", "East SD [m]",
-        "Depth SD [m]", "Yaw [rad]", "Pitch [rad]", "Roll [rad]",
-        "Yaw SD [rad]", "Pitch SD [rad]", "Roll SD [rad]"
+        "DateTime [%Y-%m-%d %H:%M:%S.%f]",
+        "Latitude [deg]",
+        "Longitude [deg]",
+        "Altitude [m]",
+        "Depth [m]",
+        "North SD [m]",
+        "East SD [m]",
+        "Depth SD [m]",
+        "Yaw [rad]",
+        "Pitch [rad]",
+        "Roll [rad]",
+        "Yaw SD [rad]",
+        "Pitch SD [rad]",
+        "Roll SD [rad]",
     ]
     print("Creating one single csv file for each image")
+    os.makedirs(args.output_path, exist_ok=True)
 
-    with open(args.navigtation_path, 'r') as nav_file:
+    with open(args.navigtation_path, "r") as nav_file:
         csv_reader = csv.DictReader(nav_file)
         _ = next(csv_reader)
         for row in csv_reader:
             extracted_fields = [row[key] for key in headers]
             extracted_fields[1:] = [
-                float(extracted_fields[i])
-                for i in range(1, len(extracted_fields))
+                float(extracted_fields[i]) for i in range(1, len(extracted_fields))
             ]
             csv_data.append(extracted_fields)
 
@@ -65,7 +86,7 @@ def main():
     step = 100
 
     for path in tqdm(image_paths):
-        csv_output_path = os.path.join(path.parent, path.stem + ".csv")
+        csv_output_path = os.path.join(args.output_path, path.stem + ".csv")
         time = extract_timestamp(path.stem)
         search_time_lst = [
             datetime.strptime(csv_data[i][0], "%Y-%m-%d %H:%M:%S.%f")
@@ -73,7 +94,7 @@ def main():
         ]
         min_time_idx, min_time = closest_time(time, search_time_lst)
         pos += min_time_idx
-        with open(csv_output_path, 'w') as file:
+        with open(csv_output_path, "w") as file:
             csv_writer = csv.writer(file)
             csv_writer.writerow(headers)
             csv_writer.writerow(csv_data[pos])
