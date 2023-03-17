@@ -86,7 +86,10 @@ def main():
     step = 100
 
     for path in tqdm(image_paths):
-        csv_output_path = os.path.join(args.output_path, path.stem + ".csv")
+        csv_path = path.rename(path.with_suffix(".csv"))
+        csv_path = csv_path.as_posix()[len(args.image_path):]
+        csv_path = Path(args.output_path) / Path(csv_path)
+        os.makedirs(csv_path.parent, exist_ok=True)
         time = extract_timestamp(path.stem)
         search_time_lst = [
             datetime.strptime(csv_data[i][0], "%Y-%m-%d %H:%M:%S.%f")
@@ -94,7 +97,7 @@ def main():
         ]
         min_time_idx, min_time = closest_time(time, search_time_lst)
         pos += min_time_idx
-        with open(csv_output_path, "w") as file:
+        with open(csv_path, "w") as file:
             csv_writer = csv.writer(file)
             csv_writer.writerow(headers)
             csv_writer.writerow(csv_data[pos])
