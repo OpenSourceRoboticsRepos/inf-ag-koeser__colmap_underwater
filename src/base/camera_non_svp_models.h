@@ -207,7 +207,8 @@ struct DoubleLayerSphericalRefractiveInterface
 // Nx, Ny, Nz, int_dist, int_thick, na, ng, nw (Nx, Ny, Nz is the planar
 // interface normal in the local camera coordinate system)
 //
-// Note that (Nx, Ny, Nz) must be unit vector
+// Note that (Nx, Ny, Nz) must be unit vector, e.g. (0, 0, 1) means the plane
+// normal is the same as the camera's local Z-axis
 //
 // see: https://link.springer.com/chapter/10.1007/978-3-642-33715-4_61
 struct DoubleLayerPlanarRefractiveInterface
@@ -394,7 +395,7 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
   if (num_intersects == 0) return;
   *ray_ori += dmax * *ray_dir;
 
-  Eigen::Matrix<T, 3, 1> normal = sphere_center - *ray_ori;
+  Eigen::Matrix<T, 3, 1> normal = *ray_ori - sphere_center;
   normal.normalize();
 
   ComputeRefraction(normal, na, ng, ray_dir);
@@ -403,7 +404,7 @@ void DoubleLayerSphericalRefractiveInterface::ImageToWorld(
       RaySphereIntersection(*ray_ori, *ray_dir, sphere_center,
                             T(int_radius + int_thick), &dmin, &dmax);
   *ray_ori += dmax * *ray_dir;
-  normal = sphere_center - *ray_ori;
+  normal = *ray_ori - sphere_center;
   normal.normalize();
   ComputeRefraction(normal, ng, nw, ray_dir);
 

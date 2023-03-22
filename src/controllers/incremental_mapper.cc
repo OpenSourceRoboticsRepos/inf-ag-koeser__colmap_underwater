@@ -60,10 +60,12 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
     custom_ba_options.solver_options.parameter_tolerance /= 10;
     custom_ba_options.solver_options.max_num_iterations *= 2;
     custom_ba_options.solver_options.max_linear_solver_iterations = 200;
-    // In the beginning, we don't want to refine camera_to_prior
+  }
+  const size_t kMinNumRegImagesForCam2PriorRefine = 200;
+  if (num_reg_images < kMinNumRegImagesForCam2PriorRefine) {
     custom_ba_options.refine_camera_to_prior = false;
   }
-
+  
   PrintHeading1("Global bundle adjustment");
   mapper->AdjustGlobalBundle(options.Mapper(), custom_ba_options);
 }

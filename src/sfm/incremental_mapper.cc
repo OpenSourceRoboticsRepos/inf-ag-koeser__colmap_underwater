@@ -737,6 +737,11 @@ bool IncrementalMapper::AdjustGlobalBundle(
   if (!options.use_pose_prior) {
     reconstruction_->Normalize();
   }
+  if (ba_options.refine_camera_to_prior) {
+    std::cout << "Refined camera to prior transform: \n"
+              << reconstruction_->QvecCameraToPrior().transpose() << " "
+              << reconstruction_->TvecCameraToPrior().transpose() << std::endl;
+  }
   return true;
 }
 

@@ -24,49 +24,49 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
 
   auto csv_header_values = CSVToVector<std::string>(csv_header);
 
-  auto iter_long =
-      std::distance(csv_header_values.begin(),
-                    std::find(csv_header_values.begin(),
-                              csv_header_values.end(), "longitude"));
-  auto iter_lat = std::distance(csv_header_values.begin(),
-                                std::find(csv_header_values.begin(),
-                                          csv_header_values.end(), "latitude"));
-  auto iter_depth = std::distance(
-      csv_header_values.begin(),
-      std::find(csv_header_values.begin(), csv_header_values.end(), "depth"));
-  auto iter_yaw = std::distance(
-      csv_header_values.begin(),
-      std::find(csv_header_values.begin(), csv_header_values.end(), "yaw"));
-  auto iter_pitch = std::distance(
-      csv_header_values.begin(),
-      std::find(csv_header_values.begin(), csv_header_values.end(), "pitch"));
-  auto iter_roll = std::distance(
-      csv_header_values.begin(),
-      std::find(csv_header_values.begin(), csv_header_values.end(), "roll"));
-  //   auto iter_long =
-  //       std::distance(csv_header_values.begin(),
-  //                     std::find(csv_header_values.begin(),
-  //                               csv_header_values.end(), "Longitude [deg]"));
-  //   auto iter_lat =
-  //       std::distance(csv_header_values.begin(),
-  //                     std::find(csv_header_values.begin(),
-  //                               csv_header_values.end(), "Latitude [deg]"));
-  //   auto iter_depth =
-  //       std::distance(csv_header_values.begin(),
-  //                     std::find(csv_header_values.begin(),
-  //                               csv_header_values.end(), "Depth [m]"));
-  //   auto iter_yaw =
-  //       std::distance(csv_header_values.begin(),
-  //                     std::find(csv_header_values.begin(),
-  //                               csv_header_values.end(), "Yaw [rad]"));
-  //   auto iter_pitch =
-  //       std::distance(csv_header_values.begin(),
-  //                     std::find(csv_header_values.begin(),
-  //                               csv_header_values.end(), "Pitch [rad]"));
-  //   auto iter_roll =
-  //       std::distance(csv_header_values.begin(),
-  //                     std::find(csv_header_values.begin(),
-  //                               csv_header_values.end(), "Roll [rad]"));
+  // auto iter_long =
+  //     std::distance(csv_header_values.begin(),
+  //                   std::find(csv_header_values.begin(),
+  //                             csv_header_values.end(), "longitude"));
+  // auto iter_lat = std::distance(csv_header_values.begin(),
+  //                               std::find(csv_header_values.begin(),
+  //                                         csv_header_values.end(), "latitude"));
+  // auto iter_depth = std::distance(
+  //     csv_header_values.begin(),
+  //     std::find(csv_header_values.begin(), csv_header_values.end(), "depth"));
+  // auto iter_yaw = std::distance(
+  //     csv_header_values.begin(),
+  //     std::find(csv_header_values.begin(), csv_header_values.end(), "yaw"));
+  // auto iter_pitch = std::distance(
+  //     csv_header_values.begin(),
+  //     std::find(csv_header_values.begin(), csv_header_values.end(), "pitch"));
+  // auto iter_roll = std::distance(
+  //     csv_header_values.begin(),
+  //     std::find(csv_header_values.begin(), csv_header_values.end(), "roll"));
+    auto iter_long =
+        std::distance(csv_header_values.begin(),
+                      std::find(csv_header_values.begin(),
+                                csv_header_values.end(), "Longitude [deg]"));
+    auto iter_lat =
+        std::distance(csv_header_values.begin(),
+                      std::find(csv_header_values.begin(),
+                                csv_header_values.end(), "Latitude [deg]"));
+    auto iter_depth =
+        std::distance(csv_header_values.begin(),
+                      std::find(csv_header_values.begin(),
+                                csv_header_values.end(), "Depth [m]"));
+    auto iter_yaw =
+        std::distance(csv_header_values.begin(),
+                      std::find(csv_header_values.begin(),
+                                csv_header_values.end(), "Yaw [rad]"));
+    auto iter_pitch =
+        std::distance(csv_header_values.begin(),
+                      std::find(csv_header_values.begin(),
+                                csv_header_values.end(), "Pitch [rad]"));
+    auto iter_roll =
+        std::distance(csv_header_values.begin(),
+                      std::find(csv_header_values.begin(),
+                                csv_header_values.end(), "Roll [rad]"));
 
   std::getline(file, csv);
 

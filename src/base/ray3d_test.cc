@@ -49,7 +49,7 @@ BOOST_AUTO_TEST_CASE(TestComputeRefraction) {
     // random n1 and n2;
     double n1 = RandomReal(0.5, 2.0);
     double n2 = RandomReal(0.5, 2.0);
-    Eigen::Vector3d normal(0.0, 0.0, -1.0);
+    Eigen::Vector3d normal(0.0, 0.0, 1.0);
     Eigen::Vector3d v(0.0, 0.0, 1.0);
     double angle_max = 80.0;
     if (n1 > n2) {
@@ -63,7 +63,7 @@ BOOST_AUTO_TEST_CASE(TestComputeRefraction) {
             .toRotationMatrix();
     v = R * v;
 
-    double theta1 = std::acos(v.dot(-1.0 * normal));
+    double theta1 = std::acos(v.dot(normal));
     ComputeRefraction(normal, n1, n2, &v);
     double theta2 = std::acos(v.dot(normal));
     // Evaluate Snell's law
@@ -92,7 +92,7 @@ BOOST_AUTO_TEST_CASE(TestRaySphereIntersectionNaive) {
 BOOST_AUTO_TEST_CASE(TestRayPlaneIntersectionNaive) {
   Eigen::Vector3d ori(0.0, 0.0, 0.0);
   Eigen::Vector3d dir(0.0, 0.0, 1.0);
-  Eigen::Vector3d normal(0.0, 0.0, -1.0);
+  Eigen::Vector3d normal(0.0, 0.0, 1.0);
   double distance = 1.0;
   double d;
   bool is_intersect = RayPlaneIntersection(ori, dir, normal, distance, &d);

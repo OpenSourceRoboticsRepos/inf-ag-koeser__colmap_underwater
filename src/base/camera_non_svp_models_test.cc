@@ -163,7 +163,7 @@ BOOST_AUTO_TEST_CASE(DoubleLayerPlanarRefractiveInterfaceCase1) {
                                        1.008118149931866e-06,
                                        -2.863880315774651e-05};
   Eigen::Vector3d int_normal(RandomReal(-0.1, 0.1), RandomReal(-0.1, 0.1),
-                             RandomReal(-0.9, -1.1));
+                             RandomReal(0.9, 1.1));
   int_normal.normalize();
 
   std::vector<double> non_svp_params = {

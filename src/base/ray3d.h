@@ -29,7 +29,7 @@ struct Ray3D {
 // reflection happens, the refracted ray will become (-nan -nan -nan))
 //
 // @param: normal is the normal vector of the interface which points from the
-// interface towards the side where the light is coming from
+// interface towards the side of the outgoing ray.
 // @param: v is the incident ray and the refracted ray
 template <typename T>
 inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
@@ -64,8 +64,8 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
 // https://en.wikipedia.org/wiki/Distance_from_a_point_to_a_line
 template <typename T>
 inline T PointToRayDistance(const Eigen::Matrix<T, 3, 1>& point,
-                               const Eigen::Matrix<T, 3, 1>& ray_ori,
-                               const Eigen::Matrix<T, 3, 1>& ray_dir);
+                            const Eigen::Matrix<T, 3, 1>& ray_ori,
+                            const Eigen::Matrix<T, 3, 1>& ray_dir);
 
 ////////////////////////////////////////////////////////////////////////////////
 // Implementation
@@ -77,9 +77,9 @@ inline void ComputeRefraction(const Eigen::Matrix<T, 3, 1>& normal, const T n1,
   if (n1 == n2) return;
 
   const T r = n1 / n2;
-  const T c = -(normal.dot(*v));
+  const T c = normal.dot(*v);
   const T scale = (r * c - sqrt(T(1.0) - r * r * (T(1.0) - c * c)));
-  *v = r * *v + scale * normal;
+  *v = r * *v - scale * normal;
   (*v).normalize();
   return;
 }
@@ -106,7 +106,7 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
                                  const Eigen::Matrix<T, 3, 1>& ray_dir,
                                  const Eigen::Matrix<T, 3, 1>& normal,
                                  const T dist, T* d) {
-  const Eigen::Matrix<T, 3, 1> p0 = T(-1.0) * dist * normal;
+  const Eigen::Matrix<T, 3, 1> p0 = dist * normal;
   const T denom = ray_dir.dot(normal);
   if (ceres::abs(denom) < std::numeric_limits<T>::epsilon()) return false;
 
@@ -116,8 +116,8 @@ inline bool RayPlaneIntersection(const Eigen::Matrix<T, 3, 1>& ray_ori,
 
 template <typename T>
 inline T PointToRayDistance(const Eigen::Matrix<T, 3, 1>& point,
-                               const Eigen::Matrix<T, 3, 1>& ray_ori,
-                               const Eigen::Matrix<T, 3, 1>& ray_dir) {
+                            const Eigen::Matrix<T, 3, 1>& ray_ori,
+                            const Eigen::Matrix<T, 3, 1>& ray_dir) {
   const T t = (point - ray_ori).dot(ray_dir);
   Eigen::Matrix<T, 3, 1> point_closest = ray_ori + t * ray_dir;
   return (point_closest - point).norm();
