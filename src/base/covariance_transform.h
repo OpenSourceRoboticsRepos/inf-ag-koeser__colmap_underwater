@@ -1,0 +1,60 @@
+#ifndef COLMAP_SRC_BASE_COVARIANCE_TRANSFORM_H_
+#define COLMAP_SRC_BASE_COVARIANCE_TRANSFORM_H_
+
+#include <Eigen/Dense>
+#include <vector>
+
+namespace colmap {
+
+class UnscentedTransform {
+ public:
+  struct WeightedSigmaPoint {
+    Eigen::VectorXd point;
+    double weight_mean;
+    double weight_cov;
+  };
+
+  explicit UnscentedTransform(const double alpha = 0.001,
+                              const double beta = 2.0,
+                              const double kappa = 0.0);
+
+  inline void SetAlpha(const double alpha);
+  inline void SetBeta(const double beta);
+  inline void SetKappa(const double kappa);
+
+ protected:
+  virtual bool TransformPoint(const Eigen::VectorXd& src,
+                              Eigen::VectorXd& dst) const = 0;
+
+  bool ComputeSigmaPoints(const Eigen::VectorXd& src_mean,
+                          const Eigen::MatrixXd& src_cov,
+                          std::vector<WeightedSigmaPoint>& sigma_points) const;
+
+  bool TransformImpl(const Eigen::VectorXd& src_mean,
+                     const Eigen::MatrixXd& src_cov, Eigen::VectorXd& dst_mean,
+                     Eigen::MatrixXd& dst_cov) const;
+  // The alpha parameter determines the spread of the sigma points
+  double alpha_;
+
+  // Beta is used to incorporate prior knowledge of the distribution of x.
+  // For Gaussian distribution, beta = 2.0 is optimal.
+  double beta_;
+
+  // kappa is a secondary scaling parameter. In other papers from Uhlman kappa
+  // is fixed to 1.0
+  double kappa_;
+};
+
+////////////////////////////////////////////////////////////////////////////////
+// Implementation
+////////////////////////////////////////////////////////////////////////////////
+
+void UnscentedTransform::SetAlpha(const double alpha) { alpha_ = alpha; }
+
+void UnscentedTransform::SetBeta(const double beta) { beta_ = beta; }
+
+void UnscentedTransform::SetKappa(const double kappa) { kappa_ = kappa; }
+
+};  // namespace colmap
+
+#endif
