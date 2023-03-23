@@ -1,5 +1,6 @@
 #include "covariance_transform.h"
 
+#include "base/pose.h"
 #include "util/math.h"
 
 namespace colmap {
@@ -107,6 +108,32 @@ bool UnscentedTransform::TransformImpl(const Eigen::VectorXd& src_mean,
       }
     }
   }
+  return true;
+}
+
+CovEulerXYZToQuaternion::CovEulerXYZToQuaternion() : UnscentedTransform() {}
+
+bool CovEulerXYZToQuaternion::Transform(const Eigen::Vector3d& euler_angles,
+                                        const Eigen::Matrix3d& cov_euler,
+                                        Eigen::Vector4d& qvec,
+                                        Eigen::Matrix4d& cov_qvec) const {
+  Eigen::VectorXd res_qvec;
+  Eigen::MatrixXd res_cov;
+  if (!TransformImpl(euler_angles, cov_euler, res_qvec, res_cov)) return false;
+  qvec(0) = res_qvec(0);
+  qvec(1) = res_qvec(1);
+  qvec(2) = res_qvec(2);
+  qvec(3) = res_qvec(3);
+  cov_qvec = res_cov;
+  return true;
+}
+
+bool CovEulerXYZToQuaternion::TransformPoint(const Eigen::VectorXd& src,
+                                             Eigen::VectorXd& dst) const {
+  if (src.size() != 3) return false;
+  dst.setZero(4);
+  const Eigen::Matrix3d R = EulerAnglesToRotationMatrix(src(0), src(1), src(2));
+  dst = RotationMatrixToQuaternion(R);
   return true;
 }
 }  // namespace colmap
