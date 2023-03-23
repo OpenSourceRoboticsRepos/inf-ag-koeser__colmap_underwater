@@ -16,20 +16,19 @@ bool UnscentedTransform::ComputeSigmaPoints(
   const double alpha2 = alpha_ * alpha_;
   const double lambda = alpha2 * (dbl_dim + kappa_) - dbl_dim;
   const double dim_plus_lambda = alpha2 * (dbl_dim + kappa_);
-  
+
   sigma_points.resize(2 * dim + 1);
 
   // Numerically very unstable without normalization !!!
   double factor = 0.0;
-  for(size_t i = 0;i < dim;i++){
+  for (size_t i = 0; i < dim; i++) {
     factor += src_cov(i, i);
   }
   Eigen::MatrixXd normalized_cov = src_cov / factor;
   // Enforce positive definiteness by adding epislon to diagonal elements.
   const double eps_fac = 2.0 * std::numeric_limits<double>::epsilon();
-  for(size_t i = 0;i < dim;i++)
-    normalized_cov(i, i) += eps_fac;
-  
+  for (size_t i = 0; i < dim; i++) normalized_cov(i, i) += eps_fac;
+
   Eigen::MatrixXd sqrt_cov = normalized_cov.llt().matrixL();
   factor *= dim_plus_lambda;
   factor = sqrt(factor);
@@ -40,14 +39,18 @@ bool UnscentedTransform::ComputeSigmaPoints(
   sigma_points[0].weight_cov = lambda / dim_plus_lambda + 1.0 - alpha2 + beta_;
 
   size_t point_idx;
-  for(size_t i = 0;i < dim;i++){
-    point_idx = i+1;
+  for (size_t i = 0; i < dim; i++) {
+    point_idx = i + 1;
     Eigen::VectorXd col = sqrt_cov.col(i);
     col *= factor;
-    
+
     sigma_points[point_idx].point = src_mean + col;
     sigma_points[point_idx + dim].point = src_mean - col;
-    
+    sigma_points[point_idx].weight_mean =
+        sigma_points[point_idx + dim].weight_mean =
+            sigma_points[point_idx].weight_cov =
+                sigma_points[point_idx + dim].weight_cov =
+                    1.0 / (2.0 * dim_plus_lambda);
   }
 
   return true;
