@@ -11,7 +11,8 @@ class PosePrior {
   PosePrior(const bool normalize_tvec_priors);
 
   bool Read(const std::string& path, Eigen::Vector4d* qvec_prior,
-            Eigen::Vector3d* tvec_prior);
+            Eigen::Vector3d* tvec_prior, Eigen::Matrix4d* cov_qvec_prior,
+            Eigen::Matrix3d* cov_tvec_prior);
 
  private:
   bool normalize_tvec_priors_;
