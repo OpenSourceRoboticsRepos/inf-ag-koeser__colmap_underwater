@@ -195,6 +195,15 @@ class Image {
   // The number of levels in the 3D point multi-resolution visibility pyramid.
   static const int kNumPoint3DVisibilityPyramidLevels;
 
+  // Access covariance of the pose prior.
+  inline const Eigen::Matrix4d& CovQvecPrior() const;
+  inline Eigen::Matrix4d& CovQvecPrior();
+  inline void SetCovQvecPrior(const Eigen::Matrix4d& cov_qvec_prior);
+
+  inline const Eigen::Matrix3d& CovTvecPrior() const;
+  inline Eigen::Matrix3d& CovTvecPrior();
+  inline void SetCovTvecPrior(const Eigen::Matrix3d& cov_tvec_prior);
+
  private:
   // Identifier of the image, if not specified `kInvalidImageId`.
   image_t image_id_;
@@ -231,11 +240,16 @@ class Image {
 
   // The pose prior of the image, e.g. extracted from EXIF tags (or .csv pose
   // prior file). The pose define the transformation from world to prior frame.
-  // If the prior frame is aligned with the camera frame, then this is also the
-  // transformation from world to image. But, the prior frame is not necessarily
-  // aligned with the camera frame.
+  // The prior coordinate frame can be e.g. vehicle body, navigation sensor,
+  // etc. If the prior frame is aligned with the camera frame, then this is also
+  // the transformation from world to image. But, the prior frame is not
+  // necessarily aligned with the camera frame.
   Eigen::Vector4d qvec_prior_;
   Eigen::Vector3d tvec_prior_;
+
+  // Covariance matrix of the pose priors measured as world to prior.
+  Eigen::Matrix4d cov_qvec_prior_;
+  Eigen::Matrix3d cov_tvec_prior_;
 
   // All image points, including points that are not part of a 3D point track.
   std::vector<class Point2D> points2D_;
@@ -359,6 +373,22 @@ const std::vector<class Point2D>& Image::Points2D() const { return points2D_; }
 
 bool Image::IsPoint3DVisible(const point2D_t point2D_idx) const {
   return num_correspondences_have_point3D_.at(point2D_idx) > 0;
+}
+
+const Eigen::Matrix4d& Image::CovQvecPrior() const { return cov_qvec_prior_; }
+
+Eigen::Matrix4d& Image::CovQvecPrior() { return cov_qvec_prior_; }
+
+void Image::SetCovQvecPrior(const Eigen::Matrix4d& cov_qvec_prior) {
+  cov_qvec_prior_ = cov_qvec_prior;
+}
+
+const Eigen::Matrix3d& Image::CovTvecPrior() const { return cov_tvec_prior_; }
+
+Eigen::Matrix3d& Image::CovTvecPrior() { return cov_tvec_prior_; }
+
+void Image::SetCovTvecPrior(const Eigen::Matrix3d& cov_tvec_prior) {
+  cov_tvec_prior_ = cov_tvec_prior;
 }
 
 }  // namespace colmap
