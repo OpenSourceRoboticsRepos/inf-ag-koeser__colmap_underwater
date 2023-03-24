@@ -111,9 +111,9 @@ bool UnscentedTransform::TransformImpl(const Eigen::VectorXd& src_mean,
   return true;
 }
 
-CovEulerXYZToQuaternion::CovEulerXYZToQuaternion() : UnscentedTransform() {}
+CovEulerZYXToQuaternion::CovEulerZYXToQuaternion() : UnscentedTransform() {}
 
-bool CovEulerXYZToQuaternion::Transform(const Eigen::Vector3d& euler_angles,
+bool CovEulerZYXToQuaternion::Transform(const Eigen::Vector3d& euler_angles,
                                         const Eigen::Matrix3d& cov_euler,
                                         Eigen::Vector4d& qvec,
                                         Eigen::Matrix4d& cov_qvec) const {
@@ -128,7 +128,7 @@ bool CovEulerXYZToQuaternion::Transform(const Eigen::Vector3d& euler_angles,
   return true;
 }
 
-bool CovEulerXYZToQuaternion::TransformPoint(const Eigen::VectorXd& src,
+bool CovEulerZYXToQuaternion::TransformPoint(const Eigen::VectorXd& src,
                                              Eigen::VectorXd& dst) const {
   if (src.size() != 3) return false;
   dst.setZero(4);

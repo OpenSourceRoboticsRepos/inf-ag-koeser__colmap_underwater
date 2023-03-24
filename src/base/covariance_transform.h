@@ -47,10 +47,10 @@ class UnscentedTransform {
 
 // Transform covariance reprensented by Euler angle into quaternion
 // representation. Euler angles are 3D vector with Rx, Ry, Rz in [rad]. The
-// rotation order is XYZ: R = Rx * Ry * Rz;
-class CovEulerXYZToQuaternion : public UnscentedTransform {
+// rotation order is ZYX: R = Rz * Ry * Rx;
+class CovEulerZYXToQuaternion : public UnscentedTransform {
  public:
-  explicit CovEulerXYZToQuaternion();
+  explicit CovEulerZYXToQuaternion();
   bool Transform(const Eigen::Vector3d& euler_angles,
                  const Eigen::Matrix3d& cov_euler, Eigen::Vector4d& qvec,
                  Eigen::Matrix4d& cov_qvec) const;

@@ -1,6 +1,7 @@
 #include "util/pose_prior_utils.h"
 
 #include "base/gps.h"
+#include "base/covariance_transform.h"
 #include "util/math.h"
 #include "util/misc.h"
 
@@ -106,38 +107,12 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
 
   auto csv_values = CSVToVector<std::string>(csv);
 
-  bool read_cov = true;
-  if (iter_north_std == iter_east_std || iter_north_std == iter_depth_std ||
-      iter_north_std == iter_yaw_std || iter_north_std == iter_roll_std ||
-      iter_north_std == iter_pitch_std) {
-    read_cov = false;
-  }
-
   double lat = std::stold(csv_values.at(iter_lat).c_str());
   double lon = std::stold(csv_values.at(iter_lon).c_str());
-  double depth = -std::stold(csv_values.at(iter_depth).c_str());
+  double depth = std::stold(csv_values.at(iter_depth).c_str());
   double yaw = std::stold(csv_values.at(iter_yaw).c_str());
   double pitch = std::stold(csv_values.at(iter_pitch).c_str());
   double roll = std::stold(csv_values.at(iter_roll).c_str());
-
-  cov_qvec_prior->setZero();
-  cov_tvec_prior->setZero();
-
-  if (read_cov) {
-    double n_std = std::stold(csv_values.at(iter_north_std).c_str());
-    double e_std = std::stold(csv_values.at(iter_east_std).c_str());
-    double d_std = std::stold(csv_values.at(iter_depth_std).c_str());
-    double yaw_std = std::stold(csv_values.at(iter_yaw_std).c_str());
-    double pitch_std = std::stold(csv_values.at(iter_pitch_std).c_str());
-    double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
-
-    cov_tvec_prior->setIdentity();
-    (*cov_tvec_prior)(0, 0) = std::pow(n_std, 2);
-    (*cov_tvec_prior)(1, 1) = std::pow(e_std, 2);
-    (*cov_tvec_prior)(2, 2) = std::pow(d_std, 2);
-
-    cov_qvec_prior->setIdentity();
-  }
 
   // Tvec prior to world.
   Eigen::Vector3d tvec_p2w;
@@ -161,7 +136,7 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
   tvec_p2w[1] = ned(1);
   tvec_p2w[2] = ned(2);
 
-  // Read yaw, pitch, roll and compute rotation out of it:
+  // Read yaw, pitch, roll and compute the rotation:
   // yaw: rotation around Z-axis
   // pitch: rotation around Y-axis
   // roll: rotation around X-axis
@@ -169,11 +144,48 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
   // Note: This rotation matrix rotates a point in the prior coordinate
   // system to the world coordinate system
 
-  const Eigen::Matrix3d R_p2w = EulerAnglesToRotationMatrix(roll, pitch, yaw);
-
-  const Eigen::Vector4d qvec_p2w = RotationMatrixToQuaternion(R_p2w);
+  Eigen::Matrix3d R_p2w = EulerAnglesToRotationMatrix(roll, pitch, yaw);
+  Eigen::Vector4d qvec_p2w = RotationMatrixToQuaternion(R_p2w);
   InvertPose(qvec_p2w, tvec_p2w, qvec_prior, tvec_prior);
 
+  cov_qvec_prior->setZero();
+  cov_tvec_prior->setZero();
+
+  // Now read covariances if available.
+  bool read_cov = true;
+  if (iter_north_std == iter_east_std || iter_north_std == iter_depth_std ||
+      iter_north_std == iter_yaw_std || iter_north_std == iter_roll_std ||
+      iter_north_std == iter_pitch_std) {
+    read_cov = false;
+  }
+
+  if (read_cov) {
+    double n_std = std::stold(csv_values.at(iter_north_std).c_str());
+    double e_std = std::stold(csv_values.at(iter_east_std).c_str());
+    double d_std = std::stold(csv_values.at(iter_depth_std).c_str());
+    double yaw_std = std::stold(csv_values.at(iter_yaw_std).c_str());
+    double pitch_std = std::stold(csv_values.at(iter_pitch_std).c_str());
+    double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
+
+    // Positional covariance.
+    cov_tvec_prior->setIdentity();
+    (*cov_tvec_prior)(0, 0) = std::pow(n_std, 2);
+    (*cov_tvec_prior)(1, 1) = std::pow(e_std, 2);
+    (*cov_tvec_prior)(2, 2) = std::pow(d_std, 2);
+
+    // Rotational covariance.
+    Eigen::Vector3d euler(roll, pitch, yaw);
+    Eigen::Matrix3d cov_euler = Eigen::Matrix3d::Identity();
+    cov_euler(0, 0) = std::pow(roll_std, 2);
+    cov_euler(1, 1) = std::pow(pitch_std, 2);
+    cov_euler(2, 2) = std::pow(yaw_std, 2);
+    
+    Eigen::Matrix4d cov_qvec_prior_p2w;
+
+    CovEulerZYXToQuaternion cov_tform;
+    cov_tform.Transform(euler, cov_euler, qvec_p2w, cov_qvec_prior_p2w);
+  }
+  
   file.close();
   return true;
 }

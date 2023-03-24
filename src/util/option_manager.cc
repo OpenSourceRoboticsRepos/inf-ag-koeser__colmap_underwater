@@ -256,8 +256,6 @@ void OptionManager::AddExtractionOptions() {
                               &image_reader->camera_mask_path);
   AddAndRegisterDefaultOption("ImageReader.pose_prior_path",
                               &image_reader->pose_prior_path);
-  AddAndRegisterDefaultOption("ImageReader.normalize_tvec_priors",
-                              &image_reader->normalize_tvec_priors);
 
   AddAndRegisterDefaultOption("SiftExtraction.num_threads",
                               &sift_extraction->num_threads);

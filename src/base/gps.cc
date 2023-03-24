@@ -209,7 +209,7 @@ std::vector<Eigen::Vector3d> GPSTransform::XYZToNED(
 
   // https://en.wikipedia.org/wiki/Local_tangent_plane_coordinates
 
-  // NED to ECEF Rot :
+  // ECEF to NED Rot :
   const double cos_lat0 = std::cos(DegToRad(lat0));
   const double sin_lat0 = std::sin(DegToRad(lat0));
 
@@ -220,9 +220,7 @@ std::vector<Eigen::Vector3d> GPSTransform::XYZToNED(
   R << -sin_lat0 * cos_lon0, -sin_lat0 * sin_lon0, cos_lat0, -sin_lon0,
       cos_lon0, 0, -cos_lat0 * cos_lon0, -cos_lat0 * sin_lon0, -sin_lat0;
 
-  //R.transposeInPlace();
-
-  // Convert ECEF to ENU coords. (w.r.t. ECEF ref == (lat0, lon0, alt0))
+  // Convert ECEF to ENU coords. (w.r.t. ECEF ref == EllToXYZ(lat0, lon0, alt0))
   const Eigen::Vector3d xyz_ref =
       EllToXYZ({Eigen::Vector3d(lat0, lon0, alt0)})[0];
   for (size_t i = 0; i < xyz.size(); ++i) {
@@ -258,6 +256,9 @@ std::vector<Eigen::Vector3d> GPSTransform::NEDToXYZ(
   R << -sin_lat0 * cos_lon0, -sin_lat0 * sin_lon0, cos_lat0, -sin_lon0,
       cos_lon0, 0, -cos_lat0 * cos_lon0, -cos_lat0 * sin_lon0, -sin_lat0;
 
+  // R is ECEF to NED so Transpose to get inverse
+  R.transposeInPlace();
+  
   // Convert NED to ECEF coords.
   for (size_t i = 0; i < ned.size(); ++i) {
     xyz[i] = (R * ned[i]) + xyz_ref;
