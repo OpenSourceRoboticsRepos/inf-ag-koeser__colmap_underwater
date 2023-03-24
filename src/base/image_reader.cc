@@ -59,10 +59,7 @@ bool ImageReaderOptions::Check() const {
 }
 
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
-    : options_(options),
-      database_(database),
-      image_index_(0),
-      pose_prior_(options_.normalize_tvec_priors) {
+    : options_(options), database_(database), image_index_(0) {
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.

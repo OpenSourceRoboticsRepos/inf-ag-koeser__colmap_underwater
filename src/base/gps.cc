@@ -220,10 +220,11 @@ std::vector<Eigen::Vector3d> GPSTransform::XYZToNED(
   R << -sin_lat0 * cos_lon0, -sin_lat0 * sin_lon0, cos_lat0, -sin_lon0,
       cos_lon0, 0, -cos_lat0 * cos_lon0, -cos_lat0 * sin_lon0, -sin_lat0;
 
-  R.transposeInPlace();
+  //R.transposeInPlace();
 
   // Convert ECEF to ENU coords. (w.r.t. ECEF ref == (lat0, lon0, alt0))
-  Eigen::Vector3d xyz_ref(lat0, lon0, alt0);
+  const Eigen::Vector3d xyz_ref =
+      EllToXYZ({Eigen::Vector3d(lat0, lon0, alt0)})[0];
   for (size_t i = 0; i < xyz.size(); ++i) {
     ned[i] = R * (xyz[i] - xyz_ref);
   }

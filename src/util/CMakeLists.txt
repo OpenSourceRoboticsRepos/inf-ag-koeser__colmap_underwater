@@ -31,10 +31,6 @@
 
 set(FOLDER_NAME "util")
 
-if(GDAL_ENABLED)
-    set(CONDITION_SOURCES geo_conversion.h geo_conversion.cc)
-endif()
-
 COLMAP_ADD_SOURCES(
     alignment.h
     bitmap.h bitmap.cc
@@ -56,7 +52,6 @@ COLMAP_ADD_SOURCES(
     types.h
     version.h version.cc
     pose_prior_utils.h pose_prior_utils.cc
-    ${CONDITION_SOURCES}
 )
 
 if(CUDA_ENABLED)
