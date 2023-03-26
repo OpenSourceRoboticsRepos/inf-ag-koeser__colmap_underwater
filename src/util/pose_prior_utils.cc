@@ -168,6 +168,7 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
 
     // Positional covariance.
+    Eigen::Matrix3d::
     cov_tvec_prior->setIdentity();
     (*cov_tvec_prior)(0, 0) = std::pow(n_std, 2);
     (*cov_tvec_prior)(1, 1) = std::pow(e_std, 2);
@@ -182,8 +183,15 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     
     Eigen::Matrix4d cov_qvec_prior_p2w;
 
-    CovEulerZYXToQuaternion cov_tform;
-    cov_tform.Transform(euler, cov_euler, qvec_p2w, cov_qvec_prior_p2w);
+    CovEulerZYXToQuaternion cov_tform_euler2quat;
+    if(!cov_tform_euler2quat.Transform(euler, cov_euler, qvec_p2w, cov_qvec_prior_p2w)){
+      cov_qvec_prior->setZero();
+      cov_tvec_prior->setZero();
+    }else{
+      CovPoseInverse cov_tform_invert_pose;
+      cov_tform_invert_pose.Transform(qvec_p2w, tvec_p2w, cov_qvec_prior_p2w, cov_tvec_prior);
+      
+    }
   }
   
   file.close();
