@@ -1,7 +1,7 @@
 #include "util/pose_prior_utils.h"
 
-#include "base/gps.h"
 #include "base/covariance_transform.h"
+#include "base/gps.h"
 #include "util/math.h"
 #include "util/misc.h"
 
@@ -168,11 +168,10 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
 
     // Positional covariance.
-    Eigen::Matrix3d::
-    cov_tvec_prior->setIdentity();
-    (*cov_tvec_prior)(0, 0) = std::pow(n_std, 2);
-    (*cov_tvec_prior)(1, 1) = std::pow(e_std, 2);
-    (*cov_tvec_prior)(2, 2) = std::pow(d_std, 2);
+    Eigen::Matrix3d cov_tvec_prior_p2w = Eigen::Matrix3d::Identity();
+    cov_tvec_prior_p2w(0, 0) = std::pow(n_std, 2);
+    cov_tvec_prior_p2w(1, 1) = std::pow(e_std, 2);
+    cov_tvec_prior_p2w(2, 2) = std::pow(d_std, 2);
 
     // Rotational covariance.
     Eigen::Vector3d euler(roll, pitch, yaw);
@@ -180,20 +179,32 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     cov_euler(0, 0) = std::pow(roll_std, 2);
     cov_euler(1, 1) = std::pow(pitch_std, 2);
     cov_euler(2, 2) = std::pow(yaw_std, 2);
-    
+
     Eigen::Matrix4d cov_qvec_prior_p2w;
 
     CovEulerZYXToQuaternion cov_tform_euler2quat;
-    if(!cov_tform_euler2quat.Transform(euler, cov_euler, qvec_p2w, cov_qvec_prior_p2w)){
+    if (!cov_tform_euler2quat.Transform(euler, cov_euler, qvec_p2w,
+                                        cov_qvec_prior_p2w)) {
       cov_qvec_prior->setZero();
       cov_tvec_prior->setZero();
-    }else{
+    } else {
       CovPoseInverse cov_tform_invert_pose;
-      cov_tform_invert_pose.Transform(qvec_p2w, tvec_p2w, cov_qvec_prior_p2w, cov_tvec_prior);
-      
+      Eigen::Vector4d qvec_dst;
+      Eigen::Vector3d tvec_dst;
+      Eigen::Matrix4d cov_qvec_dst;
+      Eigen::Matrix3d cov_tvec_dst;
+      if (!cov_tform_invert_pose.Transform(
+              qvec_p2w, tvec_p2w, cov_qvec_prior_p2w, cov_tvec_prior_p2w,
+              qvec_dst, tvec_dst, cov_qvec_dst, cov_tvec_dst)) {
+        cov_qvec_prior->setZero();
+        cov_tvec_prior->setZero();
+      } else {
+        *cov_qvec_prior = cov_qvec_dst;
+        *cov_tvec_prior = cov_tvec_dst;
+      }
     }
   }
-  
+
   file.close();
   return true;
 }
