@@ -113,27 +113,65 @@ bool UnscentedTransform::TransformImpl(const Eigen::VectorXd& src_mean,
 
 CovEulerZYXToQuaternion::CovEulerZYXToQuaternion() : UnscentedTransform() {}
 
-bool CovEulerZYXToQuaternion::Transform(const Eigen::Vector3d& euler_angles,
-                                        const Eigen::Matrix3d& cov_euler,
-                                        Eigen::Vector4d& qvec,
-                                        Eigen::Matrix4d& cov_qvec) const {
-  Eigen::VectorXd res_qvec;
-  Eigen::MatrixXd res_cov;
-  if (!TransformImpl(euler_angles, cov_euler, res_qvec, res_cov)) return false;
-  qvec(0) = res_qvec(0);
-  qvec(1) = res_qvec(1);
-  qvec(2) = res_qvec(2);
-  qvec(3) = res_qvec(3);
-  cov_qvec = res_cov;
+bool CovEulerZYXToQuaternion::Transform(const Eigen::Vector3d& euler_src,
+                                        const Eigen::Matrix3d& cov_src,
+                                        Eigen::Vector4d& qvec_dst,
+                                        Eigen::Matrix3d& cov_dst) const {
+  Eigen::VectorXd qvec_out;
+  Eigen::MatrixXd cov_out;
+  if (!TransformImpl(euler_src, cov_src, qvec_out, cov_out)) return false;
+  qvec_dst(1) = qvec_out(0) / 2.0;
+  qvec_dst(2) = qvec_out(1) / 2.0;
+  qvec_dst(3) = qvec_out(2) / 2.0;
+  qvec_dst(0) = sqrt(1.0 - qvec_dst(1) * qvec_dst(1) -
+                     qvec_dst(2) * qvec_dst(2) - qvec_dst(3) * qvec_dst(3));
+  cov_dst = cov_out;
   return true;
 }
 
 bool CovEulerZYXToQuaternion::TransformPoint(const Eigen::VectorXd& src,
                                              Eigen::VectorXd& dst) const {
-  if (src.size() != 3) return false;
-  dst.setZero(4);
+  dst.setZero(3);
   const Eigen::Matrix3d R = EulerAnglesToRotationMatrix(src(0), src(1), src(2));
-  dst = RotationMatrixToQuaternion(R);
+  const Eigen::Vector4d qvec_out = RotationMatrixToQuaternion(R);
+  dst(0) = 2.0 * qvec_out(1);
+  dst(1) = 2.0 * qvec_out(2);
+  dst(2) = 2.0 * qvec_out(3);
+  return true;
+}
+
+CovQuaternionToEulerZYX::CovQuaternionToEulerZYX() : UnscentedTransform() {}
+
+bool CovQuaternionToEulerZYX::Transform(const Eigen::Vector4d& qvec_src,
+                                        const Eigen::Matrix3d& cov_src,
+                                        Eigen::Vector3d& euler_dst,
+                                        Eigen::Matrix3d& cov_dst) const {
+  Eigen::VectorXd euler_out;
+  Eigen::MatrixXd cov_out;
+  Eigen::VectorXd qvec_in;
+  qvec_in.setZero(3);
+  qvec_in(0) = 2.0 * qvec_src(1);
+  qvec_in(1) = 2.0 * qvec_src(2);
+  qvec_in(2) = 2.0 * qvec_src(3);
+  if (!TransformImpl(qvec_in, cov_src, euler_out, cov_out)) return false;
+  euler_dst(0) = euler_out(0);
+  euler_dst(1) = euler_out(1);
+  euler_dst(2) = euler_out(2);
+  cov_dst = cov_out;
+  return true;
+}
+
+bool CovQuaternionToEulerZYX::TransformPoint(const Eigen::VectorXd& src,
+                                             Eigen::VectorXd& dst) const {
+  dst.setZero(3);
+  Eigen::Vector4d qvec;
+  qvec(1) = src(0) / 2.0;
+  qvec(2) = src(1) / 2.0;
+  qvec(3) = src(2) / 2.0;
+  qvec(0) =
+      sqrt(1.0 - qvec(1) * qvec(1) - qvec(2) * qvec(2) - qvec(3) * qvec(3));
+  const Eigen::Matrix3d R = QuaternionToRotationMatrix(qvec);
+  RotationMatrixToEulerAngles(R, &dst(0), &dst(1), &dst(2));
   return true;
 }
 
@@ -201,56 +239,63 @@ CovPoseInverse::CovPoseInverse() : UnscentedTransform() {}
 
 bool CovPoseInverse::Transform(
     const Eigen::Vector4d& qvec_src, const Eigen::Vector3d& tvec_src,
-    const Eigen::Matrix4d& cov_qvec_src, const Eigen::Matrix3d& cov_tvec_src,
+    const Eigen::Matrix3d& cov_qvec_src, const Eigen::Matrix3d& cov_tvec_src,
     Eigen::Vector4d& qvec_dst, Eigen::Vector3d& tvec_dst,
-    Eigen::Matrix4d& cov_qvec_dst, Eigen::Matrix3d& cov_tvec_dst) const {
-  Eigen::Matrix<double, 7, 1> pose_src;
-  pose_src(0) = qvec_src(0);
-  pose_src(1) = qvec_src(1);
-  pose_src(2) = qvec_src(2);
-  pose_src(3) = qvec_src(3);
-  pose_src(4) = tvec_src(0);
-  pose_src(5) = tvec_src(1);
-  pose_src(6) = tvec_src(2);
-  Eigen::Matrix<double, 7, 7> cov_pose_src =
-      Eigen::Matrix<double, 7, 7>::Zero();
-  cov_pose_src.block<4, 4>(0, 0) = cov_qvec_src;
-  cov_pose_src.block<3, 3>(4, 4) = cov_tvec_src;
+    Eigen::Matrix3d& cov_qvec_dst, Eigen::Matrix3d& cov_tvec_dst) const {
+  Eigen::Matrix<double, 6, 1> pose_src;
+  pose_src(0) = 2.0 * qvec_src(1);
+  pose_src(1) = 2.0 * qvec_src(2);
+  pose_src(2) = 2.0 * qvec_src(3);
+  pose_src(3) = tvec_src(0);
+  pose_src(4) = tvec_src(1);
+  pose_src(5) = tvec_src(2);
+  Eigen::Matrix<double, 6, 6> cov_pose_src =
+      Eigen::Matrix<double, 6, 6>::Zero();
+  cov_pose_src.block<3, 3>(0, 0) = cov_qvec_src;
+  cov_pose_src.block<3, 3>(3, 3) = cov_tvec_src;
 
   Eigen::VectorXd pose_dst;
   Eigen::MatrixXd cov_pose_dst;
-  pose_dst.setZero(7);
-  pose_dst.setZero(7, 7);
+  pose_dst.setZero(6);
+  cov_pose_dst.setZero(6, 6);
   if (!TransformImpl(pose_src, cov_pose_src, pose_dst, cov_pose_dst))
     return false;
 
-  qvec_dst(0) = pose_dst(0);
-  qvec_dst(1) = pose_dst(1);
-  qvec_dst(2) = pose_dst(2);
-  qvec_dst(3) = pose_dst(3);
-  tvec_dst(0) = pose_dst(4);
-  tvec_dst(1) = pose_dst(5);
-  tvec_dst(2) = pose_dst(6);
-  cov_qvec_dst = cov_pose_dst.block<4, 4>(0, 0);
-  cov_tvec_dst = cov_pose_dst.block<3, 3>(4, 4);
+  // qvec_dst = NormalizeQuaternion(
+  //     Eigen::Vector4d(pose_dst(0), pose_dst(1), pose_dst(2), pose_dst(3)));
+  qvec_dst(1) = pose_dst(0) / 2.0;
+  qvec_dst(2) = pose_dst(1) / 2.0;
+  qvec_dst(3) = pose_dst(2) / 2.0;
+  qvec_dst(0) = sqrt(1.0 - qvec_dst(1) * qvec_dst(1) -
+                     qvec_dst(2) * qvec_dst(2) - qvec_dst(3) * qvec_dst(3));
+  tvec_dst(0) = pose_dst(3);
+  tvec_dst(1) = pose_dst(4);
+  tvec_dst(2) = pose_dst(5);
+  cov_qvec_dst = cov_pose_dst.block<3, 3>(0, 0);
+  cov_tvec_dst = cov_pose_dst.block<3, 3>(3, 3);
   return true;
 }
 
 bool CovPoseInverse::TransformPoint(const Eigen::VectorXd& src,
                                     Eigen::VectorXd& dst) const {
-  Eigen::Vector4d qvec_src(src(0), src(1), src(2), src(3));
-  Eigen::Vector3d tvec_src(src(4), src(5), src(6));
+  Eigen::Vector4d qvec_src;
+  qvec_src(1) = src(0) / 2.0;
+  qvec_src(2) = src(1) / 2.0;
+  qvec_src(3) = src(2) / 2.0;
+  qvec_src(0) = sqrt(1.0 - qvec_src(1) * qvec_src(1) -
+                     qvec_src(2) * qvec_src(2) - qvec_src(3) * qvec_src(3));
+
+  Eigen::Vector3d tvec_src(src(3), src(4), src(5));
   Eigen::Vector4d qvec_dst;
   Eigen::Vector3d tvec_dst;
   InvertPose(qvec_src, tvec_src, &qvec_dst, &tvec_dst);
-  dst.setZero(7);
-  dst(0) = qvec_dst(0);
-  dst(1) = qvec_dst(1);
-  dst(2) = qvec_dst(2);
-  dst(3) = qvec_dst(3);
-  dst(4) = tvec_dst(0);
-  dst(5) = tvec_dst(1);
-  dst(6) = tvec_dst(2);
+  dst.setZero(6);
+  dst(0) = 2.0 * qvec_dst(1);
+  dst(1) = 2.0 * qvec_dst(2);
+  dst(2) = 2.0 * qvec_dst(3);
+  dst(3) = tvec_dst(0);
+  dst(4) = tvec_dst(1);
+  dst(5) = tvec_dst(2);
   return true;
 }
 
