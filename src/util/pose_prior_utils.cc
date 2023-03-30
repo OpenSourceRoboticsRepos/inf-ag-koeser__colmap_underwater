@@ -109,7 +109,7 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
 
   double lat = std::stold(csv_values.at(iter_lat).c_str());
   double lon = std::stold(csv_values.at(iter_lon).c_str());
-  double depth = std::stold(csv_values.at(iter_depth).c_str());
+  double depth = -std::stold(csv_values.at(iter_depth).c_str());
   double yaw = std::stold(csv_values.at(iter_yaw).c_str());
   double pitch = std::stold(csv_values.at(iter_pitch).c_str());
   double roll = std::stold(csv_values.at(iter_roll).c_str());
