@@ -72,6 +72,22 @@ class CovQuaternionToEulerZYX : public UnscentedTransform {
                       Eigen::VectorXd& dst) const override;
 };
 
+class CovPoseInverse : public UnscentedTransform {
+ public:
+  explicit CovPoseInverse();
+
+  bool Transform(const Eigen::Vector4d& qvec_src,
+                 const Eigen::Vector3d& tvec_src,
+                 const Eigen::Matrix3d& cov_qvec_src,
+                 const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d& qvec_dst,
+                 Eigen::Vector3d& tvec_dst, Eigen::Matrix3d& cov_qvec_dst,
+                 Eigen::Matrix3d& cov_tvec_dst) const;
+
+ protected:
+  bool TransformPoint(const Eigen::VectorXd& src,
+                      Eigen::VectorXd& dst) const override;
+};
+
 class CovPoseTransform : public UnscentedTransform {
  public:
   explicit CovPoseTransform();
@@ -88,22 +104,6 @@ class CovPoseTransform : public UnscentedTransform {
  protected:
   Eigen::Vector4d qvec_src_to_dst_;
   Eigen::Vector3d tvec_src_to_dst_;
-  bool TransformPoint(const Eigen::VectorXd& src,
-                      Eigen::VectorXd& dst) const override;
-};
-
-class CovPoseInverse : public UnscentedTransform {
- public:
-  explicit CovPoseInverse();
-
-  bool Transform(const Eigen::Vector4d& qvec_src,
-                 const Eigen::Vector3d& tvec_src,
-                 const Eigen::Matrix3d& cov_qvec_src,
-                 const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d& qvec_dst,
-                 Eigen::Vector3d& tvec_dst, Eigen::Matrix3d& cov_qvec_dst,
-                 Eigen::Matrix3d& cov_tvec_dst) const;
-
- protected:
   bool TransformPoint(const Eigen::VectorXd& src,
                       Eigen::VectorXd& dst) const override;
 };
