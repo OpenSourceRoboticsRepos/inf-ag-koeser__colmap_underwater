@@ -53,7 +53,7 @@ class CovEulerZYXToQuaternion : public UnscentedTransform {
   explicit CovEulerZYXToQuaternion();
   bool Transform(const Eigen::Vector3d& euler_src,
                  const Eigen::Matrix3d& cov_src, Eigen::Vector4d& qvec_dst,
-                 Eigen::Matrix3d& cov_dst) const;
+                 Eigen::Matrix4d& cov_dst) const;
 
  protected:
   bool TransformPoint(const Eigen::VectorXd& src,
@@ -64,7 +64,7 @@ class CovQuaternionToEulerZYX : public UnscentedTransform {
  public:
   explicit CovQuaternionToEulerZYX();
   bool Transform(const Eigen::Vector4d& qvec_src,
-                 const Eigen::Matrix3d& cov_src, Eigen::Vector3d& euler_dst,
+                 const Eigen::Matrix4d& cov_src, Eigen::Vector3d& euler_dst,
                  Eigen::Matrix3d& cov_dst) const;
 
  protected:
@@ -78,9 +78,9 @@ class CovPoseInverse : public UnscentedTransform {
 
   bool Transform(const Eigen::Vector4d& qvec_src,
                  const Eigen::Vector3d& tvec_src,
-                 const Eigen::Matrix3d& cov_qvec_src,
+                 const Eigen::Matrix4d& cov_qvec_src,
                  const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d& qvec_dst,
-                 Eigen::Vector3d& tvec_dst, Eigen::Matrix3d& cov_qvec_dst,
+                 Eigen::Vector3d& tvec_dst, Eigen::Matrix4d& cov_qvec_dst,
                  Eigen::Matrix3d& cov_tvec_dst) const;
 
  protected:
@@ -97,9 +97,9 @@ class CovPoseTransform : public UnscentedTransform {
   bool Transform(const Eigen::Vector4d& qvec_src,
                  const Eigen::Vector3d& tvec_src,
                  const Eigen::Matrix4d& cov_qvec_src,
-                 const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d& qvec_dst,
-                 Eigen::Vector3d& tvec_dst, Eigen::Matrix4d& cov_qvec_dst,
-                 Eigen::Matrix3d& cov_tvec_dst) const;
+                 const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d&
+                 qvec_dst, Eigen::Vector3d& tvec_dst, Eigen::Matrix4d&
+                 cov_qvec_dst, Eigen::Matrix3d& cov_tvec_dst) const;
 
  protected:
   Eigen::Vector4d qvec_src_to_dst_;
