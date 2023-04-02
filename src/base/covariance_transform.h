@@ -91,15 +91,18 @@ class CovPoseInverse : public UnscentedTransform {
 class CovPoseTransform : public UnscentedTransform {
  public:
   explicit CovPoseTransform();
-  void SetPoseTransform(const Eigen::Vector4d& qvec_src_to_dst,
-                        const Eigen::Vector3d& tvec_src_to_dst);
-
+  
   bool Transform(const Eigen::Vector4d& qvec_src,
                  const Eigen::Vector3d& tvec_src,
                  const Eigen::Matrix4d& cov_qvec_src,
-                 const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d&
-                 qvec_dst, Eigen::Vector3d& tvec_dst, Eigen::Matrix4d&
-                 cov_qvec_dst, Eigen::Matrix3d& cov_tvec_dst) const;
+                 const Eigen::Matrix3d& cov_tvec_src,
+                 const Eigen::Vector4d& qvec_src_to_dst,
+                 const Eigen::Vector3d& tvec_src_to_dst,
+                 const Eigen::Matrix4d& cov_qvec_src_to_dst,
+                 const Eigen::Matrix3d& cov_tvec_src_to_dst,
+                 Eigen::Vector4d& qvec_dst, Eigen::Vector3d& tvec_dst,
+                 Eigen::Matrix4d& cov_qvec_dst,
+                 Eigen::Matrix3d& cov_tvec_dst) const;
 
  protected:
   Eigen::Vector4d qvec_src_to_dst_;

@@ -103,8 +103,10 @@ Eigen::Vector4d ConcatenateQuaternions(const Eigen::Vector4d& qvec1,
   const Eigen::Quaterniond quat2(normalized_qvec2(0), normalized_qvec2(1),
                                  normalized_qvec2(2), normalized_qvec2(3));
   const Eigen::Quaterniond cat_quat = quat2 * quat1;
-  return NormalizeQuaternion(
-      Eigen::Vector4d(cat_quat.w(), cat_quat.x(), cat_quat.y(), cat_quat.z()));
+  // return NormalizeQuaternion(
+  //     Eigen::Vector4d(cat_quat.w(), cat_quat.x(), cat_quat.y(), cat_quat.z()));
+  return 
+      Eigen::Vector4d(cat_quat.w(), cat_quat.x(), cat_quat.y(), cat_quat.z());
 }
 
 Eigen::Vector3d QuaternionRotatePoint(const Eigen::Vector4d& qvec,

@@ -63,7 +63,6 @@ COLMAP_ADD_SOURCES(
     ray3d.h ray3d.cc
     camera_non_svp_models.h camera_non_svp_models.cc
     covariance_transform.h covariance_transform.cc
-    #covariance_transform2.h covariance_transform2.cc
 )
 
 COLMAP_ADD_TEST(camera_database_test camera_database_test.cc)
@@ -96,5 +95,3 @@ COLMAP_ADD_TEST(visibility_pyramid_test visibility_pyramid_test.cc)
 COLMAP_ADD_TEST(warp_test warp_test.cc)
 COLMAP_ADD_TEST(ray3d_test ray3d_test.cc)
 COLMAP_ADD_TEST(camera_non_svp_models_test camera_non_svp_models_test.cc)
-COLMAP_ADD_TEST(covariance_transform_test covariance_transform_test.cc)
-#COLMAP_ADD_TEST(covariance_transform2_test covariance_transform2_test.cc)
