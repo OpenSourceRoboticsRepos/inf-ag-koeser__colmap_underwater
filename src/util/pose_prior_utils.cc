@@ -159,51 +159,51 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     read_cov = false;
   }
 
-  // if (read_cov) {
-  //   double n_std = std::stold(csv_values.at(iter_north_std).c_str());
-  //   double e_std = std::stold(csv_values.at(iter_east_std).c_str());
-  //   double d_std = std::stold(csv_values.at(iter_depth_std).c_str());
-  //   double yaw_std = std::stold(csv_values.at(iter_yaw_std).c_str());
-  //   double pitch_std = std::stold(csv_values.at(iter_pitch_std).c_str());
-  //   double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
+  if (read_cov) {
+    double n_std = std::stold(csv_values.at(iter_north_std).c_str());
+    double e_std = std::stold(csv_values.at(iter_east_std).c_str());
+    double d_std = std::stold(csv_values.at(iter_depth_std).c_str());
+    double yaw_std = std::stold(csv_values.at(iter_yaw_std).c_str());
+    double pitch_std = std::stold(csv_values.at(iter_pitch_std).c_str());
+    double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
 
-  //   // Positional covariance.
-  //   Eigen::Matrix3d cov_tvec_prior_p2w = Eigen::Matrix3d::Identity();
-  //   cov_tvec_prior_p2w(0, 0) = std::pow(n_std, 2);
-  //   cov_tvec_prior_p2w(1, 1) = std::pow(e_std, 2);
-  //   cov_tvec_prior_p2w(2, 2) = std::pow(d_std, 2);
+    // Positional covariance.
+    Eigen::Matrix3d cov_tvec_prior_p2w = Eigen::Matrix3d::Identity();
+    cov_tvec_prior_p2w(0, 0) = std::pow(n_std, 2);
+    cov_tvec_prior_p2w(1, 1) = std::pow(e_std, 2);
+    cov_tvec_prior_p2w(2, 2) = std::pow(d_std, 2);
 
-  //   // Rotational covariance.
-  //   Eigen::Vector3d euler(roll, pitch, yaw);
-  //   Eigen::Matrix3d cov_euler = Eigen::Matrix3d::Identity();
-  //   cov_euler(0, 0) = std::pow(roll_std, 2);
-  //   cov_euler(1, 1) = std::pow(pitch_std, 2);
-  //   cov_euler(2, 2) = std::pow(yaw_std, 2);
+    // Rotational covariance.
+    Eigen::Vector3d euler(roll, pitch, yaw);
+    Eigen::Matrix3d cov_euler = Eigen::Matrix3d::Identity();
+    cov_euler(0, 0) = std::pow(roll_std, 2);
+    cov_euler(1, 1) = std::pow(pitch_std, 2);
+    cov_euler(2, 2) = std::pow(yaw_std, 2);
 
-  //   Eigen::Matrix4d cov_qvec_prior_p2w;
+    Eigen::Matrix4d cov_qvec_prior_p2w;
 
-  //   CovEulerZYXToQuaternion cov_tform_euler2quat;
-  //   if (!cov_tform_euler2quat.Transform(euler, cov_euler, qvec_p2w,
-  //                                       cov_qvec_prior_p2w)) {
-  //     cov_qvec_prior->setZero();
-  //     cov_tvec_prior->setZero();
-  //   } else {
-  //     CovPoseInverse cov_tform_invert_pose;
-  //     Eigen::Vector4d qvec_dst;
-  //     Eigen::Vector3d tvec_dst;
-  //     Eigen::Matrix4d cov_qvec_dst;
-  //     Eigen::Matrix3d cov_tvec_dst;
-  //     if (!cov_tform_invert_pose.Transform(
-  //             qvec_p2w, tvec_p2w, cov_qvec_prior_p2w, cov_tvec_prior_p2w,
-  //             qvec_dst, tvec_dst, cov_qvec_dst, cov_tvec_dst)) {
-  //       cov_qvec_prior->setZero();
-  //       cov_tvec_prior->setZero();
-  //     } else {
-  //       *cov_qvec_prior = cov_qvec_dst;
-  //       *cov_tvec_prior = cov_tvec_dst;
-  //     }
-  //   }
-  // }
+    CovEulerZYXToQuaternion cov_tform_euler2quat;
+    if (!cov_tform_euler2quat.Transform(euler, cov_euler, qvec_p2w,
+                                        cov_qvec_prior_p2w)) {
+      cov_qvec_prior->setZero();
+      cov_tvec_prior->setZero();
+    } else {
+      CovPoseInverse cov_tform_invert_pose;
+      Eigen::Vector4d qvec_dst;
+      Eigen::Vector3d tvec_dst;
+      Eigen::Matrix4d cov_qvec_dst;
+      Eigen::Matrix3d cov_tvec_dst;
+      if (!cov_tform_invert_pose.Transform(
+              qvec_p2w, tvec_p2w, cov_qvec_prior_p2w, cov_tvec_prior_p2w,
+              qvec_dst, tvec_dst, cov_qvec_dst, cov_tvec_dst)) {
+        cov_qvec_prior->setZero();
+        cov_tvec_prior->setZero();
+      } else {
+        *cov_qvec_prior = cov_qvec_dst;
+        *cov_tvec_prior = cov_tvec_dst;
+      }
+    }
+  }
 
   file.close();
   return true;
