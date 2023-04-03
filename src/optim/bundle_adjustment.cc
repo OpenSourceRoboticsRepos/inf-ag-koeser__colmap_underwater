@@ -39,6 +39,7 @@
 
 #include "base/camera_models.h"
 #include "base/cost_functions.h"
+#include "base/covariance_transform.h"
 #include "base/projection.h"
 #include "util/misc.h"
 #include "util/threading.h"
@@ -420,21 +421,44 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
                reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
     ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
                      &qvec_prior_w2c, &tvec_prior_w2c);
-
-    Eigen::Matrix3d rotation_cov = Eigen::Matrix3d::Identity();
-    Eigen::Matrix3d translation_cov = Eigen::Matrix3d::Identity();
-    rotation_cov(0, 0) = std::pow(options_.pose_prior_std[0], 2);
-    rotation_cov(1, 1) = std::pow(options_.pose_prior_std[1], 2);
-    rotation_cov(2, 2) = std::pow(options_.pose_prior_std[2], 2);
-    translation_cov(0, 0) = std::pow(options_.pose_prior_std[3], 2);
-    translation_cov(1, 1) = std::pow(options_.pose_prior_std[4], 2);
-    translation_cov(2, 2) = std::pow(options_.pose_prior_std[5], 2);
-
     Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
-    information.block<3, 3>(0, 0) = rotation_cov.inverse();
-    information.block<3, 3>(3, 3) = translation_cov.inverse();
-    const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
 
+    if (image.CovQvecPrior().isZero() || image.CovTvecPrior().isZero()) {
+      Eigen::Matrix3d cov_rot = Eigen::Matrix3d::Identity();
+      Eigen::Matrix3d cov_tvec = Eigen::Matrix3d::Identity();
+      cov_rot(0, 0) = std::pow(options_.pose_prior_std[0], 2);
+      cov_rot(1, 1) = std::pow(options_.pose_prior_std[1], 2);
+      cov_rot(2, 2) = std::pow(options_.pose_prior_std[2], 2);
+      cov_tvec(0, 0) = std::pow(options_.pose_prior_std[3], 2);
+      cov_tvec(1, 1) = std::pow(options_.pose_prior_std[4], 2);
+      cov_tvec(2, 2) = std::pow(options_.pose_prior_std[5], 2);
+      information.block<3, 3>(0, 0) = cov_rot.inverse();
+      information.block<3, 3>(3, 3) = cov_tvec.inverse();
+    } else {
+      const Eigen::Matrix4d& cov_qvec_w2p = image.CovQvecPrior();
+      const Eigen::Matrix3d& cov_tvec_w2p = image.CovTvecPrior();
+
+      Eigen::Matrix4d cov_qvec_p2c = Eigen::Matrix4d::Identity();
+      Eigen::Matrix3d cov_tvec_p2c = Eigen::Matrix3d::Identity();
+      cov_qvec_p2c *= 1e-20;
+      cov_tvec_p2c *= 1e-20;
+
+      Eigen::Vector4d qvec_dst;
+      Eigen::Vector3d tvec_dst;
+      Eigen::Matrix4d cov_qvec_w2c;
+      Eigen::Matrix3d cov_tvec_w2c;
+      CovPoseTransform cov_tfrom;
+      cov_tfrom.Transform(image.QvecPrior(), image.TvecPrior(), cov_qvec_w2p,
+                          cov_tvec_w2p, qvec_p2c, tvec_p2c, cov_qvec_p2c,
+                          cov_tvec_p2c, qvec_dst, tvec_dst, cov_qvec_w2c,
+                          cov_tvec_w2c);
+
+      Eigen::Matrix3d cov_rot = cov_qvec_w2c.block<3, 3>(1, 1) * 4.0;
+      information.block<3, 3>(0, 0) = cov_rot.inverse();
+      information.block<3, 3>(3, 3) = cov_tvec_w2c;
+    }
+
+    const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
     ceres::CostFunction* cost_function = nullptr;
 
     if (options_.refine_camera_to_prior) {
