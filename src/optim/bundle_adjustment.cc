@@ -438,24 +438,44 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       const Eigen::Matrix4d& cov_qvec_w2p = image.CovQvecPrior();
       const Eigen::Matrix3d& cov_tvec_w2p = image.CovTvecPrior();
 
-      Eigen::Matrix4d cov_qvec_p2c = Eigen::Matrix4d::Identity();
-      Eigen::Matrix3d cov_tvec_p2c = Eigen::Matrix3d::Identity();
-      cov_qvec_p2c *= 1e-20;
-      cov_tvec_p2c *= 1e-20;
+      if (options_.refine_camera_to_prior) {
+        // If refine camera to prior transformation, then covariance matrix is
+        // directly world2prior.
+        const Eigen::Matrix3d cov_rot = cov_qvec_w2p.block<3, 3>(1, 1);
+        information.block<3, 3>(0, 0) = cov_rot.inverse();
+        information.block<3, 3>(3, 3) = cov_tvec_w2p.inverse();
+        std::cout << "Covariance of pose prior quaternion :\n"
+                  << cov_qvec_w2p << std::endl;
+        std::cout << "Covariance of pose prior tvec       :\n"
+                  << cov_tvec_w2p << std::endl;
+        std::cout << "Information matrix obtained as:\n"
+                  << information << std::endl;
+      } else {
+        Eigen::Matrix4d cov_qvec_p2c = Eigen::Matrix4d::Identity();
+        Eigen::Matrix3d cov_tvec_p2c = Eigen::Matrix3d::Identity();
+        cov_qvec_p2c *= 1e-20;
+        cov_tvec_p2c *= 1e-20;
 
-      Eigen::Vector4d qvec_dst;
-      Eigen::Vector3d tvec_dst;
-      Eigen::Matrix4d cov_qvec_w2c;
-      Eigen::Matrix3d cov_tvec_w2c;
-      CovPoseTransform cov_tfrom;
-      cov_tfrom.Transform(image.QvecPrior(), image.TvecPrior(), cov_qvec_w2p,
-                          cov_tvec_w2p, qvec_p2c, tvec_p2c, cov_qvec_p2c,
-                          cov_tvec_p2c, qvec_dst, tvec_dst, cov_qvec_w2c,
-                          cov_tvec_w2c);
+        Eigen::Vector4d qvec_dst;
+        Eigen::Vector3d tvec_dst;
+        Eigen::Matrix4d cov_qvec_w2c;
+        Eigen::Matrix3d cov_tvec_w2c;
+        CovPoseTransform cov_tfrom;
+        cov_tfrom.Transform(image.QvecPrior(), image.TvecPrior(), cov_qvec_w2p,
+                            cov_tvec_w2p, qvec_p2c, tvec_p2c, cov_qvec_p2c,
+                            cov_tvec_p2c, qvec_dst, tvec_dst, cov_qvec_w2c,
+                            cov_tvec_w2c);
 
-      Eigen::Matrix3d cov_rot = cov_qvec_w2c.block<3, 3>(1, 1) * 4.0;
-      information.block<3, 3>(0, 0) = cov_rot.inverse();
-      information.block<3, 3>(3, 3) = cov_tvec_w2c;
+        Eigen::Matrix3d cov_rot = cov_qvec_w2c.block<3, 3>(1, 1);
+        information.block<3, 3>(0, 0) = cov_rot.inverse();
+        information.block<3, 3>(3, 3) = cov_tvec_w2c.inverse();
+        std::cout << "Covariance of pose prior quaternion :\n"
+                  << cov_qvec_w2c << std::endl;
+        std::cout << "Covariance of pose prior tvec       :\n"
+                  << cov_tvec_w2c << std::endl;
+        std::cout << "Information matrix obtained as:\n"
+                  << information << std::endl;
+      }
     }
 
     const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
