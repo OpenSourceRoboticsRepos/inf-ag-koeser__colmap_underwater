@@ -5,6 +5,7 @@
 #include "base/covariance_transform.h"
 #include "base/pose.h"
 #include "util/math.h"
+#include "util/pose_prior_utils.h"
 
 using namespace colmap;
 
@@ -80,7 +81,7 @@ int main(int argc, char* argv[]) {
     // std::cout << "res R : \n" << R_res << std::endl;
   }
 
-  if (true) {
+  if (false) {
     Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
     Eigen::Vector3d tvec(0.0, 0.0, 0.0);
 
@@ -111,9 +112,24 @@ int main(int argc, char* argv[]) {
     std::cout << "Cov res: \n" << cov_res << std::endl;
   }
 
-  Eigen::Matrix<double, 14, 14> cov = Eigen::Matrix<double, 14, 14>::Identity();
-  for (int i = 0; i < 14; i++) {
-    cov(i, i) = i + 1;
+  if (true) {
+    PosePrior pose_prior_utils;
+    Eigen::Vector4d qvec_w2p;
+    Eigen::Vector3d tvec_w2p;
+    Eigen::Matrix7d cov_w2p;
+    pose_prior_utils.Read(
+        "/media/mshe/DATA/MyFile/GEOMAR/projects/omv_src/colmap-project/"
+        "dataset/new_auv_sets/Luise_258/reconstruction/pose_priors_5/"
+        "AL583_0078_GMR_CAM-78_20221027_132428.224.csv",
+        &qvec_w2p, &tvec_w2p, &cov_w2p);
+
+    std::cout << "qvec w2p: " << qvec_w2p.transpose() << std::endl;
+    std::cout << "tvec w2p: " << tvec_w2p.transpose() << std::endl;
+
+    std::cout << "cov:" << std::endl;
+    std::cout << cov_w2p << std::endl;
+    std::cout << "information:" << std::endl;
+    std::cout << cov_w2p.inverse() << std::endl;
   }
   return true;
 }
