@@ -56,8 +56,7 @@ Image::Image()
       tvec_(0.0, 0.0, 0.0),
       qvec_prior_(kNaN, kNaN, kNaN, kNaN),
       tvec_prior_(kNaN, kNaN, kNaN) {
-  cov_qvec_prior_.setZero();
-  cov_tvec_prior_.setZero();
+  cov_pose_prior_.setZero();
 }
 
 void Image::SetUp(const class Camera& camera) {

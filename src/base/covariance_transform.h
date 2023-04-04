@@ -4,6 +4,8 @@
 #include <Eigen/Dense>
 #include <vector>
 
+#include "util/types.h"
+
 namespace colmap {
 
 class UnscentedTransform {
@@ -78,10 +80,10 @@ class CovPoseInverse : public UnscentedTransform {
 
   bool Transform(const Eigen::Vector4d& qvec_src,
                  const Eigen::Vector3d& tvec_src,
-                 const Eigen::Matrix4d& cov_qvec_src,
-                 const Eigen::Matrix3d& cov_tvec_src, Eigen::Vector4d& qvec_dst,
-                 Eigen::Vector3d& tvec_dst, Eigen::Matrix4d& cov_qvec_dst,
-                 Eigen::Matrix3d& cov_tvec_dst) const;
+                 const Eigen::Matrix7d& cov_src,
+                 Eigen::Vector4d& qvec_dst,
+                 Eigen::Vector3d& tvec_dst,
+                 Eigen::Matrix7d& cov_dst) const;
 
  protected:
   bool TransformPoint(const Eigen::VectorXd& src,
@@ -94,19 +96,14 @@ class CovPoseTransform : public UnscentedTransform {
   
   bool Transform(const Eigen::Vector4d& qvec_src,
                  const Eigen::Vector3d& tvec_src,
-                 const Eigen::Matrix4d& cov_qvec_src,
-                 const Eigen::Matrix3d& cov_tvec_src,
+                 const Eigen::Matrix7d& cov_src,
                  const Eigen::Vector4d& qvec_src_to_dst,
                  const Eigen::Vector3d& tvec_src_to_dst,
-                 const Eigen::Matrix4d& cov_qvec_src_to_dst,
-                 const Eigen::Matrix3d& cov_tvec_src_to_dst,
+                 const Eigen::Matrix7d& cov_src_to_dst,
                  Eigen::Vector4d& qvec_dst, Eigen::Vector3d& tvec_dst,
-                 Eigen::Matrix4d& cov_qvec_dst,
-                 Eigen::Matrix3d& cov_tvec_dst) const;
+                 Eigen::Matrix7d& cov_dst) const;
 
  protected:
-  Eigen::Vector4d qvec_src_to_dst_;
-  Eigen::Vector3d tvec_src_to_dst_;
   bool TransformPoint(const Eigen::VectorXd& src,
                       Eigen::VectorXd& dst) const override;
 };

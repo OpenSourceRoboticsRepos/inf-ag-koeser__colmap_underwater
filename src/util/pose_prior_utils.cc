@@ -14,8 +14,7 @@ PosePrior::PosePrior() : lat0_(kNaN), lon0_(kNaN), depth0_(kNaN) {}
 
 bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
                      Eigen::Vector3d* tvec_prior,
-                     Eigen::Matrix4d* cov_qvec_prior,
-                     Eigen::Matrix3d* cov_tvec_prior) {
+                     Eigen::Matrix7d* cov_pose_prior) {
   if (!ExistsFile(path)) {
     return false;
   }
@@ -148,8 +147,7 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
   Eigen::Vector4d qvec_p2w = RotationMatrixToQuaternion(R_p2w);
   InvertPose(qvec_p2w, tvec_p2w, qvec_prior, tvec_prior);
 
-  cov_qvec_prior->setZero();
-  cov_tvec_prior->setZero();
+  cov_pose_prior->setZero();
 
   // Now read covariances if available.
   bool read_cov = true;
@@ -185,22 +183,24 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     CovEulerZYXToQuaternion cov_tform_euler2quat;
     if (!cov_tform_euler2quat.Transform(euler, cov_euler, qvec_p2w,
                                         cov_qvec_prior_p2w)) {
-      cov_qvec_prior->setZero();
-      cov_tvec_prior->setZero();
+      cov_pose_prior->setZero();
+
     } else {
+      Eigen::Matrix7d cov_prior_p2w = Eigen::Matrix7d::Zero();
+      cov_prior_p2w.block<4, 4>(0, 0) = cov_qvec_prior_p2w;
+      cov_prior_p2w.block<3, 3>(4, 4) = cov_tvec_prior_p2w;
+
+      // Now invert prior2world to world2prior.
+
       CovPoseInverse cov_tform_invert_pose;
       Eigen::Vector4d qvec_dst;
       Eigen::Vector3d tvec_dst;
-      Eigen::Matrix4d cov_qvec_dst;
-      Eigen::Matrix3d cov_tvec_dst;
-      if (!cov_tform_invert_pose.Transform(
-              qvec_p2w, tvec_p2w, cov_qvec_prior_p2w, cov_tvec_prior_p2w,
-              qvec_dst, tvec_dst, cov_qvec_dst, cov_tvec_dst)) {
-        cov_qvec_prior->setZero();
-        cov_tvec_prior->setZero();
+      Eigen::Matrix7d cov_dst;
+      if (!cov_tform_invert_pose.Transform(qvec_p2w, tvec_p2w, cov_prior_p2w,
+                                           qvec_dst, tvec_dst, cov_dst)) {
+        cov_pose_prior->setZero();
       } else {
-        *cov_qvec_prior = cov_qvec_dst;
-        *cov_tvec_prior = cov_tvec_dst;
+        *cov_pose_prior = cov_dst;
       }
     }
   }

@@ -275,18 +275,16 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
           JoinPaths(options_.pose_prior_path, root + ".csv");
       Eigen::Vector4d qvec_prior;
       Eigen::Vector3d tvec_prior;
-      Eigen::Matrix4d cov_qvec_prior;
-      Eigen::Matrix3d cov_tvec_prior;
+      Eigen::Matrix7d cov_pose_prior;
       if (ExistsFile(pose_prior_path) &&
           !pose_prior_.Read(pose_prior_path, &qvec_prior, &tvec_prior,
-                            &cov_qvec_prior, &cov_tvec_prior)) {
+                            &cov_pose_prior)) {
         return Status::POSE_PRIOR_ERROR;
       }
 
       image->SetQvecPrior(qvec_prior);
       image->SetTvecPrior(tvec_prior);
-      image->SetCovQvecPrior(cov_qvec_prior);
-      image->SetCovTvecPrior(cov_tvec_prior);
+      image->SetCovPosePrior(cov_pose_prior);
 
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||

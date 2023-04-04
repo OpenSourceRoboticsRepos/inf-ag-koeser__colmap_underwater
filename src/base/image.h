@@ -196,13 +196,9 @@ class Image {
   static const int kNumPoint3DVisibilityPyramidLevels;
 
   // Access covariance of the pose prior.
-  inline const Eigen::Matrix4d& CovQvecPrior() const;
-  inline Eigen::Matrix4d& CovQvecPrior();
-  inline void SetCovQvecPrior(const Eigen::Matrix4d& cov_qvec_prior);
-
-  inline const Eigen::Matrix3d& CovTvecPrior() const;
-  inline Eigen::Matrix3d& CovTvecPrior();
-  inline void SetCovTvecPrior(const Eigen::Matrix3d& cov_tvec_prior);
+  inline const Eigen::Matrix7d& CovPosePrior() const;
+  inline Eigen::Matrix7d& CovPosePrior();
+  inline void SetCovPosePrior(const Eigen::Matrix7d& cov_pose_prior);
 
  private:
   // Identifier of the image, if not specified `kInvalidImageId`.
@@ -248,8 +244,7 @@ class Image {
   Eigen::Vector3d tvec_prior_;
 
   // Covariance matrix of the pose priors measured as world to prior.
-  Eigen::Matrix4d cov_qvec_prior_;
-  Eigen::Matrix3d cov_tvec_prior_;
+  Eigen::Matrix7d cov_pose_prior_;
 
   // All image points, including points that are not part of a 3D point track.
   std::vector<class Point2D> points2D_;
@@ -375,20 +370,12 @@ bool Image::IsPoint3DVisible(const point2D_t point2D_idx) const {
   return num_correspondences_have_point3D_.at(point2D_idx) > 0;
 }
 
-const Eigen::Matrix4d& Image::CovQvecPrior() const { return cov_qvec_prior_; }
+const Eigen::Matrix7d& Image::CovPosePrior() const { return cov_pose_prior_; }
 
-Eigen::Matrix4d& Image::CovQvecPrior() { return cov_qvec_prior_; }
+inline Eigen::Matrix7d& Image::CovPosePrior() { return cov_pose_prior_; }
 
-void Image::SetCovQvecPrior(const Eigen::Matrix4d& cov_qvec_prior) {
-  cov_qvec_prior_ = cov_qvec_prior;
-}
-
-const Eigen::Matrix3d& Image::CovTvecPrior() const { return cov_tvec_prior_; }
-
-Eigen::Matrix3d& Image::CovTvecPrior() { return cov_tvec_prior_; }
-
-void Image::SetCovTvecPrior(const Eigen::Matrix3d& cov_tvec_prior) {
-  cov_tvec_prior_ = cov_tvec_prior;
+void Image::SetCovPosePrior(const Eigen::Matrix7d& cov_pose_prior) {
+  cov_pose_prior_ = cov_pose_prior;
 }
 
 }  // namespace colmap

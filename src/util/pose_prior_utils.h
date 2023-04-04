@@ -11,8 +11,7 @@ class PosePrior {
   PosePrior();
 
   bool Read(const std::string& path, Eigen::Vector4d* qvec_prior,
-            Eigen::Vector3d* tvec_prior, Eigen::Matrix4d* cov_qvec_prior,
-            Eigen::Matrix3d* cov_tvec_prior);
+            Eigen::Vector3d* tvec_prior, Eigen::Matrix7d* cov_pose_prior);
 
  private:
   double lat0_;

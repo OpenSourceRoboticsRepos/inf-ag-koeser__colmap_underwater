@@ -84,31 +84,23 @@ int main(int argc, char* argv[]) {
     Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
     Eigen::Vector3d tvec(0.0, 0.0, 0.0);
 
-    Eigen::Matrix4d cov_qvec = Eigen::Matrix4d::Identity();
-    Eigen::Matrix3d cov_tvec = Eigen::Matrix3d::Identity();
+    Eigen::Matrix7d cov = Eigen::Matrix7d::Identity();
 
     Eigen::Vector4d qvec_rel(1.0, 0.0, 0.0, 0.0);
     Eigen::Vector3d tvec_rel(0.0, 0.0, 0.0);
 
-    Eigen::Matrix4d cov_qvec_rel = Eigen::Matrix4d::Identity();
-    Eigen::Matrix3d cov_tvec_rel = Eigen::Matrix3d::Identity();
-    cov_qvec_rel *= 1e-20;
-    cov_tvec_rel *= 1e-20;
+    Eigen::Matrix7d cov_rel = Eigen::Matrix7d::Identity();
+    cov_rel *= 1e-20;
 
     Eigen::Vector4d qvec_res, qvec_ref;
     Eigen::Vector3d tvec_res, tvec_ref;
 
-    Eigen::Matrix4d cov_qvec_res;
-    Eigen::Matrix3d cov_tvec_res;
-
+    Eigen::Matrix7d cov_res;
     ConcatenatePoses(qvec, tvec, qvec_ref, tvec_rel, &qvec_ref, &tvec_ref);
 
     CovPoseTransform cov_pose_tform;
-    // cov_pose_tform.SetPoseTransform(qvec_rel, tvec_rel);
-
-    cov_pose_tform.Transform(qvec, tvec, cov_qvec, cov_tvec, qvec_rel, tvec_rel,
-                             cov_qvec_rel, cov_tvec_rel, qvec_res, tvec_res,
-                             cov_qvec_res, cov_tvec_res);
+    cov_pose_tform.Transform(qvec, tvec, cov, qvec_rel, tvec_rel, cov_rel,
+                             qvec_res, tvec_res, cov_res);
 
     std::cout << "Ref qvec: " << qvec_ref.transpose() << std::endl;
     std::cout << "Ref tvec: " << tvec_ref.transpose() << std::endl;
@@ -116,20 +108,12 @@ int main(int argc, char* argv[]) {
     std::cout << "Res qvec: " << qvec_res.transpose() << std::endl;
     std::cout << "Res tvec: " << tvec_res.transpose() << std::endl;
 
-    std::cout << "Cov qvec res: \n" << cov_qvec_res << std::endl;
-    std::cout << "Cov tvec res: \n" << cov_tvec_res << std::endl;
+    std::cout << "Cov res: \n" << cov_res << std::endl;
   }
 
-  // Eigen::Matrix<double, 14, 14> cov = Eigen::Matrix<double, 14,
-  // 14>::Identity(); for(int i = 0; i < 14;i++){
-  //   cov(i, i) = i+1;
-  // }
-
-  // std::cout << "cov:\n" << cov << std::endl;
-
-  // std::cout << "sub: \n" << cov.block<4, 4>(0, 0) << std::endl;
-  // std::cout << "sub: \n" << cov.block<3, 3>(4, 4) << std::endl;
-  // std::cout << "sub: \n" << cov.block<4, 4>(7, 7) << std::endl;
-  // std::cout << "sub: \n" << cov.block<3, 3>(11, 11) << std::endl;
+  Eigen::Matrix<double, 14, 14> cov = Eigen::Matrix<double, 14, 14>::Identity();
+  for (int i = 0; i < 14; i++) {
+    cov(i, i) = i + 1;
+  }
   return true;
 }

@@ -167,11 +167,12 @@ bool CovQuaternionToEulerZYX::TransformPoint(const Eigen::VectorXd& src,
 
 CovPoseInverse::CovPoseInverse() : UnscentedTransform() {}
 
-bool CovPoseInverse::Transform(
-    const Eigen::Vector4d& qvec_src, const Eigen::Vector3d& tvec_src,
-    const Eigen::Matrix4d& cov_qvec_src, const Eigen::Matrix3d& cov_tvec_src,
-    Eigen::Vector4d& qvec_dst, Eigen::Vector3d& tvec_dst,
-    Eigen::Matrix4d& cov_qvec_dst, Eigen::Matrix3d& cov_tvec_dst) const {
+bool CovPoseInverse::Transform(const Eigen::Vector4d& qvec_src,
+                               const Eigen::Vector3d& tvec_src,
+                               const Eigen::Matrix7d& cov_src,
+                               Eigen::Vector4d& qvec_dst,
+                               Eigen::Vector3d& tvec_dst,
+                               Eigen::Matrix7d& cov_dst) const {
   Eigen::Matrix<double, 7, 1> pose_src;
   pose_src(0) = qvec_src(0);
   pose_src(1) = qvec_src(1);
@@ -180,17 +181,12 @@ bool CovPoseInverse::Transform(
   pose_src(4) = tvec_src(0);
   pose_src(5) = tvec_src(1);
   pose_src(6) = tvec_src(2);
-  Eigen::Matrix<double, 7, 7> cov_pose_src =
-      Eigen::Matrix<double, 7, 7>::Zero();
-  cov_pose_src.block<4, 4>(0, 0) = cov_qvec_src;
-  cov_pose_src.block<3, 3>(4, 4) = cov_tvec_src;
 
   Eigen::VectorXd pose_dst;
-  Eigen::MatrixXd cov_pose_dst;
+  Eigen::MatrixXd cov_out;
   pose_dst.setZero(7);
-  cov_pose_dst.setZero(7, 7);
-  if (!TransformImpl(pose_src, cov_pose_src, pose_dst, cov_pose_dst))
-    return false;
+  cov_out.setZero(7, 7);
+  if (!TransformImpl(pose_src, cov_src, pose_dst, cov_out)) return false;
 
   qvec_dst = NormalizeQuaternion(
       Eigen::Vector4d(pose_dst(0), pose_dst(1), pose_dst(2), pose_dst(3)));
@@ -198,8 +194,7 @@ bool CovPoseInverse::Transform(
   tvec_dst(0) = pose_dst(4);
   tvec_dst(1) = pose_dst(5);
   tvec_dst(2) = pose_dst(6);
-  cov_qvec_dst = cov_pose_dst.block<4, 4>(0, 0);
-  cov_tvec_dst = cov_pose_dst.block<3, 3>(4, 4);
+  cov_dst = cov_out;
   return true;
 }
 
@@ -228,13 +223,10 @@ CovPoseTransform::CovPoseTransform() : UnscentedTransform() {}
 
 bool CovPoseTransform::Transform(
     const Eigen::Vector4d& qvec_src, const Eigen::Vector3d& tvec_src,
-    const Eigen::Matrix4d& cov_qvec_src, const Eigen::Matrix3d& cov_tvec_src,
-    const Eigen::Vector4d& qvec_src_to_dst,
+    const Eigen::Matrix7d& cov_src, const Eigen::Vector4d& qvec_src_to_dst,
     const Eigen::Vector3d& tvec_src_to_dst,
-    const Eigen::Matrix4d& cov_qvec_src_to_dst,
-    const Eigen::Matrix3d& cov_tvec_src_to_dst, Eigen::Vector4d& qvec_dst,
-    Eigen::Vector3d& tvec_dst, Eigen::Matrix4d& cov_qvec_dst,
-    Eigen::Matrix3d& cov_tvec_dst) const {
+    const Eigen::Matrix7d& cov_src_to_dst, Eigen::Vector4d& qvec_dst,
+    Eigen::Vector3d& tvec_dst, Eigen::Matrix7d& cov_dst) const {
   Eigen::Matrix<double, 14, 1> pose_src;
   for (size_t i = 0; i < 4; i++) {
     pose_src(i) = qvec_src(i);
@@ -244,27 +236,22 @@ bool CovPoseTransform::Transform(
     pose_src(i + 4) = tvec_src(i);
     pose_src(i + 11) = tvec_src_to_dst(i);
   }
-  Eigen::Matrix<double, 14, 14> cov_pose_src =
-      Eigen::Matrix<double, 14, 14>::Zero();
-  cov_pose_src.block<4, 4>(0, 0) = cov_qvec_src;
-  cov_pose_src.block<3, 3>(4, 4) = cov_tvec_src;
-  cov_pose_src.block<4, 4>(7, 7) = cov_qvec_src_to_dst;
-  cov_pose_src.block<3, 3>(11, 11) = cov_tvec_src_to_dst;
+  Eigen::Matrix<double, 14, 14> cov_in = Eigen::Matrix<double, 14, 14>::Zero();
+  cov_in.block<7, 7>(0, 0) = cov_src;
+  cov_in.block<7, 7>(7, 7) = cov_src_to_dst;
 
   Eigen::VectorXd pose_dst;
-  Eigen::MatrixXd cov_pose_dst;
+  Eigen::MatrixXd cov_out;
   pose_dst.setZero(7);
-  cov_pose_dst.setZero(7, 7);
-  if (!TransformImpl(pose_src, cov_pose_src, pose_dst, cov_pose_dst))
-    return false;
+  cov_out.setZero(7, 7);
+  if (!TransformImpl(pose_src, cov_in, pose_dst, cov_out)) return false;
   qvec_dst = NormalizeQuaternion(
       Eigen::Vector4d(pose_dst(0), pose_dst(1), pose_dst(2), pose_dst(3)));
   tvec_dst(0) = pose_dst(4);
   tvec_dst(1) = pose_dst(5);
   tvec_dst(2) = pose_dst(6);
 
-  cov_qvec_dst = cov_pose_dst.block<4, 4>(0, 0);
-  cov_tvec_dst = cov_pose_dst.block<3, 3>(4, 4);
+  cov_dst = cov_out;
   return true;
 }
 

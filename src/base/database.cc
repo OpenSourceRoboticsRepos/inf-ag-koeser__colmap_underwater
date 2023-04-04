@@ -246,12 +246,9 @@ Image ReadImageRow(sqlite3_stmt* sql_stmt, const int rc) {
     }
   }
 
-  image.CovQvecPrior() =
-      ReadStaticMatrixBlob<Eigen::Matrix4d>(sql_stmt, rc, 10);
-  image.CovTvecPrior() =
-      ReadStaticMatrixBlob<Eigen::Matrix3d>(sql_stmt, rc, 11);
-  image.CovQvecPrior().transposeInPlace();
-  image.CovTvecPrior().transposeInPlace();
+  image.CovPosePrior() =
+      ReadStaticMatrixBlob<Eigen::Matrix7d>(sql_stmt, rc, 10);
+  image.CovPosePrior().transposeInPlace();
 
   return image;
 }
@@ -688,10 +685,8 @@ image_t Database::WriteImage(const Image& image,
       sqlite3_bind_double(sql_stmt_add_image_, 10, image.TvecPrior(2)));
 
   // Transpose the matrices to obtain row-major data layout.
-  const Eigen::Matrix4d cov_qvec_prior = image.CovQvecPrior().transpose();
-  const Eigen::Matrix3d cov_tvec_prior = image.CovTvecPrior().transpose();
-  WriteStaticMatrixBlob(sql_stmt_add_image_, cov_qvec_prior, 11);
-  WriteStaticMatrixBlob(sql_stmt_add_image_, cov_tvec_prior, 12);
+  const Eigen::Matrix7d cov_pose_prior = image.CovPosePrior().transpose();
+  WriteStaticMatrixBlob(sql_stmt_add_image_, cov_pose_prior, 11);
 
   SQLITE3_CALL(sqlite3_step(sql_stmt_add_image_));
   SQLITE3_CALL(sqlite3_reset(sql_stmt_add_image_));
@@ -843,12 +838,10 @@ void Database::UpdateImage(const Image& image) const {
   SQLITE3_CALL(
       sqlite3_bind_double(sql_stmt_update_image_, 9, image.TvecPrior(2)));
 
-  const Eigen::Matrix4d cov_qvec_prior = image.CovQvecPrior().transpose();
-  const Eigen::Matrix3d cov_tvec_prior = image.CovTvecPrior().transpose();
-  WriteStaticMatrixBlob(sql_stmt_update_image_, cov_qvec_prior, 10);
-  WriteStaticMatrixBlob(sql_stmt_update_image_, cov_tvec_prior, 11);
+  const Eigen::Matrix7d cov_pose_prior = image.CovPosePrior().transpose();
+  WriteStaticMatrixBlob(sql_stmt_update_image_, cov_pose_prior, 10);
 
-  SQLITE3_CALL(sqlite3_bind_int64(sql_stmt_update_image_, 12, image.ImageId()));
+  SQLITE3_CALL(sqlite3_bind_int64(sql_stmt_update_image_, 11, image.ImageId()));
 
   SQLITE3_CALL(sqlite3_step(sql_stmt_update_image_));
   SQLITE3_CALL(sqlite3_reset(sql_stmt_update_image_));
@@ -1103,9 +1096,9 @@ void Database::PrepareSQLStatements() {
 
   sql =
       "INSERT INTO images(image_id, name, camera_id, prior_qw, prior_qx, "
-      "prior_qy, prior_qz, prior_tx, prior_ty, prior_tz, cov_qvec_prior, "
-      "cov_tvec_prior) VALUES(?, ?, ?, ?, ?, "
-      "?, ?, ?, ?, ?, ?, ?);";
+      "prior_qy, prior_qz, prior_tx, prior_ty, prior_tz, cov_pose_prior"
+      ") VALUES(?, ?, ?, ?, ?, "
+      "?, ?, ?, ?, ?, ?);";
   SQLITE3_CALL(
       sqlite3_prepare_v2(database_, sql.c_str(), -1, &sql_stmt_add_image_, 0));
   sql_stmts_.push_back(sql_stmt_add_image_);
@@ -1124,7 +1117,7 @@ void Database::PrepareSQLStatements() {
   sql =
       "UPDATE images SET name=?, camera_id=?, prior_qw=?, prior_qx=?, "
       "prior_qy=?, prior_qz=?, prior_tx=?, prior_ty=?, prior_tz=?, "
-      "cov_qvec_prior=?, cov_tvec_prior=? WHERE "
+      "cov_pose_prior=? WHERE "
       "image_id=?;";
   SQLITE3_CALL(sqlite3_prepare_v2(database_, sql.c_str(), -1,
                                   &sql_stmt_update_image_, 0));
@@ -1312,8 +1305,7 @@ void Database::CreateImageTable() const {
       "    prior_tx   REAL,"
       "    prior_ty   REAL,"
       "    prior_tz   REAL,"
-      "    cov_qvec_prior BLOB,"
-      "    cov_tvec_prior BLOB,"
+      "    cov_pose_prior BLOB,"
       "CONSTRAINT image_id_check CHECK(image_id >= 0 and image_id < %d),"
       "FOREIGN KEY(camera_id) REFERENCES cameras(camera_id));"
       "CREATE UNIQUE INDEX IF NOT EXISTS index_name ON images(name);",
