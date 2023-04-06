@@ -118,9 +118,7 @@ int main(int argc, char* argv[]) {
     Eigen::Vector3d tvec_w2p;
     Eigen::Matrix7d cov_w2p;
     pose_prior_utils.Read(
-        "/media/mshe/DATA/MyFile/GEOMAR/projects/omv_src/colmap-project/"
-        "dataset/new_auv_sets/Luise_258/reconstruction/pose_priors_5/"
-        "AL583_0078_GMR_CAM-78_20221027_132428.224.csv",
+        "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/csv_raw_subset/AL583_0078_GMR_CAM-78_20221027_131915.601.csv",
         &qvec_w2p, &tvec_w2p, &cov_w2p);
 
     std::cout << "qvec w2p: " << qvec_w2p.transpose() << std::endl;
