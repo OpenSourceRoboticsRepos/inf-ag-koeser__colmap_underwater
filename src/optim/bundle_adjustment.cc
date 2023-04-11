@@ -443,11 +443,6 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         // If refine camera to prior transformation, then covariance matrix is
         // directly world2prior.
         information = cov_prior_w2p.inverse().block<6, 6>(1, 1);
-
-        std::cout << "Covariance of pose prior :\n"
-                  << cov_prior_w2p << std::endl;
-        std::cout << "Information matrix obtained as:\n"
-                  << information << std::endl;
       } else {
         Eigen::Matrix7d cov_p2c = Eigen::Matrix7d::Identity();
         cov_p2c *= 1e-20;
@@ -461,13 +456,14 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
                             cov_prior_w2c);
 
         information = cov_prior_w2c.inverse().block<6, 6>(1, 1);
-
-        std::cout << "Covariance of pose prior :\n"
-                  << cov_prior_w2p << std::endl;
-        std::cout << "Information matrix obtained as:\n"
-                  << information << std::endl;
       }
     }
+
+    // Manually scale the information matrix to have more weights on positions
+    information.block<3, 3>(0, 0) *= 1e-4;
+    information.block<3, 3>(3, 3) *= 1e4;
+
+    std::cout << "Information matrix: \n" << information << std::endl;
 
     const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
     ceres::CostFunction* cost_function = nullptr;

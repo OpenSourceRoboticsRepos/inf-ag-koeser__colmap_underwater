@@ -315,7 +315,7 @@ class ColmapOpenMVSPipeline:
                          "RefineMesh"), "mesh.mvs", "--max-threads",
             "0" if self.args.num_threads == -1 else str(self.args.num_threads),
             "--max-face-area",
-            str(self.args.max_face_area), "--output-file", "mesh_refine.mvs"
+            str(self.args.max_face_area), "--planar-vertex-ratio", "--resolution-level", "2", "10.0", "--output-file", "mesh_refine.mvs"
         ]
         self.ids_to_cmds[4] = "RefineMesh"
 
@@ -421,7 +421,7 @@ def parse_args():
         help=
         "maxinum face area projected in any pair of images that is not subdivided (0 - disabled)",
         type=int,
-        default=16)
+        default=32)
 
     group.add_argument(
         "--export_type",
