@@ -87,6 +87,11 @@ void Reconstruction::Load(const DatabaseCache& database_cache) {
       }
       existing_image.SetNumObservations(image.second.NumObservations());
       existing_image.SetNumCorrespondences(image.second.NumCorrespondences());
+      // Set pose prior and covariance from images read by database even if they
+      // don't exist.
+      existing_image.SetQvecPrior(image.second.QvecPrior());
+      existing_image.SetTvecPrior(image.second.TvecPrior());
+      existing_image.SetCovPosePrior(image.second.CovPosePrior());
     } else {
       AddImage(image.second);
     }
