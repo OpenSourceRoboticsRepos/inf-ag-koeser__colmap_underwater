@@ -55,6 +55,7 @@ def get_recursive_file_list(path: Path):
 
 def create_omv_camera_xml(w: int, h: int, output_path: str):
 
+
     return
 
 def parse_args():
@@ -145,17 +146,17 @@ class COLMAPOpenMVSPipeline:
 
         create_omv_camera_xml(W, H, self.image_path / "_tmp_camera.xml")
         
-        # cmds = [os.path.join(self.omv_bin, "cudaStandaloneStream"),
-        #          "--SourceImageList", _tmp_file.as_posix(), 
-        #          "--OutputDir", self.image_color_norm_path.as_posix() + "/",
-        #          "--Red", f"{self.color_norm_red}", 
-        #          "--Green", f"{self.color_norm_green}", 
-        #          "--Blue", f"{self.color_norm_blue}",
-        #          "--SourceCam",
-        #          "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/camera.xml",
-        #          "--WarpedCam",
-        #          "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/camera.xml"]
-        # exec_cmd(cmds)
+        cmds = [os.path.join(self.omv_bin, "cudaStandaloneStream"),
+                 "--SourceImageList", _tmp_file.as_posix(), 
+                 "--OutputDir", self.image_color_norm_path.as_posix() + "/",
+                 "--Red", f"{self.color_norm_red}", 
+                 "--Green", f"{self.color_norm_green}", 
+                 "--Blue", f"{self.color_norm_blue}",
+                 "--SourceCam",
+                 "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/camera.xml",
+                 "--WarpedCam",
+                 "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/camera.xml"]
+        exec_cmd(cmds)
         _tmp_file.unlink()
 
 def main():
