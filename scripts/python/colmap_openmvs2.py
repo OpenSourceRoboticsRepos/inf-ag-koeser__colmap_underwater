@@ -214,7 +214,7 @@ class COLMAPOpenMVSPipeline:
         diff = [item for item in image_paths if item.name not in image_names_color_norm]
 
         for di in diff:
-            
+            print(di)
 
 
 
