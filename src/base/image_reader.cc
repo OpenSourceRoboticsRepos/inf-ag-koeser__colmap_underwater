@@ -268,7 +268,7 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     // Extract GPS data (extend this to pose prior data from csv file).
     //////////////////////////////////////////////////////////////////////////////
 
-    if (!options_.pose_prior_path.empty()) {
+    if (options_.pose_prior_path != "/") {
       std::string root, ext;
       SplitFileExtension(image->Name(), &root, &ext);
       const std::string pose_prior_path =

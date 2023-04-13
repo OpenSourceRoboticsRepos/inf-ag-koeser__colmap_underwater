@@ -6,7 +6,7 @@ import shutil
 import imageio.v3 as imageio
 import xml.etree.ElementTree as ET
 from pathlib import Path
-from typing import Optional, List
+from typing import Optional, List, Tuple
 
 CAMERA_MODELS = ["SIMPLE_PINHOLE", "PINHOLE", "SIMPLE_RADIAL", "RADIAL", "OPENCV", "OPENCV_FISHEYE", "FULL_OPENCV", "FOV", "SIMPLE_RADIAL_FISHEYE", "RADIAL_FISHEYE", "THIN_PRISM_FISHEYE", "OPENCV_3RADIAL", "METASHAPE_FISHEYE"]
 
@@ -105,30 +105,51 @@ def parse_args():
     group.add_argument("-o", "--output_path",
                        help="path to output directory", type=str, required=True)
     group.add_argument("-e", "--exp_name",
-                       help="experiment name", type=str, default="result")
+                       help="experiment name", type=str, default="exp1")
     
     # Run OMV's cudaStandaloneStream color normalization tool
-    group = parser.add_argument_group("OMV CUDA color normalization")
+    group = parser.add_argument_group("OMV CUDA Color Normalization")
     group.add_argument("--normalize_color", 
                        help="normalize color of the given images using OMV cudaStandaloneStream", action="store_true", default=False)
     group.add_argument("--color_norm_red", 
-                       help="Color normalization factor for R value", type=int, default=138)
+                       help="color normalization factor for R value", type=int, default=138)
     group.add_argument("--color_norm_green",
-                       help="Color normalization factor for G value", type=int, default=106)
+                       help="color normalization factor for G value", type=int, default=106)
     group.add_argument("--color_norm_blue",
-                       help="Color normalization factor for B value", type=int, default=50)
+                       help="color normalization factor for B value", type=int, default=50)
 
     # Run COLMAP Sparse reconstruction    
-    group = parser.add_argument_group("COLMAP Sparse reconstruction")
+    group = parser.add_argument_group("COLMAP Sparse Reconstruction")
     group.add_argument("--camera_model", 
                        help="camera model for sparse reconstruction", choices=CAMERA_MODELS, default="METASHAPE_FISHEYE")
     group.add_argument("--camera_params",
-                       help="camera intrinsic parameters", nargs='+', type=float)
+                       help="camera intrinsic parameters specified as a list of commma-separated parameters", type=str, default="")
+    group.add_argument("--fix_intrin",
+                       help="Fix the input intrinsic parameters in the reconstruction", action="store_true", default=False)
     group.add_argument("--pose_prior_path", 
                        help="path to pose priors", type=str, default='')
     group.add_argument("--T_camera_to_prior",
                        help="Transform from camera to prior if using pose prior in reconstruction",
-                       nargs='+', type=float, default=[1, 0, 0, 0, 0, 0, 0])
+                       type=str, default="1, 0, 0, 0, 0, 0, 0")
+    group.add_argument("--ba_refine_camera_to_prior",
+                       help="whether to optimize T_camera_to_prior during bundle adjustment",
+                       action="store_true", default=False)
+    
+    # Run OpenMVS Dense reconstruction
+    group = parser.add_argument_group("OpenMVS Dense Reconstruction")
+    group.add_argument("--split_model",
+                       help="whether to split the model into smaller chunks and reconstruct them one by one",
+                       action="store_true", default=False)
+    
+    group.add_argument("--split_type",
+                       help="how to split the model?", type=str, choices=["tiles, extent, parts"], default="parts")
+    group.add_argument("--split_params",
+                       help="params to split the model", type=str, default="")
+    group.add_argument("--resolution_level",
+                       help="how many times to scale down the images for mesh texturing", type=int, default=2)
+    group.add_argument("--max_resolution", help="maximum image resolution", type=int, default=800)
+    group.add_argument("--min_resolution", help="mininum image resolution", type=int, default=640)
+    
     args = parser.parse_args()
     return args
 
@@ -137,14 +158,18 @@ class COLMAPOpenMVSPipeline:
     """
     def __init__(self, args):
         # Find executables
-        self.colmap_bin = whereis("colmap")
+        self.colmap_bin = os.path.join(whereis("colmap"), "colmap")
         self.openmvs_bin = whereis("ReconstructMesh")
         self.omv_bin = whereis("cudaStandaloneStream")
+
+        self.cmds_logger: List[Tuple[str, List[str]]] = []
 
         # General options
         self.image_path: Path = Path(args.image_path)
         self.exp_name: str = args.exp_name
         self.output_path: Path = Path(args.output_path) / args.exp_name
+
+        self.cmds_logger_path = self.output_path / "cmds.log"
         
         # Color normalization options
         self.normalize_color: bool = args.normalize_color
@@ -152,20 +177,52 @@ class COLMAPOpenMVSPipeline:
         self.color_norm_green: int = args.color_norm_green
         self.color_norm_blue: int = args.color_norm_blue
         if args.normalize_color:
-            self.image_path_color_norm = self.image_path.parent / str(self.image_path.stem + "_color_norm")
+            self.image_path_color_norm: Path = self.image_path.parent / str(self.image_path.stem + "_color_norm/")
 
-        # COLMAP Sparse reconstruction options
+        # COLMAP sparse reconstruction options
         self.camera_model: str = args.camera_model
-        self.known_intrin: bool = False if args.camera_params is None else True
-        self.camera_params: List = args.camera_params
-        
-        self.use_pose_prior = False if args.pose_prior_path == "" else True
+        self.known_intrin: bool = False if args.camera_params == "" else True
+        self.camera_params: str = args.camera_params
+        self.fix_intrin: bool = args.fix_intrin
+
+        self.use_pose_prior: bool = False if args.pose_prior_path == "" else True
         self.pose_prior_path: str = args.pose_prior_path
-        self.T_c2p: List = args.T_camera_to_prior 
+        self.T_c2p: str = args.T_camera_to_prior 
+        self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
+
+        self.database_path: Path = self.output_path / "database.db"
+        self.sparse_path: Path = self.output_path / "sparse"
+        
+        # OpenMVS dense reconstruction options
+        self.split_model: bool = args.split_model
+        self.split_type: str = args.split_type
+        self.split_params: str = args.split_params
+        self.resolution_level: int = args.resolution_level
+        self.max_resolution: int = args.max_resolution
+        self.min_resolution: int = args.min_resolution
+
+        self.dense_path: Path = self.output_path / "dense"
+
 
     def launch(self):
-        if self.normalize_color:
-            self._run_color_normalize()
+        # if self.normalize_color:
+        #     self._run_color_normalize()
+        
+        # Run COLMAP sparse reconstruction
+        #self._run_colmap() 
+
+        # Run OpenMVS dense reconstruction
+        self._run_openmvs()
+
+        self.write_log()
+
+    def write_log(self):
+        with open(self.cmds_logger_path, "w") as file:
+            for name, cmd in self.cmds_logger:
+                file.write(name + "\n")
+                file.write(" ".join(cmd) + "\n")
+                file.write("\n")
+            
 
     def _run_color_normalize(self):
         self.image_path_color_norm.mkdir(parents=True, exist_ok=True)
@@ -185,38 +242,155 @@ class COLMAPOpenMVSPipeline:
         _tmp_cam_file = self.image_path / "_tmp_camera.xml"
         create_omv_camera_xml(W, H, _tmp_cam_file)
         
-        print(f"executing cuda cammand")
-        # cmds = [os.path.join(self.omv_bin, "cudaStandaloneStream"),
-        #          "--SourceImageList", _tmp_file.as_posix(), 
-        #          "--OutputDir", self.image_color_norm_path.as_posix() + "/",
-        #          "--Red", f"{self.color_norm_red}", 
-        #          "--Green", f"{self.color_norm_green}", 
-        #          "--Blue", f"{self.color_norm_blue}",
-        #          "--SourceCam",
-        #          "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/camera.xml",
-        #          "--WarpedCam",
-        #          "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/camera.xml"]
-        # exec_cmd(cmds)
+        cmds = [os.path.join(self.omv_bin, "cudaStandaloneStream"),
+                 "--SourceImageList", _tmp_file.as_posix(), 
+                 "--OutputDir", self.image_path_color_norm.as_posix() + "/",
+                 "--Red", f"{self.color_norm_red}", 
+                 "--Green", f"{self.color_norm_green}", 
+                 "--Blue", f"{self.color_norm_blue}",
+                 "--SourceCam",
+                 _tmp_cam_file.as_posix(),
+                 "--WarpedCam",
+                 _tmp_cam_file.as_posix()]
+        
+        print_heading1("Running OMV CUDA color normalization")
+        exec_cmd(cmds)
+        self.cmds_logger.append(("cudaStandaloneStream", cmds))
 
         _tmp_file.unlink()
         _tmp_cam_file.unlink()
 
         # Rename and re-arrange resulting images such that they have the same file structure as the original images.
-        image_names_color_norm = get_recursive_file_list(self.image_path_color_norm)
-        sorted(image_names_color_norm)
+        image_paths_color_norm = get_recursive_file_list(self.image_path_color_norm)
+        image_paths_color_norm = sorted(image_paths_color_norm)
 
-        for p in image_names_color_norm:
+        for p in image_paths_color_norm:
             p.replace(p.with_name(p.name.replace("_result", "")))
-            
-        print(f"There are {len(image_paths)} images and {len(image_names_color_norm)} left after color normalization")
-    
-        image_names_color_norm = [item.name for item in image_names_color_norm]    
+
+        image_paths_color_norm = get_recursive_file_list(self.image_path_color_norm)
+        image_paths_color_norm = sorted(image_paths_color_norm)
+
+        print(f"There are {len(image_paths)} images and {len(image_paths_color_norm)} left after color normalization")
+
+        image_names_color_norm =  [item.name for item in image_paths_color_norm]    
         diff = [item for item in image_paths if item.name not in image_names_color_norm]
 
-        for di in diff:
-            print(di)
+        # Remove the head and tail of the original image sequence such that the original images and the color normalized images are consistent
+        for p in diff:
+            p.unlink()
 
+        # Update the image paths
+        image_paths = get_recursive_file_list(self.image_path)
+        image_paths = sorted(image_paths)
 
+        for i, path in enumerate(image_paths):
+            output_path = Path(self.image_path_color_norm) / Path(path.as_posix()[len(self.image_path.as_posix() + "/"):])
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(image_paths_color_norm[i], output_path)
+    
+    def _run_colmap(self):
+        self.output_path.mkdir(parents=True, exist_ok=True)
+
+        # Feature extractor
+        extractor_cmds = [
+            self.colmap_bin,
+            "feature_extractor",
+            "--database_path",
+            self.database_path.as_posix(),
+            "--image_path",
+            self.image_path.as_posix(),
+            "--camera_mode",
+            "1",
+            "--ImageReader.camera_model",
+            self.camera_model,
+        ]
+
+        if self.known_intrin:
+            extractor_cmds += ["--ImageReader.camera_params", self.camera_params]
+        
+        if self.use_pose_prior:
+            extractor_cmds += ["--ImageReader.pose_prior_path", self.pose_prior_path]
+
+        print_heading1("Running feature extraction")
+        exec_cmd(extractor_cmds)
+        self.cmds_logger.append(("feature_extractor", extractor_cmds))
+
+        # Feature matcher
+        matcher_cmds = [
+            self.colmap_bin,
+            "spatial_matcher" if self.use_pose_prior else "exhaustive_matcher",
+            "--database_path",
+            self.database_path.as_posix(),
+            "--SiftMatching.multiple_models",
+            "0"
+        ]
+        if self.use_pose_prior:
+            matcher_cmds += ["--SpatialMatching.is_gps", "0", 
+                             "--SpatialMatching.ignore_z", "0", 
+                             "--SpatialMatching.max_num_neighbors", "20", 
+                             "--SpatialMatching.max_distance", "30"]
+        
+        print_heading1("Running feature matcher")
+        exec_cmd(matcher_cmds)
+        self.cmds_logger.append(("feature_matcher", matcher_cmds))
+
+        # Run mapper
+        self.sparse_path.mkdir(parents=True, exist_ok=True)
+        mapper_cmds = [
+            self.colmap_bin,
+            "mapper",
+            "--database_path",
+            self.database_path.as_posix(),
+            "--image_path",
+            self.image_path.as_posix(),
+            "--output_path",
+            self.sparse_path.as_posix(),
+            "--Mapper.multiple_models",
+            "0",
+            "--Mapper.abs_pose_min_num_inliers",
+            "6",
+            "--Mapper.tri_max_transitivity",
+            "5",
+            "--Mapper.tri_ignore_two_view_tracks",
+            "0"
+        ]
+        if self.fix_intrin:
+            mapper_cmds += ["--Mapper.ba_refine_focal_length", "0", "--Mapper.ba_refine_extra_params", "0"]
+        else:
+            mapper_cmds += ["--Mapper.ba_refine_principal_point", "1"]
+
+        if self.use_pose_prior:
+            mapper_cmds += ["--Mapper.use_pose_prior", "1", "--Mapper.T_camera_to_prior", self.T_c2p] 
+            if self.refine_T_c2p:
+                mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
+        
+        print_heading1("Running mapper")
+        exec_cmd(mapper_cmds)
+        self.cmds_logger.append(("mapper", mapper_cmds))
+    
+    def _run_openmvs(self):
+        self.dense_path.mkdir(parents=True, exist_ok=True)
+
+        if self.split_model:
+            split_cmds = [
+                self.colmap_bin,
+                "model_splitter",
+                "--input_path",
+                (self.output_path / "sparse" / "0").as_posix(),
+                "--output_path",
+                self.dense_path.as_posix(),
+                "--split_type",
+                self.split_type,
+                "--split_params",
+                self.split_params,
+            ]
+            print_heading1("Running model splitter")
+            exec_cmd(split_cmds)
+            self.cmds_logger.append(("model_splitter", split_cmds))
+
+            
+            
+        
 
 def main():
     args = parse_args()
