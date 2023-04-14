@@ -490,10 +490,11 @@ class COLMAPOpenMVSPipeline:
                 self.split_params,
             ]
             print_heading1("Running model splitter")
-            # exec_cmd(split_cmds)
+            exec_cmd(split_cmds)
             self.cmds_logger.append(("model_splitter", split_cmds))
 
             for chunk in self.dense_path.glob("*/"):
+                (chunk / "mvs").mkdir(parents=True, exist_ok=True)
                 undistort_cmds = [
                     self.colmap_bin,
                     "image_undistorter",
@@ -504,18 +505,17 @@ class COLMAPOpenMVSPipeline:
                     "--input_path",
                     chunk.as_posix(),
                     "--output_path",
-                    (chunk / "undistortion").as_posix(),
+                    (chunk / "mvs" / "undistortion").as_posix(),
                 ]
                 print_heading1(f"Run image undistortion for chunk {chunk.name}")
-                # exec_cmd(undistort_cmds)
+                exec_cmd(undistort_cmds)
                 self.cmds_logger.append(
                     (f"image_undistorter_{chunk.name}", undistort_cmds)
                 )
 
         else:
             # Do not split model.
-            (self.dense_path / "0").mkdir(parents=True, exist_ok=True)
-
+            (self.dense_path / "0" / "mvs").mkdir(parents=True, exist_ok=True)
             undistort_cmds = [
                 self.colmap_bin,
                 "image_undistorter",
@@ -526,33 +526,47 @@ class COLMAPOpenMVSPipeline:
                 "--input_path",
                 (self.sparse_path / "0").as_posix(),
                 "--output_path",
-                (self.dense_path / "0" / "undistortion").as_posix(),
+                (self.dense_path / "0" / "mvs" / "undistortion").as_posix(),
             ]
             print_heading1("Running image undistortion for chunk 0")
-            # exec_cmd(undistort_cmds)
+            exec_cmd(undistort_cmds)
             self.cmds_logger.append(("image_undistorter_0", undistort_cmds))
 
         chunks = list(self.dense_path.glob("*/"))
         chunk_ids = [int(chunk.name) for chunk in chunks]
         mvs_paths = [chunk / "mvs" for chunk in chunks]
-        for p in mvs_paths:
-            p.mkdir(parents=True, exist_ok=True)
 
         # Run InterfaceCOLMAP
         for i, chunk in enumerate(chunks):
             cmds = [
                 os.path.join(self.openmvs_bin, "InterfaceCOLMAP"),
                 "--input-file",
-                (chunk / "undistortion").as_posix(),
+                (mvs_paths[i] / "undistortion").as_posix(),
                 "--output-file",
                 (mvs_paths[i] / "scene.mvs").as_posix(),
                 "--working-folder",
-                mvs_paths[i].as_posix(),
+                (mvs_paths[i] / "undistortion").as_posix(),
             ]
             print_heading1(f"Running InterfaceCOLMAP for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
             self.cmds_logger.append((f"interface_colmap_{chunk_ids[i]}", cmds))
 
+        # Run DensifyPointCloud
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "DensifyPointCloud"),
+                "--input-file",
+                "scene.mvs",
+                "--output-file",
+                "dense.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                "--resolution-level",
+                "2"
+            ]
+            print_heading1(f"Running DensifyPointcloud for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"densifypointcloud_{chunk_ids[i]}", cmds))
 
 def main():
     args = parse_args()
