@@ -614,13 +614,13 @@ class COLMAPOpenMVSPipeline:
                 "obj",
             ]
             print_heading1(f"Running TextureMesh for chunk {chunk_ids[i]}")
-            exec_cmd(cmds)
+            #exec_cmd(cmds)
             self.cmds_logger.append((f"texture_mesh_{chunk_ids[i]}", cmds))
 
         # Move all mesh to `dense_path`
         for i, chunk in enumerate(chunks):
             prefix = "mesh"
-            postfix = "_chunk_" + chunk_ids[i]
+            postfix = f"_chunk_ + {chunk_ids[i]}"
             mesh_path = prefix + "_texture" + postfix + ".obj"
             texture_path = prefix + "_texture" + postfix + "_material_0_map_Kd" + ".jpg"
             material_path = prefix + "_texture" + postfix + ".mtl"
