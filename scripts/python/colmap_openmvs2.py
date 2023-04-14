@@ -24,7 +24,6 @@ CAMERA_MODELS = [
     "METASHAPE_FISHEYE",
 ]
 
-
 def print_heading1(heading):
     print()
     print("=" * 78)
@@ -589,7 +588,27 @@ class COLMAPOpenMVSPipeline:
             print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
             self.cmds_logger.append((f"reconstruct_mesh_{chunk_ids[i]}", cmds))
-
+        
+        # Run TextureMesh
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "TextureMesh"),
+                "--input-file",
+                "mesh.mvs",
+                "--output-file",
+                "mesh_texture.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                "--resolution-level",
+                f"{self.resolution_level}"
+            ]
+            print_heading1(f"Running TextureMesh for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"texture_mesh_{chunk_ids[i]}", cmds))
+        
+        # Move all mesh to `dense_path`
+        for i, chunk in enumerate(chunks):
+            pass
 def main():
     args = parse_args()
 
