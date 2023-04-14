@@ -24,6 +24,7 @@ CAMERA_MODELS = [
     "METASHAPE_FISHEYE",
 ]
 
+
 def print_heading1(heading):
     print()
     print("=" * 78)
@@ -221,8 +222,13 @@ def parse_args():
     group.add_argument(
         "--min_resolution", help="mininum image resolution", type=int, default=640
     )
-    group.add_argument("--decimate", help="decimate factor in range [0..1] to be applied to the reconstructed surface. (1 - disabled)", type=float, default=0.7)
-    
+    group.add_argument(
+        "--decimate",
+        help="decimate factor in range [0..1] to be applied to the reconstructed surface. (1 - disabled)",
+        type=float,
+        default=0.7,
+    )
+
     args = parser.parse_args()
     return args
 
@@ -284,11 +290,11 @@ class COLMAPOpenMVSPipeline:
         self.dense_path: Path = self.output_path / "dense"
 
     def launch(self):
-        #if self.normalize_color:
+        # if self.normalize_color:
         #    self._run_color_normalize()
 
         # Run COLMAP sparse reconstruction
-        #self._run_colmap()
+        # self._run_colmap()
 
         # Run OpenMVS dense reconstruction
         self._run_openmvs()
@@ -490,7 +496,7 @@ class COLMAPOpenMVSPipeline:
                 self.split_params,
             ]
             print_heading1("Running model splitter")
-            #exec_cmd(split_cmds)
+            # exec_cmd(split_cmds)
             self.cmds_logger.append(("model_splitter", split_cmds))
 
             for chunk in self.dense_path.glob("*/"):
@@ -508,7 +514,7 @@ class COLMAPOpenMVSPipeline:
                     (chunk / "mvs" / "undistortion").as_posix(),
                 ]
                 print_heading1(f"Run image undistortion for chunk {chunk.name}")
-                #exec_cmd(undistort_cmds)
+                # exec_cmd(undistort_cmds)
                 self.cmds_logger.append(
                     (f"image_undistorter_{chunk.name}", undistort_cmds)
                 )
@@ -529,7 +535,7 @@ class COLMAPOpenMVSPipeline:
                 (self.dense_path / "0" / "mvs" / "undistortion").as_posix(),
             ]
             print_heading1("Running image undistortion for chunk 0")
-            #exec_cmd(undistort_cmds)
+            # exec_cmd(undistort_cmds)
             self.cmds_logger.append(("image_undistorter_0", undistort_cmds))
 
         chunks = list(self.dense_path.glob("*/"))
@@ -548,7 +554,7 @@ class COLMAPOpenMVSPipeline:
                 (mvs_paths[i] / "undistortion").as_posix(),
             ]
             print_heading1(f"Running InterfaceCOLMAP for chunk {chunk_ids[i]}")
-            #exec_cmd(cmds)
+            # exec_cmd(cmds)
             self.cmds_logger.append((f"interface_colmap_{chunk_ids[i]}", cmds))
 
         # Run DensifyPointCloud
@@ -566,12 +572,12 @@ class COLMAPOpenMVSPipeline:
                 "--max-resolution",
                 f"{self.max_resolution}",
                 "--min-resolution",
-                f"{self.min_resolution}"
+                f"{self.min_resolution}",
             ]
             print_heading1(f"Running DensifyPointcloud for chunk {chunk_ids[i]}")
-            #exec_cmd(cmds)
+            # exec_cmd(cmds)
             self.cmds_logger.append((f"densifypointcloud_{chunk_ids[i]}", cmds))
-        
+
         # Run ReconstructMesh
         for i, chunk in enumerate(chunks):
             cmds = [
@@ -584,12 +590,12 @@ class COLMAPOpenMVSPipeline:
                 mvs_paths[i].as_posix(),
                 # options to clean the mesh
                 "--decimate",
-                f"{self.decimate}"
+                f"{self.decimate}",
             ]
             print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
-            #exec_cmd(cmds)
+            # exec_cmd(cmds)
             self.cmds_logger.append((f"reconstruct_mesh_{chunk_ids[i]}", cmds))
-        
+
         # Run TextureMesh
         for i, chunk in enumerate(chunks):
             cmds = [
@@ -597,7 +603,7 @@ class COLMAPOpenMVSPipeline:
                 "--input-file",
                 "mesh.mvs",
                 "--output-file",
-                "mesh_texture.mvs",
+                f"mesh_texture_chunk_{chunk_ids[i]}.mvs",
                 "--working-folder",
                 mvs_paths[i].as_posix(),
                 "--resolution-level",
@@ -605,15 +611,30 @@ class COLMAPOpenMVSPipeline:
                 "--min-resolution",
                 f"{self.min_resolution}",
                 "--export-type",
-                "obj"
+                "obj",
             ]
             print_heading1(f"Running TextureMesh for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
             self.cmds_logger.append((f"texture_mesh_{chunk_ids[i]}", cmds))
-        
+
         # Move all mesh to `dense_path`
         for i, chunk in enumerate(chunks):
-            pass
+            prefix = "mesh"
+            postfix = "_chunk_" + chunk_ids[i]
+            mesh_path = prefix + "_texture" + postfix + ".obj"
+            texture_path = prefix + "_texture" + postfix + "_material_0_map_Kd" + ".jpg"
+            material_path = prefix + "_texture" + postfix + ".mtl"
+            if (
+                not (chunk / mesh_path).exists()
+                or not (chunk / texture_path).exists()
+                or not (chunk / material_path).exists()
+            ):
+                continue
+            shutil.move(chunk / mesh_path, self.dense_path / mesh_path)
+            shutil.move(chunk / texture_path, self.dense_path / texture_path)
+            shutil.move(chunk / material_path, self.dense_path / material_path)
+
+
 def main():
     args = parse_args()
 
