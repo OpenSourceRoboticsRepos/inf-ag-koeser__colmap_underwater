@@ -490,7 +490,7 @@ class COLMAPOpenMVSPipeline:
                 self.split_params,
             ]
             print_heading1("Running model splitter")
-            exec_cmd(split_cmds)
+            #exec_cmd(split_cmds)
             self.cmds_logger.append(("model_splitter", split_cmds))
 
             for chunk in self.dense_path.glob("*/"):
@@ -508,7 +508,7 @@ class COLMAPOpenMVSPipeline:
                     (chunk / "mvs" / "undistortion").as_posix(),
                 ]
                 print_heading1(f"Run image undistortion for chunk {chunk.name}")
-                exec_cmd(undistort_cmds)
+                #exec_cmd(undistort_cmds)
                 self.cmds_logger.append(
                     (f"image_undistorter_{chunk.name}", undistort_cmds)
                 )
@@ -529,7 +529,7 @@ class COLMAPOpenMVSPipeline:
                 (self.dense_path / "0" / "mvs" / "undistortion").as_posix(),
             ]
             print_heading1("Running image undistortion for chunk 0")
-            exec_cmd(undistort_cmds)
+            #exec_cmd(undistort_cmds)
             self.cmds_logger.append(("image_undistorter_0", undistort_cmds))
 
         chunks = list(self.dense_path.glob("*/"))
@@ -548,7 +548,7 @@ class COLMAPOpenMVSPipeline:
                 (mvs_paths[i] / "undistortion").as_posix(),
             ]
             print_heading1(f"Running InterfaceCOLMAP for chunk {chunk_ids[i]}")
-            exec_cmd(cmds)
+            #exec_cmd(cmds)
             self.cmds_logger.append((f"interface_colmap_{chunk_ids[i]}", cmds))
 
         # Run DensifyPointCloud
@@ -569,7 +569,7 @@ class COLMAPOpenMVSPipeline:
                 f"{self.min_resolution}"
             ]
             print_heading1(f"Running DensifyPointcloud for chunk {chunk_ids[i]}")
-            exec_cmd(cmds)
+            #exec_cmd(cmds)
             self.cmds_logger.append((f"densifypointcloud_{chunk_ids[i]}", cmds))
         
         # Run ReconstructMesh
@@ -587,7 +587,7 @@ class COLMAPOpenMVSPipeline:
                 f"{self.decimate}"
             ]
             print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
-            exec_cmd(cmds)
+            #exec_cmd(cmds)
             self.cmds_logger.append((f"reconstruct_mesh_{chunk_ids[i]}", cmds))
         
         # Run TextureMesh
@@ -603,7 +603,7 @@ class COLMAPOpenMVSPipeline:
                 "--resolution-level",
                 f"{self.resolution_level}",
                 "--min-resolution",
-                f"self.min_resolution",
+                f"{self.min_resolution}",
                 "--export-type",
                 "obj"
             ]
