@@ -221,7 +221,8 @@ def parse_args():
     group.add_argument(
         "--min_resolution", help="mininum image resolution", type=int, default=640
     )
-
+    group.add_argument("--decimate", help="decimate factor in range [0..1] to be applied to the reconstructed surface. (1 - disabled)", type=float, default=0.7)
+    
     args = parser.parse_args()
     return args
 
@@ -279,15 +280,15 @@ class COLMAPOpenMVSPipeline:
         self.resolution_level: int = args.resolution_level
         self.max_resolution: int = args.max_resolution
         self.min_resolution: int = args.min_resolution
-
+        self.decimate: float = args.decimate
         self.dense_path: Path = self.output_path / "dense"
 
     def launch(self):
-        if self.normalize_color:
-            self._run_color_normalize()
+        #if self.normalize_color:
+        #    self._run_color_normalize()
 
         # Run COLMAP sparse reconstruction
-        self._run_colmap()
+        #self._run_colmap()
 
         # Run OpenMVS dense reconstruction
         self._run_openmvs()
@@ -583,7 +584,7 @@ class COLMAPOpenMVSPipeline:
                 mvs_paths[i].as_posix(),
                 # options to clean the mesh
                 "--decimate",
-                "1"
+                f"{self.decimate}"
             ]
             print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
@@ -600,7 +601,11 @@ class COLMAPOpenMVSPipeline:
                 "--working-folder",
                 mvs_paths[i].as_posix(),
                 "--resolution-level",
-                f"{self.resolution_level}"
+                f"{self.resolution_level}",
+                "--min-resolution",
+                f"self.min_resolution",
+                "--export-type",
+                "obj"
             ]
             print_heading1(f"Running TextureMesh for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
