@@ -284,11 +284,11 @@ class COLMAPOpenMVSPipeline:
         self.dense_path: Path = self.output_path / "dense"
 
     def launch(self):
-        # if self.normalize_color:
-        #     self._run_color_normalize()
+        if self.normalize_color:
+            self._run_color_normalize()
 
         # Run COLMAP sparse reconstruction
-        # self._run_colmap()
+        self._run_colmap()
 
         # Run OpenMVS dense reconstruction
         self._run_openmvs()
@@ -562,11 +562,33 @@ class COLMAPOpenMVSPipeline:
                 "--working-folder",
                 mvs_paths[i].as_posix(),
                 "--resolution-level",
-                "2"
+                "2",
+                "--max-resolution",
+                f"{self.max_resolution}",
+                "--min-resolution",
+                f"{self.min_resolution}"
             ]
             print_heading1(f"Running DensifyPointcloud for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
             self.cmds_logger.append((f"densifypointcloud_{chunk_ids[i]}", cmds))
+        
+        # Run ReconstructMesh
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "ReconstructMesh"),
+                "--input-file",
+                "dense.mvs",
+                "--output-file",
+                "mesh.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                # options to clean the mesh
+                "--decimate",
+                "1"
+            ]
+            print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"reconstruct_mesh_{chunk_ids[i]}", cmds))
 
 def main():
     args = parse_args()
