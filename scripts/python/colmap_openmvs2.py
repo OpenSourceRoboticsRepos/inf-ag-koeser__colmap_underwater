@@ -237,22 +237,34 @@ def parse_args():
         "--split_params", help="params to split the model", type=str, default=""
     )
     group.add_argument(
-        "--resolution_level",
+        "--dense_resolution_level",
         help="how many times to scale down the images for mesh texturing",
         type=int,
         default=2,
     )
     group.add_argument(
-        "--max_resolution", help="maximum image resolution", type=int, default=800
+        "--dense_max_resolution", help="maximum image resolution", type=int, default=800
     )
     group.add_argument(
-        "--min_resolution", help="mininum image resolution", type=int, default=640
+        "--dense_min_resolution", help="mininum image resolution", type=int, default=640
     )
     group.add_argument(
         "--decimate",
         help="decimate factor in range [0..1] to be applied to the reconstructed surface. (1 - disabled)",
         type=float,
         default=0.7,
+    )
+    group.add_argument(
+        "--refine_mesh",
+        help="whether to refine mesh",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--max_face_area",
+        help="maximum face area projected in any pair of images that is not subdivided (0 - disabled)",
+        type=int,
+        default=64,
     )
 
     args = parser.parse_args()
@@ -316,10 +328,13 @@ class COLMAPOpenMVSPipeline:
         self.split_model: bool = args.split_model
         self.split_type: str = args.split_type
         self.split_params: str = args.split_params
-        self.resolution_level: int = args.resolution_level
-        self.max_resolution: int = args.max_resolution
-        self.min_resolution: int = args.min_resolution
+        self.resolution_level: int = args.dense_resolution_level
+        self.max_resolution: int = args.dense_max_resolution
+        self.min_resolution: int = args.dense_min_resolution
         self.decimate: float = args.decimate
+        self.refine_mesh: bool = args.refine_mesh
+        self.max_face_area: int = args.max_face_area
+
         self.dense_path: Path = self.exp_path / "dense"
 
     def launch(self):
@@ -619,7 +634,7 @@ class COLMAPOpenMVSPipeline:
                 "--working-folder",
                 mvs_paths[i].as_posix(),
                 "--resolution-level",
-                "2",
+                f"{self.resolution_level}",
                 "--max-resolution",
                 f"{self.max_resolution}",
                 "--min-resolution",
@@ -646,6 +661,28 @@ class COLMAPOpenMVSPipeline:
             print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
             exec_cmd(cmds)
             self.cmds_logger.append((f"reconstruct_mesh_{chunk_ids[i]}", cmds))
+
+        # Run RefineMesh
+        if self.refine_mesh:
+            for i, chunk in enumerate(chunks):
+                cmds = [
+                    os.path.join(self.openmvs_bin, "RefineMesh"),
+                    "--input-file",
+                    "mesh.mvs",
+                    "--output-file",
+                    "mesh.mvs",
+                    "--working-folder",
+                    mvs_paths[i].as_posix(),
+                    "--resolution-level",
+                    f"{self.resolution_level}",
+                    "--min-resolution",
+                    f"{self.min_resolution}",
+                    "--max-face-area",
+                    f"{self.max_face_area}",
+                ]
+            print_heading1(f"Running RefineMesh for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"refine_mesh_{chunk_ids[i]}"), cmds)
 
         # Run TextureMesh
         for i, chunk in enumerate(chunks):
