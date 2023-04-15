@@ -8,6 +8,8 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 from typing import Optional, List, Tuple
 
+from read_write_model import detect_model_format
+
 CAMERA_MODELS = [
     "SIMPLE_PINHOLE",
     "PINHOLE",
@@ -127,6 +129,30 @@ def parse_args():
     )
     group.add_argument(
         "-e", "--exp_name", help="experiment name", type=str, default="exp1"
+    )
+    group.add_argument(
+        "--skip_color_normalization",
+        help="skip OMV color normalization",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--skip_features",
+        help="skip feature detection and feature matching",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--skip_sparse",
+        help="skip COLMAP sparse reconstruction",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--skip_dense",
+        help="skip OpenMVS dense reconstruction",
+        action="store_true",
+        default=False,
     )
 
     # Run OMV's cudaStandaloneStream color normalization tool
@@ -251,9 +277,16 @@ class COLMAPOpenMVSPipeline:
         # General options
         self.image_path: Path = Path(args.image_path)
         self.exp_name: str = args.exp_name
-        self.output_path: Path = Path(args.output_path) / args.exp_name
+        self.output_path: Path = Path(args.output_path)
+        self.exp_path: Path = self.output_path / args.exp_name
 
-        self.cmds_logger_path = self.output_path / "cmds.log"
+        # Skip some of the steps in the pipeline
+        self.skip_color_normalization: bool = args.skip_color_normalization
+        self.skip_features: bool = args.skip_features
+        self.skip_sparse: bool = args.skip_sparse
+        self.skip_dense: bool = args.skip_dense
+
+        self.cmds_logger_path: Path = self.exp_path / "cmds.log"
 
         # Color normalization options
         self.normalize_color: bool = args.normalize_color
@@ -277,7 +310,7 @@ class COLMAPOpenMVSPipeline:
         self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
 
         self.database_path: Path = self.output_path / "database.db"
-        self.sparse_path: Path = self.output_path / "sparse"
+        self.sparse_path: Path = self.exp_path / "sparse"
 
         # OpenMVS dense reconstruction options
         self.split_model: bool = args.split_model
@@ -287,17 +320,29 @@ class COLMAPOpenMVSPipeline:
         self.max_resolution: int = args.max_resolution
         self.min_resolution: int = args.min_resolution
         self.decimate: float = args.decimate
-        self.dense_path: Path = self.output_path / "dense"
+        self.dense_path: Path = self.exp_path / "dense"
 
     def launch(self):
-        # if self.normalize_color:
-        #    self._run_color_normalize()
+        self.output_path.mkdir(parents=True, exist_ok=True)
+
+        if self.normalize_color and not self.skip_color_normalization:
+            self._run_color_normalize()
 
         # Run COLMAP sparse reconstruction
-        # self._run_colmap()
+        if self.skip_sparse:
+            # Check if there is a sparse reconstruction ready
+            have_sparse = detect_model_format(
+                self.sparse_path / "0", ".bin"
+            ) and detect_model_format(self.sparse_path / "0", ".txt")
+            assert (
+                have_sparse
+            ), "ERROR: No sparse reconstruction found! Cannot skip sparse reconstruction"
+        else:
+            self._run_colmap()
 
         # Run OpenMVS dense reconstruction
-        self._run_openmvs()
+        if not self.skip_dense:
+            self._run_openmvs()
 
         self.write_log()
 
@@ -384,56 +429,62 @@ class COLMAPOpenMVSPipeline:
             shutil.move(image_paths_color_norm[i], output_path)
 
     def _run_colmap(self):
-        self.output_path.mkdir(parents=True, exist_ok=True)
+        self.exp_path.mkdir(parents=True, exist_ok=True)
 
-        # Feature extractor
-        extractor_cmds = [
-            self.colmap_bin,
-            "feature_extractor",
-            "--database_path",
-            self.database_path.as_posix(),
-            "--image_path",
-            self.image_path.as_posix(),
-            "--camera_mode",
-            "1",
-            "--ImageReader.camera_model",
-            self.camera_model,
-        ]
-
-        if self.known_intrin:
-            extractor_cmds += ["--ImageReader.camera_params", self.camera_params]
-
-        if self.use_pose_prior:
-            extractor_cmds += ["--ImageReader.pose_prior_path", self.pose_prior_path]
-
-        print_heading1("Running feature extraction")
-        exec_cmd(extractor_cmds)
-        self.cmds_logger.append(("feature_extractor", extractor_cmds))
-
-        # Feature matcher
-        matcher_cmds = [
-            self.colmap_bin,
-            "spatial_matcher" if self.use_pose_prior else "exhaustive_matcher",
-            "--database_path",
-            self.database_path.as_posix(),
-            "--SiftMatching.multiple_models",
-            "0",
-        ]
-        if self.use_pose_prior:
-            matcher_cmds += [
-                "--SpatialMatching.is_gps",
-                "0",
-                "--SpatialMatching.ignore_z",
-                "0",
-                "--SpatialMatching.max_num_neighbors",
-                "20",
-                "--SpatialMatching.max_distance",
-                "30",
+        if self.skip_features:
+            assert self.database_path.exists(), "Database doesn't exist!"
+        else:
+            # Feature extractor
+            extractor_cmds = [
+                self.colmap_bin,
+                "feature_extractor",
+                "--database_path",
+                self.database_path.as_posix(),
+                "--image_path",
+                self.image_path.as_posix(),
+                "--camera_mode",
+                "1",
+                "--ImageReader.camera_model",
+                self.camera_model,
             ]
 
-        print_heading1("Running feature matcher")
-        exec_cmd(matcher_cmds)
-        self.cmds_logger.append(("feature_matcher", matcher_cmds))
+            if self.known_intrin:
+                extractor_cmds += ["--ImageReader.camera_params", self.camera_params]
+
+            if self.use_pose_prior:
+                extractor_cmds += [
+                    "--ImageReader.pose_prior_path",
+                    self.pose_prior_path,
+                ]
+
+            print_heading1("Running feature extraction")
+            exec_cmd(extractor_cmds)
+            self.cmds_logger.append(("feature_extractor", extractor_cmds))
+
+            # Feature matcher
+            matcher_cmds = [
+                self.colmap_bin,
+                "spatial_matcher" if self.use_pose_prior else "exhaustive_matcher",
+                "--database_path",
+                self.database_path.as_posix(),
+                "--SiftMatching.multiple_models",
+                "0",
+            ]
+            if self.use_pose_prior:
+                matcher_cmds += [
+                    "--SpatialMatching.is_gps",
+                    "0",
+                    "--SpatialMatching.ignore_z",
+                    "0",
+                    "--SpatialMatching.max_num_neighbors",
+                    "20",
+                    "--SpatialMatching.max_distance",
+                    "30",
+                ]
+
+            print_heading1("Running feature matcher")
+            exec_cmd(matcher_cmds)
+            self.cmds_logger.append(("feature_matcher", matcher_cmds))
 
         # Run mapper
         self.sparse_path.mkdir(parents=True, exist_ok=True)
@@ -487,7 +538,7 @@ class COLMAPOpenMVSPipeline:
                 self.colmap_bin,
                 "model_splitter",
                 "--input_path",
-                (self.output_path / "sparse" / "0").as_posix(),
+                (self.sparse_path / "0").as_posix(),
                 "--output_path",
                 self.dense_path.as_posix(),
                 "--split_type",
