@@ -333,7 +333,7 @@ class COLMAPOpenMVSPipeline:
             # Check if there is a sparse reconstruction ready
             have_sparse = detect_model_format(
                 self.sparse_path / "0", ".bin"
-            ) and detect_model_format(self.sparse_path / "0", ".txt")
+            ) or detect_model_format(self.sparse_path / "0", ".txt")
             assert (
                 have_sparse
             ), "ERROR: No sparse reconstruction found! Cannot skip sparse reconstruction"
