@@ -87,7 +87,7 @@ def main():
 
     for path in tqdm(image_paths):
         csv_path = path.with_suffix(".csv")
-        csv_path = csv_path.as_posix()[len(args.image_path):]
+        csv_path = csv_path.as_posix()[len(args.image_path.as_posix() + "/"):]
         csv_path = Path(args.output_path) / Path(csv_path)
         os.makedirs(csv_path.parent, exist_ok=True)
         time = extract_timestamp(path.stem)
