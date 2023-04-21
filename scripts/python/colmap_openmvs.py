@@ -544,7 +544,7 @@ class COLMAPOpenMVSPipeline:
                 "--Mapper.T_camera_to_prior",
                 self.T_c2p,
                 "--Mapper.ba_use_global_pose_prior_std",
-                self.ba_use_global_pose_prior_std,
+                f"{self.ba_use_global_pose_prior_std}",
                 "--Mapper.ba_pose_prior_std",
                 self.ba_pose_prior_std
             ]
