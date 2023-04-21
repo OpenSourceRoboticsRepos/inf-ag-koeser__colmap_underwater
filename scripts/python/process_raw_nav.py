@@ -79,15 +79,16 @@ def main():
                 float(extracted_fields[i]) for i in range(1, len(extracted_fields))
             ]
             csv_data.append(extracted_fields)
-
-    image_paths = Path(args.image_path).rglob("*" + args.ext)
+    
+    image_path = Path(args.image_path)
+    image_paths = image_path.rglob("*" + args.ext)
     image_paths = sorted(image_paths)
     pos = 0
     step = 100
 
     for path in tqdm(image_paths):
         csv_path = path.with_suffix(".csv")
-        csv_path = csv_path.as_posix()[len(args.image_path.as_posix() + "/"):]
+        csv_path = csv_path.as_posix()[len(image_path.as_posix() + "/"):]
         csv_path = Path(args.output_path) / Path(csv_path)
         os.makedirs(csv_path.parent, exist_ok=True)
         time = extract_timestamp(path.stem)
