@@ -212,6 +212,17 @@ def parse_args():
         default="1, 0, 0, 0, 0, 0, 0",
     )
     group.add_argument(
+        "--ba_use_global_pose_prior_std",
+        help="Wheter to use global pose prior weight in bundle adjustment",
+        type=bool,
+        default=True)
+    group.add_argument(
+        "--ba_pose_prior_std",
+        help="Pose prior standard deviation when using pose prior constraint in bundle adjustment. First 3 components: standard deviation of 3D rotation, Last 3 components: standard deviation of translation in [meter]",
+        type=str,
+        default="0.1, 0.1, 0.1, 0.1, 0.1, 0.1",
+        )
+    group.add_argument(
         "--ba_refine_camera_to_prior",
         help="whether to optimize T_camera_to_prior during bundle adjustment",
         action="store_true",
@@ -313,6 +324,8 @@ class COLMAPOpenMVSPipeline:
         self.use_pose_prior: bool = False if args.pose_prior_path == "" else True
         self.pose_prior_path: str = args.pose_prior_path
         self.T_c2p: str = args.T_camera_to_prior
+        self.ba_use_global_pose_prior_std: bool = args.ba_use_global_pose_prior_std
+        self.ba_pose_prior_std: str = args.ba_pose_prior_std
         self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
 
         self.database_path: Path = self.output_path / "database.db"
@@ -530,6 +543,10 @@ class COLMAPOpenMVSPipeline:
                 "1",
                 "--Mapper.T_camera_to_prior",
                 self.T_c2p,
+                "--Mapper.ba_use_global_pose_prior_std",
+                self.ba_use_global_pose_prior_std,
+                "--Mapper.ba_pose_prior_std",
+                self.ba_pose_prior_std
             ]
             if self.refine_T_c2p:
                 mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
