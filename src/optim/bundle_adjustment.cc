@@ -458,11 +458,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         information = cov_prior_w2c.inverse().block<6, 6>(1, 1);
       }
     }
-
-    // Manually scale the information matrix to have more weights on positions
-    information.block<3, 3>(0, 0) *= 1e-4;
-    information.block<3, 3>(3, 3) *= 1e4;
-
+    
     std::cout << "Information matrix: \n" << information << std::endl;
 
     const Eigen::Matrix6d sqrt_information = information.llt().matrixL();

@@ -165,6 +165,14 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
     double pitch_std = std::stold(csv_values.at(iter_pitch_std).c_str());
     double roll_std = std::stold(csv_values.at(iter_roll_std).c_str());
 
+    // This is hard-coded experiment (debugging)
+    n_std *= 0.01;
+    e_std *= 0.01;
+    d_std *= 0.01;
+    yaw_std *= 100;
+    pitch_std *= 100;
+    roll_std *= 100;
+
     // Positional covariance.
     Eigen::Matrix3d cov_tvec_prior_p2w = Eigen::Matrix3d::Identity();
     cov_tvec_prior_p2w(0, 0) = std::pow(n_std, 2);

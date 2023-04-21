@@ -167,19 +167,19 @@ def parse_args():
         "--color_norm_red",
         help="color normalization factor for R value",
         type=int,
-        default=138,
+        default=128,
     )
     group.add_argument(
         "--color_norm_green",
         help="color normalization factor for G value",
         type=int,
-        default=106,
+        default=128,
     )
     group.add_argument(
         "--color_norm_blue",
         help="color normalization factor for B value",
         type=int,
-        default=50,
+        default=128,
     )
 
     # Run COLMAP Sparse reconstruction
