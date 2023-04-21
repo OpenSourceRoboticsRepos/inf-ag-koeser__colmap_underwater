@@ -423,7 +423,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
                      &qvec_prior_w2c, &tvec_prior_w2c);
     Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
 
-    if (image.CovPosePrior().isZero()) {
+    if (image.CovPosePrior().isZero() || options_.use_global_pose_prior_std) {
       // Image does not have covariance for pose prior. Then create an
       // information matrix from user input.
       Eigen::Matrix3d cov_rot = Eigen::Matrix3d::Identity();
@@ -458,7 +458,7 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
         information = cov_prior_w2c.inverse().block<6, 6>(1, 1);
       }
     }
-    
+
     std::cout << "Information matrix: \n" << information << std::endl;
 
     const Eigen::Matrix6d sqrt_information = information.llt().matrixL();

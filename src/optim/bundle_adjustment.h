@@ -76,6 +76,9 @@ struct BundleAdjustmentOptions {
   // Whether to use pose prior in reconstruction.
   bool use_pose_prior = false;
 
+  // Whether to use global pose prior std in bundle adjustment.
+  bool use_global_pose_prior_std = true;
+
   // BA pose prior standard deviation. This is used to weight the importance of
   // pose prior in BA.
   std::vector<double> pose_prior_std;

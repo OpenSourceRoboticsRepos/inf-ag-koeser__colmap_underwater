@@ -548,6 +548,8 @@ void OptionManager::AddMapperOptions() {
   AddAndRegisterDefaultOption("Mapper.use_pose_prior", &mapper->use_pose_prior);
   AddAndRegisterDefaultOption("Mapper.T_camera_to_prior",
                               &mapper->T_camera_to_prior);
+  AddAndRegisterDefaultOption("Mapper.ba_use_global_pose_prior_std",
+                              &mapper->ba_use_global_pose_prior_std);
   AddAndRegisterDefaultOption("Mapper.ba_pose_prior_std",
                               &mapper->ba_pose_prior_std);
   AddAndRegisterDefaultOption("Mapper.ba_refine_camera_to_prior",

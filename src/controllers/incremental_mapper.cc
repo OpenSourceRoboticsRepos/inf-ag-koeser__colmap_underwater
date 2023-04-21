@@ -234,6 +234,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::SOFT_L1;
   options.use_pose_prior = use_pose_prior;
+  options.use_global_pose_prior_std = ba_use_global_pose_prior_std;
   options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
   return options;
 }
@@ -260,6 +261,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
   options.use_pose_prior = use_pose_prior;
+  options.use_global_pose_prior_std = ba_use_global_pose_prior_std;
   options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
   options.refine_camera_to_prior = ba_refine_camera_to_prior;
   return options;
