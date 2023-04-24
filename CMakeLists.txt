@@ -124,8 +124,14 @@ if(CGAL_ENABLED)
     find_package(CGAL QUIET)
 endif()
 
+
+
 set(CUDA_MIN_VERSION "7.0")
 if(CUDA_ENABLED)
+    if(CMAKE_VERSION VERSION_GREATER_EQUAL 3.24)
+        set(CMAKE_CUDA_ARCHITECTURES native)
+    endif()
+
     if(CMAKE_VERSION VERSION_LESS 3.17)
         find_package(CUDA QUIET)
         if(CUDA_FOUND)
