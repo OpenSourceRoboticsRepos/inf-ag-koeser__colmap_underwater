@@ -228,6 +228,17 @@ def parse_args():
         action="store_true",
         default=False,
     )
+    group.add_argument(
+        "--write_snapshot",
+        help="For every [snapshot_images_freq] it will write out a snapshot of the current reconstruction, useful feature for debugging",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
+        "--snapshot_images_freq",
+        type=int,
+        default=500
+    )
 
     # Run OpenMVS Dense reconstruction
     group = parser.add_argument_group("OpenMVS Dense Reconstruction")
@@ -327,9 +338,13 @@ class COLMAPOpenMVSPipeline:
         self.ba_use_global_pose_prior_std: bool = args.ba_use_global_pose_prior_std
         self.ba_pose_prior_std: str = args.ba_pose_prior_std
         self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
+        self.write_snapshot: bool = args.write_snapshot
+        self.snapshot_images_freq: int = args.snapshot_images_freq
 
         self.database_path: Path = self.output_path / "database.db"
         self.sparse_path: Path = self.exp_path / "sparse"
+        if self.write_snapshot:
+            self.snapshot_path: Path = self.exp_path / "snapshots"
 
         # OpenMVS dense reconstruction options
         self.split_model: bool = args.split_model
@@ -509,6 +524,8 @@ class COLMAPOpenMVSPipeline:
 
         # Run mapper
         self.sparse_path.mkdir(parents=True, exist_ok=True)
+        if self.write_snapshot:
+            self.snapshot_path.mkdir(parents=True, exist_ok=True)
         mapper_cmds = [
             self.colmap_bin,
             "mapper",
@@ -550,6 +567,14 @@ class COLMAPOpenMVSPipeline:
             ]
             if self.refine_T_c2p:
                 mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
+        
+        if self.write_snapshot:
+            mapper_cmds += [
+                "--Mapper.snapshot_path",
+                self.snapshot_path.as_posix(),
+                "--Mapper.snapshot_images_freq",
+                f"{self.snapshot_images_freq}"
+            ]
 
         print_heading1("Running mapper")
         exec_cmd(mapper_cmds)
