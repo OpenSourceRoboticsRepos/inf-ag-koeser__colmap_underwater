@@ -459,8 +459,6 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
       }
     }
 
-    std::cout << "Information matrix: \n" << information << std::endl;
-
     const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
     ceres::CostFunction* cost_function = nullptr;
 
