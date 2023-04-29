@@ -554,6 +554,8 @@ void OptionManager::AddMapperOptions() {
                               &mapper->ba_pose_prior_std);
   AddAndRegisterDefaultOption("Mapper.ba_refine_camera_to_prior",
                               &mapper->ba_refine_camera_to_prior);
+  AddAndRegisterDefaultOption("Mapper.ba_refine_all_after_num_images",
+                              &mapper->ba_refine_all_after_num_images);
 
   // IncrementalMapper.
   AddAndRegisterDefaultOption("Mapper.init_min_num_inliers",
