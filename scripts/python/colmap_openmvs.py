@@ -215,13 +215,14 @@ def parse_args():
         "--ba_use_global_pose_prior_std",
         help="Wheter to use global pose prior weight in bundle adjustment",
         type=bool,
-        default=True)
+        default=True,
+    )
     group.add_argument(
         "--ba_pose_prior_std",
         help="Pose prior standard deviation when using pose prior constraint in bundle adjustment. First 3 components: standard deviation of 3D rotation, Last 3 components: standard deviation of translation in [meter]",
         type=str,
         default="0.1, 0.1, 0.1, 0.1, 0.1, 0.1",
-        )
+    )
     group.add_argument(
         "--ba_refine_camera_to_prior",
         help="whether to optimize T_camera_to_prior during bundle adjustment",
@@ -229,16 +230,18 @@ def parse_args():
         default=False,
     )
     group.add_argument(
+        "--ba_refine_all_after_num_images",
+        help="refine all parameters after registering some number of images",
+        type=int,
+        default=-1,
+    )
+    group.add_argument(
         "--write_snapshot",
         help="For every [snapshot_images_freq] it will write out a snapshot of the current reconstruction, useful feature for debugging",
         action="store_true",
-        default=False
+        default=False,
     )
-    group.add_argument(
-        "--snapshot_images_freq",
-        type=int,
-        default=500
-    )
+    group.add_argument("--snapshot_images_freq", type=int, default=500)
 
     # Run OpenMVS Dense reconstruction
     group = parser.add_argument_group("OpenMVS Dense Reconstruction")
@@ -338,6 +341,7 @@ class COLMAPOpenMVSPipeline:
         self.ba_use_global_pose_prior_std: bool = args.ba_use_global_pose_prior_std
         self.ba_pose_prior_std: str = args.ba_pose_prior_std
         self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
+        self.refine_all_after: int = args.ba_refine_all_after_num_images
         self.write_snapshot: bool = args.write_snapshot
         self.snapshot_images_freq: int = args.snapshot_images_freq
 
@@ -543,6 +547,8 @@ class COLMAPOpenMVSPipeline:
             "5",
             "--Mapper.tri_ignore_two_view_tracks",
             "0",
+            "--Mapper.ba_refine_all_after_num_images",
+            f"{self.refine_all_after}",
         ]
         if self.fix_intrin:
             mapper_cmds += [
@@ -563,17 +569,17 @@ class COLMAPOpenMVSPipeline:
                 "--Mapper.ba_use_global_pose_prior_std",
                 f"{self.ba_use_global_pose_prior_std}",
                 "--Mapper.ba_pose_prior_std",
-                self.ba_pose_prior_std
+                self.ba_pose_prior_std,
             ]
             if self.refine_T_c2p:
                 mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
-        
+
         if self.write_snapshot:
             mapper_cmds += [
                 "--Mapper.snapshot_path",
                 self.snapshot_path.as_posix(),
                 "--Mapper.snapshot_images_freq",
-                f"{self.snapshot_images_freq}"
+                f"{self.snapshot_images_freq}",
             ]
 
         print_heading1("Running mapper")
