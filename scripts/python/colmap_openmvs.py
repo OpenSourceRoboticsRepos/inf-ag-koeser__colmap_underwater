@@ -203,6 +203,30 @@ def parse_args():
         default=False,
     )
     group.add_argument(
+        "--ba_local_num_images",
+        help="the number of images to optimize in local bundle adjustment",
+        type=int,
+        default=6,
+    )
+    group.add_argument(
+        "--ba_local_max_num_iterations",
+        help="the maximum number of local bundle adjustment iterations",
+        type=int,
+        default=25,
+    )
+    group.add_argument(
+        "--ba_local_max_refinements",
+        help="maximum refinements for local bundle adjustment",
+        type=int,
+        default=2,
+    )
+    group.add_argument(
+        "--ba_global_max_num_iterations",
+        help="the maximum number of global bundle adjustment iterations",
+        type=int,
+        default=50,
+    )
+    group.add_argument(
         "--pose_prior_path", help="path to pose priors", type=str, default=""
     )
     group.add_argument(
@@ -334,6 +358,10 @@ class COLMAPOpenMVSPipeline:
         self.known_intrin: bool = False if args.camera_params == "" else True
         self.camera_params: str = args.camera_params
         self.fix_intrin: bool = args.fix_intrin
+        self.ba_local_num_images: int = args.ba_local_num_images
+        self.ba_local_max_num_iterations: int = args.ba_local_max_num_iterations
+        self.ba_local_max_refinements: int = args.ba_local_max_refinements
+        self.ba_global_max_num_iterations: int = args.ba_global_max_num_iterations
 
         self.use_pose_prior: bool = False if args.pose_prior_path == "" else True
         self.pose_prior_path: str = args.pose_prior_path
@@ -549,6 +577,14 @@ class COLMAPOpenMVSPipeline:
             "0",
             "--Mapper.ba_refine_all_after_num_images",
             f"{self.refine_all_after}",
+            "--Mapper.ba_local_num_images",
+            f"{self.ba_local_num_images}",
+            "--Mapper.ba_local_max_num_iterations",
+            f"{self.ba_local_max_num_iterations}",
+            "--Mapper.ba_local_max_refinements",
+            f"{self.ba_local_max_refinements}",
+            "--Mapper.ba_global_max_num_iterations",
+            f"{self.ba_global_max_num_iterations}",
         ]
         if self.fix_intrin:
             mapper_cmds += [
