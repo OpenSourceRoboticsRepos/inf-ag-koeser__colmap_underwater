@@ -197,6 +197,12 @@ def parse_args():
         default="",
     )
     group.add_argument(
+        "--use_domain_size_pooling",
+        help="whether to use domain size pooling in feature extraction. (This helps to increase number of features, however it runs on CPU, so it is slow)",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
         "--fix_intrin",
         help="Fix the input intrinsic parameters in the reconstruction",
         action="store_true",
@@ -357,6 +363,7 @@ class COLMAPOpenMVSPipeline:
         self.camera_model: str = args.camera_model
         self.known_intrin: bool = False if args.camera_params == "" else True
         self.camera_params: str = args.camera_params
+        self.use_domain_size_pooling: bool = args.domain_size_pooling
         self.fix_intrin: bool = args.fix_intrin
         self.ba_local_num_images: int = args.ba_local_num_images
         self.ba_local_max_num_iterations: int = args.ba_local_max_num_iterations
@@ -514,6 +521,8 @@ class COLMAPOpenMVSPipeline:
                 "1",
                 "--ImageReader.camera_model",
                 self.camera_model,
+                "--SiftExtraction.domain_size_pooling",
+                f"{self.use_domain_size_pooling}"
             ]
 
             if self.known_intrin:
