@@ -363,7 +363,7 @@ class COLMAPOpenMVSPipeline:
         self.camera_model: str = args.camera_model
         self.known_intrin: bool = False if args.camera_params == "" else True
         self.camera_params: str = args.camera_params
-        self.use_domain_size_pooling: bool = args.domain_size_pooling
+        self.use_domain_size_pooling: bool = args.use_domain_size_pooling
         self.fix_intrin: bool = args.fix_intrin
         self.ba_local_num_images: int = args.ba_local_num_images
         self.ba_local_max_num_iterations: int = args.ba_local_max_num_iterations
