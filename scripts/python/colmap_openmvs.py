@@ -410,13 +410,14 @@ class COLMAPOpenMVSPipeline:
 
         # Run COLMAP sparse reconstruction
         if self.skip_sparse:
-            # Check if there is a sparse reconstruction ready
-            have_sparse = detect_model_format(
-                self.sparse_path / "0", ".bin"
-            ) or detect_model_format(self.sparse_path / "0", ".txt")
-            assert (
-                have_sparse
-            ), "ERROR: No sparse reconstruction found! Cannot skip sparse reconstruction"
+            if not self.skip_dense:
+                # Check if there is a sparse reconstruction ready
+                have_sparse = detect_model_format(
+                    self.sparse_path / "0", ".bin"
+                ) or detect_model_format(self.sparse_path / "0", ".txt")
+                assert (
+                    have_sparse
+                ), "ERROR: No sparse reconstruction found! Cannot skip sparse reconstruction"
         else:
             self._run_colmap()
 
@@ -700,6 +701,7 @@ class COLMAPOpenMVSPipeline:
             self.cmds_logger.append(("image_undistorter_0", undistort_cmds))
 
         chunks = list(self.dense_path.glob("*/"))
+        chunks = sorted(chunks)
         chunk_ids = [int(chunk.name) for chunk in chunks]
         mvs_paths = [chunk / "mvs" for chunk in chunks]
 
