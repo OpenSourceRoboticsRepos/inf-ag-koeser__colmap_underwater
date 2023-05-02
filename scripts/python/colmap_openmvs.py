@@ -131,6 +131,10 @@ def parse_args():
         "-e", "--exp_name", help="experiment name", type=str, default="exp1"
     )
     group.add_argument(
+        "--gpu_index", help="GPU index (-1 for automatic, > 0 to select a specific GPU device)",
+        type=int, default=-1
+    )
+    group.add_argument(
         "--skip_color_normalization",
         help="skip OMV color normalization",
         action="store_true",
@@ -340,6 +344,7 @@ class COLMAPOpenMVSPipeline:
         self.exp_name: str = args.exp_name
         self.output_path: Path = Path(args.output_path)
         self.exp_path: Path = self.output_path / args.exp_name
+        self.gpu_index: int = args.gpu_index
 
         # Skip some of the steps in the pipeline
         self.skip_color_normalization: bool = args.skip_color_normalization
@@ -521,6 +526,8 @@ class COLMAPOpenMVSPipeline:
                 "1",
                 "--ImageReader.camera_model",
                 self.camera_model,
+                "--SiftExtraction.gpu_index",
+                f"{self.gpu_index}",
                 "--SiftExtraction.domain_size_pooling",
                 f"{self.use_domain_size_pooling}"
             ]
@@ -544,6 +551,8 @@ class COLMAPOpenMVSPipeline:
                 "spatial_matcher" if self.use_pose_prior else "exhaustive_matcher",
                 "--database_path",
                 self.database_path.as_posix(),
+                "--SiftMatching.gpu_index",
+                f"{self.gpu_index}",
                 "--SiftMatching.multiple_models",
                 "0",
             ]
@@ -719,6 +728,8 @@ class COLMAPOpenMVSPipeline:
                 "dense.mvs",
                 "--working-folder",
                 mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
                 "--resolution-level",
                 f"{self.resolution_level}",
                 "--max-resolution",
@@ -740,6 +751,8 @@ class COLMAPOpenMVSPipeline:
                 "mesh.mvs",
                 "--working-folder",
                 mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
                 # options to clean the mesh
                 "--decimate",
                 f"{self.decimate}",
@@ -758,6 +771,8 @@ class COLMAPOpenMVSPipeline:
                 "mesh.mvs",
                 "--working-folder",
                 mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
                 "--resolution-level",
                 f"{self.resolution_level}",
                 "--min-resolution",
@@ -779,6 +794,8 @@ class COLMAPOpenMVSPipeline:
                 f"mesh_texture_chunk_{chunk_ids[i]}.mvs",
                 "--working-folder",
                 mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
                 "--resolution-level",
                 f"{self.resolution_level}",
                 "--min-resolution",
