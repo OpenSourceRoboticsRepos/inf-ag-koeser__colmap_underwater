@@ -59,10 +59,7 @@ bool ImageReaderOptions::Check() const {
 }
 
 ImageReader::ImageReader(const ImageReaderOptions& options, Database* database)
-    : options_(options),
-      database_(database),
-      image_index_(0),
-      pose_prior_(options_.normalize_tvec_priors) {
+    : options_(options), database_(database), image_index_(0) {
   CHECK(options_.Check());
 
   // Ensure trailing slash, so that we can build the correct image name.
@@ -271,20 +268,23 @@ ImageReader::Status ImageReader::Next(Camera* camera, Image* image,
     // Extract GPS data (extend this to pose prior data from csv file).
     //////////////////////////////////////////////////////////////////////////////
 
-    if (!options_.pose_prior_path.empty()) {
+    if (options_.pose_prior_path != "/") {
       std::string root, ext;
       SplitFileExtension(image->Name(), &root, &ext);
       const std::string pose_prior_path =
           JoinPaths(options_.pose_prior_path, root + ".csv");
       Eigen::Vector4d qvec_prior;
       Eigen::Vector3d tvec_prior;
+      Eigen::Matrix7d cov_pose_prior;
       if (ExistsFile(pose_prior_path) &&
-          !pose_prior_.Read(pose_prior_path, &qvec_prior, &tvec_prior)) {
+          !pose_prior_.Read(pose_prior_path, &qvec_prior, &tvec_prior,
+                            &cov_pose_prior)) {
         return Status::POSE_PRIOR_ERROR;
       }
 
       image->SetQvecPrior(qvec_prior);
       image->SetTvecPrior(tvec_prior);
+      image->SetCovPosePrior(cov_pose_prior);
 
     } else {
       if (!bitmap->ExifLatitude(&image->TvecPrior(0)) ||

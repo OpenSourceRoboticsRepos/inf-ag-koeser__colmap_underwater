@@ -105,11 +105,7 @@ struct ImageReaderOptions {
   // For example, for an image image_path/abs/012.jpg, the csv would be pose_prior_path/abc/012.csv.
   // The file must contain information of Yaw, Pitch, Roll, Latitude, Longitude, Depth.
   std::string pose_prior_path = "";
-
-  // Whether to normalize the tvec priors by subtracting the first tvec prior.
-  // (For data like GPS, this helps to remove big numbers).
-  bool normalize_tvec_priors = true;
-
+  
   bool Check() const;
 };
 

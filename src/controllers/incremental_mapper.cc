@@ -61,11 +61,21 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
     custom_ba_options.solver_options.max_num_iterations *= 2;
     custom_ba_options.solver_options.max_linear_solver_iterations = 200;
   }
+
+  if (options.ba_refine_all_after_num_images > 0 &&
+      num_reg_images >
+          static_cast<size_t>(options.ba_refine_all_after_num_images)) {
+    custom_ba_options.refine_focal_length = true;
+    custom_ba_options.refine_principal_point = true;
+    custom_ba_options.refine_extra_params = true;
+    custom_ba_options.refine_camera_to_prior = true;
+  }
+
   const size_t kMinNumRegImagesForCam2PriorRefine = 200;
   if (num_reg_images < kMinNumRegImagesForCam2PriorRefine) {
     custom_ba_options.refine_camera_to_prior = false;
   }
-  
+
   PrintHeading1("Global bundle adjustment");
   mapper->AdjustGlobalBundle(options.Mapper(), custom_ba_options);
 }
@@ -74,6 +84,23 @@ void IterativeLocalRefinement(const IncrementalMapperOptions& options,
                               const image_t image_id,
                               IncrementalMapper* mapper) {
   auto ba_options = options.LocalBundleAdjustment();
+
+  const size_t num_reg_images = mapper->GetReconstruction().NumRegImages();
+
+  if (options.ba_refine_all_after_num_images > 0 &&
+      num_reg_images >
+          static_cast<size_t>(options.ba_refine_all_after_num_images)) {
+    ba_options.refine_focal_length = true;
+    ba_options.refine_principal_point = true;
+    ba_options.refine_extra_params = true;
+    ba_options.refine_camera_to_prior = true;
+  }
+
+  const size_t kMinNumRegImagesForCam2PriorRefine = 200;
+  if (num_reg_images < kMinNumRegImagesForCam2PriorRefine) {
+    ba_options.refine_camera_to_prior = false;
+  }
+
   for (int i = 0; i < options.ba_local_max_refinements; ++i) {
     const auto report = mapper->AdjustLocalBundle(
         options.Mapper(), ba_options, options.Triangulation(), image_id,
@@ -234,6 +261,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::LocalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::SOFT_L1;
   options.use_pose_prior = use_pose_prior;
+  options.use_global_pose_prior_std = ba_use_global_pose_prior_std;
   options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
   return options;
 }
@@ -260,6 +288,7 @@ BundleAdjustmentOptions IncrementalMapperOptions::GlobalBundleAdjustment()
   options.loss_function_type =
       BundleAdjustmentOptions::LossFunctionType::TRIVIAL;
   options.use_pose_prior = use_pose_prior;
+  options.use_global_pose_prior_std = ba_use_global_pose_prior_std;
   options.pose_prior_std = CSVToVector<double>(ba_pose_prior_std);
   options.refine_camera_to_prior = ba_refine_camera_to_prior;
   return options;

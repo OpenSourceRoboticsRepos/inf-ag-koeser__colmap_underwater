@@ -1,337 +1,30 @@
 import os
 import sys
-import glob
 import subprocess
-import shutil
 import argparse
-from copy import deepcopy
+import shutil
+import imageio.v3 as imageio
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Optional, List, Tuple
+
 from read_write_model import detect_model_format
-"""
-This script is for an easy use of OpenMVS dense multi-view stereo after COLMAP structure-from-motion.
 
-Pre-defined tasks with task ID:
-TASK ID -- TASK -- COMMAND
-0. Image undistortion                   colmap image_undistorter
-1. Convert COLMAP to OpenMVS            InterfaceCOLMAP
-2. Dense stereo                         DensifyPointCloud
-3. Reconstruct mesh                     ReconstructMesh
-4. Refine mesh                          RefineMesh
-5. Texture mesh                         TextureMesh
-"""
-
-
-class ColmapOpenMVSPipeline:
-    def __init__(self, args):
-        self.args = args
-        self.colmap_bin = self._whereis("colmap")
-        self.openmvs_bin = self._whereis("ReconstructMesh")
-        self.cmds = dict()
-        self.ids_to_cmds = dict()
-        self._init_cmds()
-        self.chunks = []
-        self.tasks = []
-        if not isinstance(self.args.tasks, list):
-            self.tasks = [0, 1, 2, 3, 4, 5]
-        else:
-            self.tasks = self.args.tasks
-
-    def launch(self):
-        print_heading1("OpenMVS dense reconstruction from COLMAP")
-
-        os.makedirs(self.args.output_path, exist_ok=True)
-
-        # Run model splitter.
-        if self.args.split_model:
-            print_heading1("Running model splitter")
-            ret = self.run_model_splitter()
-            if ret != 0:
-                print_heading2(
-                    str("ERROR: Terminated when splitting the input model"))
-                return
-        else:
-            have_chunks = len(
-                glob.glob(self.args.output_path + "/*/", recursive=False)) != 0
-            if not have_chunks:
-                Path(os.path.join(self.args.output_path,
-                                  "0")).mkdir(exist_ok=True)
-
-        if not isinstance(self.args.chunks, list):
-            self.chunks = glob.glob(self.args.output_path + "/*/",
-                                    recursive=False)
-        else:
-            for chunk in self.args.chunks:
-                self.chunks.append(
-                    os.path.join(self.args.output_path, str(chunk)))
-
-        chunk_ids = []
-        mvs_paths = []
-
-        for chunk in self.chunks:
-            chunk_ids.append(os.path.dirname(chunk).split('/')[-1])
-            mvs_path = os.path.join(chunk, "mvs")
-            Path(mvs_path).mkdir(exist_ok=True)
-            mvs_paths.append(mvs_path)
-
-        for task_id in self.tasks:
-            if task_id == 0:
-                # Run image undistorter.
-                for i, chunk in enumerate(self.chunks):
-                    print_heading1(
-                        str("Running " + self.ids_to_cmds[task_id] +
-                            " for chunk " + chunk_ids[i]))
-                    ret = self.run_image_undistorter(input_chunk=chunk,
-                                                     output_path=os.path.join(
-                                                         mvs_paths[i],
-                                                         "undistortion"))
-                    if ret != 0:
-                        print_heading2("ERROR: Terminated at running " +
-                                       self.ids_to_cmds[task_id] +
-                                       " for chunk " + chunk_ids[i])
-                        return
-
-            elif task_id == 1:
-                # Run InterfaceCOLMAP.
-                for i, chunk in enumerate(self.chunks):
-                    print_heading1(
-                        str("Running " + self.ids_to_cmds[task_id] +
-                            " for chunk " + chunk_ids[i]))
-                    ret = self.run_interface_colmap(
-                        input_path=os.path.join(mvs_paths[i], "undistortion"),
-                        output_path=os.path.join(mvs_paths[i], "scene.mvs"))
-
-            elif task_id == 2:
-                # Run DensifyPointCloud.
-                for i, chunk in enumerate(self.chunks):
-                    print_heading1(
-                        str("Running " + self.ids_to_cmds[task_id] +
-                            " for chunk " + chunk_ids[i]))
-                    ret = self.run_densify_pointcloud(
-                        working_folder=mvs_paths[i])
-
-            elif task_id == 3:
-                # Run ReconstructMesh.
-                for i, chunk in enumerate(self.chunks):
-                    print_heading1(
-                        str("Running " + self.ids_to_cmds[task_id] +
-                            " for chunk " + chunk_ids[i]))
-                    ret = self.run_reconstruct_mesh(
-                        working_folder=mvs_paths[i])
-
-            elif task_id == 4 and self.args.refine_mesh:
-                # Run RefineMesh.
-                if self.args.refine_mesh:
-                    for i, chunk in enumerate(self.chunks):
-                        print_heading1(
-                            str("Running RefineMesh for chunk " +
-                                chunk_ids[i]))
-                        ret = self.run_refine_mesh(working_folder=mvs_paths[i])
-
-            elif task_id == 5:
-                # Run TextureMesh.
-                for i, chunk in enumerate(self.chunks):
-                    print_heading1(
-                        str("Running TextureMesh for chunk " + chunk_ids[i]))
-                    ret = self.run_texture_mesh(chunk_id=chunk_ids[i],
-                                                working_folder=mvs_paths[i])
-
-        for i, chunk in enumerate(self.chunks):
-            self.move_mesh(mvs_paths[i], chunk_id=chunk_ids[i])
-
-        print_heading2("Finished")
-        return
-
-    def run_model_splitter(self):
-        assert ("model_splitter" in self.cmds)
-        return self._exec_cmd(self.cmds["model_splitter"])
-
-    def run_image_undistorter(self, input_chunk, output_path):
-        assert ("image_undistorter" in self.cmds)
-        have_model = detect_model_format(
-            input_chunk, ".txt") or detect_model_format(input_chunk, ".bin")
-        input_path = input_chunk if have_model else self.args.input_path
-        cmd = deepcopy(self.cmds["image_undistorter"])
-        cmd += ["--input_path", input_path, "--output_path", output_path]
-        return self._exec_cmd(cmd)
-
-    def run_interface_colmap(self, input_path, output_path):
-        assert ("InterfaceCOLMAP" in self.cmds)
-        cmd = deepcopy(self.cmds["InterfaceCOLMAP"])
-        cmd += ["--input-file", input_path, "--output-file", output_path]
-        return self._exec_cmd(cmd)
-
-    def run_densify_pointcloud(self, working_folder):
-        assert ("DensifyPointCloud" in self.cmds)
-        if not os.path.exists(os.path.join(working_folder, "scene.mvs")):
-            return -1
-        cmd = deepcopy(self.cmds["DensifyPointCloud"])
-        cmd += ["--working-folder", working_folder]
-        return self._exec_cmd(cmd)
-
-    def run_reconstruct_mesh(self, working_folder):
-        assert ("ReconstructMesh" in self.cmds)
-        if not os.path.exists(os.path.join(working_folder, "dense.mvs")):
-            return -1
-        cmd = deepcopy(self.cmds["ReconstructMesh"])
-        cmd += ["--working-folder", working_folder]
-        return self._exec_cmd(cmd)
-
-    def run_refine_mesh(self, working_folder):
-        assert ("RefineMesh" in self.cmds)
-        if not os.path.exists(os.path.join(working_folder, "mesh.mvs")):
-            return -1
-        cmd = deepcopy(self.cmds["RefineMesh"])
-        cmd += ["--working-folder", working_folder]
-        return self._exec_cmd(cmd)
-
-    def run_texture_mesh(self, chunk_id, working_folder):
-        assert ("TextureMesh" in self.cmds)
-        input_file = "mesh_refine.mvs" if self.args.refine_mesh else "mesh.mvs"
-        if not os.path.exists(os.path.join(working_folder, input_file)):
-            return -1
-        postfix = "_chunk_" + chunk_id
-        output_file = "mesh_refine_texture" + postfix + ".mvs" if self.args.refine_mesh else "mesh_texture" + postfix + ".mvs"
-        cmd = deepcopy(self.cmds["TextureMesh"])
-        cmd += [
-            "--input-file", input_file, "--working-folder", working_folder,
-            "--output-file", output_file
-        ]
-        return self._exec_cmd(cmd)
-
-    def move_mesh(self, input_path, chunk_id):
-        prefix = "mesh" if not self.args.refine_mesh else "mesh_refine"
-        postfix = "_chunk_" + chunk_id
-        if self.args.export_type == "obj":
-            mesh_path = prefix + "_texture" + postfix + ".obj"
-            texture_path = prefix + "_texture" + postfix + "_material_0_map_Kd" + ".jpg"
-            material_path = prefix + "_texture" + postfix + ".mtl"
-            if (not os.path.exists(os.path.join(input_path, mesh_path)) or
-                    not os.path.exists(os.path.join(input_path, texture_path))
-                    or not os.path.exists(
-                        os.path.join(input_path, material_path))):
-                return
-            shutil.move(os.path.join(input_path, mesh_path),
-                        os.path.join(self.args.output_path, mesh_path))
-            shutil.move(os.path.join(input_path, texture_path),
-                        os.path.join(self.args.output_path, texture_path))
-            shutil.move(os.path.join(input_path, material_path),
-                        os.path.join(self.args.output_path, material_path))
-        elif self.args.export_type == "glb":
-            mesh_path = prefix + "_texture" + postfix + ".glb"
-            texture_path = prefix + "_texture" + postfix + ".png"
-            if (not os.path.exists(os.path.join(input_path, mesh_path))
-                    or not os.path.exists(
-                        os.path.join(input_path, texture_path))):
-                return
-            shutil.move(os.path.join(input_path, mesh_path),
-                        os.path.join(self.args.output_path, mesh_path))
-            shutil.move(os.path.join(input_path, texture_path),
-                        os.path.join(self.args.output_path, texture_path))
-        elif self.args.export_type == "ply":
-            mesh_path = prefix + "_texture" + postfix + ".ply"
-            texture_path = prefix + "_texture" + postfix + ".png"
-            if (not os.path.exists(os.path.join(input_path, mesh_path))
-                    or not os.path.exists(
-                        os.path.join(input_path, texture_path))):
-                return
-            shutil.move(os.path.join(input_path, mesh_path),
-                        os.path.join(self.args.output_path, mesh_path))
-            shutil.move(os.path.join(input_path, texture_path),
-                        os.path.join(self.args.output_path, texture_path))
-        else:
-            print("ERROR: Unsupported mesh type")
-        return
-
-    def _exec_cmd(self, cmd):
-        print_heading2(" ".join(cmd))
-        try:
-            proc = subprocess.Popen(cmd)
-            proc.wait()
-            return proc.returncode
-        except KeyboardInterrupt:
-            sys.exit('\r\nProcess canceled by user, all files remains')
-
-    def _whereis(self, file):
-        if sys.platform.startswith("win"):
-            cmd = "where"
-        else:
-            cmd = "which"
-        try:
-            ret = subprocess.run([cmd, file],
-                                 stdout=subprocess.PIPE,
-                                 stderr=subprocess.STDOUT,
-                                 check=True)
-            return os.path.split(ret.stdout.decode())[0]
-        except subprocess.CalledProcessError:
-            return None
-
-    def _init_cmds(self):
-        # Model splitter.
-        self.cmds["model_splitter"] = [
-            os.path.join(self.colmap_bin, "colmap"), "model_splitter",
-            "--input_path", self.args.input_path, "--output_path",
-            self.args.output_path, "--split_type", self.args.split_type,
-            "--split_params", self.args.split_params, "--num_threads",
-            str(self.args.num_threads), "--overlap_ratio",
-            str(self.args.overlap_ratio)
-        ]
-
-        # Image undistorter.
-        self.cmds["image_undistorter"] = [
-            os.path.join(self.colmap_bin, "colmap"), "image_undistorter",
-            "--image_path", self.args.image_path
-        ]
-        self.ids_to_cmds[0] = "image_undistorter"
-
-        # InterfaceCOLMAP.
-        self.cmds["InterfaceCOLMAP"] = [
-            os.path.join(self.openmvs_bin, "InterfaceCOLMAP"),
-        ]
-        self.ids_to_cmds[1] = "InterfaceCOLMAP"
-
-        # DensifyPointCloud.
-        self.cmds["DensifyPointCloud"] = [
-            os.path.join(self.openmvs_bin,
-                         "DensifyPointCloud"), "scene.mvs", "--max-threads",
-            "0" if self.args.num_threads == -1 else str(self.args.num_threads),
-            "--max-resolution",
-            str(self.args.max_resolution), "--min-resolution",
-            str(self.args.min_resolution), "--output-file", "dense.mvs"
-        ]
-        self.ids_to_cmds[2] = "DensifyPointCloud"
-
-        # ReconstructMesh.
-        self.cmds["ReconstructMesh"] = [
-            os.path.join(self.openmvs_bin,
-                         "ReconstructMesh"), "dense.mvs", "--max-threads",
-            "0" if self.args.num_threads == -1 else str(self.args.num_threads),
-            "--output-file", "mesh.mvs"
-        ]
-        self.ids_to_cmds[3] = "ReconstructMesh"
-
-        # RefineMesh.
-        self.cmds["RefineMesh"] = [
-            os.path.join(self.openmvs_bin,
-                         "RefineMesh"), "mesh.mvs", "--max-threads",
-            "0" if self.args.num_threads == -1 else str(self.args.num_threads),
-            "--max-face-area",
-            str(self.args.max_face_area), "--output-file", "mesh_refine.mvs"
-        ]
-        self.ids_to_cmds[4] = "RefineMesh"
-
-        # TextureMesh.
-        self.cmds["TextureMesh"] = [
-            os.path.join(self.openmvs_bin, "TextureMesh"),
-            "--max-threads",
-            "0" if self.args.num_threads == -1 else str(self.args.num_threads),
-            "--resolution-level",
-            str(self.args.resolution_level),
-            "--export-type",
-            self.args.export_type,
-        ]
-        self.ids_to_cmds[5] = "TextureMesh"
-
-        return
+CAMERA_MODELS = [
+    "SIMPLE_PINHOLE",
+    "PINHOLE",
+    "SIMPLE_RADIAL",
+    "RADIAL",
+    "OPENCV",
+    "OPENCV_FISHEYE",
+    "FULL_OPENCV",
+    "FOV",
+    "SIMPLE_RADIAL_FISHEYE",
+    "RADIAL_FISHEYE",
+    "THIN_PRISM_FISHEYE",
+    "OPENCV_3RADIAL",
+    "METASHAPE_FISHEYE",
+]
 
 
 def print_heading1(heading):
@@ -348,95 +41,792 @@ def print_heading2(heading):
     print("-" * min(len(heading), 78))
 
 
+def whereis(file):
+    if sys.platform.startswith("win"):
+        cmd = "where"
+    else:
+        cmd = "which"
+    try:
+        ret = subprocess.run(
+            [cmd, file], stdout=subprocess.PIPE, stderr=subprocess.STDOUT, check=True
+        )
+        return os.path.split(ret.stdout.decode())[0]
+    except subprocess.CalledProcessError:
+        return None
+
+
+def exec_cmd(cmd):
+    print_heading2(" ".join(cmd))
+    try:
+        proc = subprocess.Popen(cmd)
+        proc.wait()
+        return proc.returncode
+    except KeyboardInterrupt:
+        sys.exit("\r\nProcess canceled by user, all files remains")
+
+
+def get_recursive_file_list(path: Path):
+    lst = []
+    for p in path.rglob("*"):
+        if p.is_file():
+            lst.append(p)
+    return lst
+
+
+def create_omv_camera_xml(w: int, h: int, output_path: str):
+    proj = ET.Element("Projection")
+    proj.set("Version", f"{0.1}")
+
+    proj_params = ET.SubElement(proj, "ProjectionParametersPerspective")
+    proj_params.set("Version", f"{0.1}")
+    proj_params.set("Focallength", f"{0.5 * float(w)}")
+    proj_params.set("Skew", f"{0.0}")
+
+    proj_params_base = ET.SubElement(proj_params, "ProjectionParametersBase")
+    proj_params_base.set("Version", f"{0.2}")
+
+    distortion = ET.SubElement(proj_params, "Distortion")
+    distortion.set("k1", f"{0.0}")
+    distortion.set("k2", f"{0.0}")
+    distortion.set("p1", f"{0.0}")
+    distortion.set("p2", f"{0.0}")
+    distortion.set("Type", "DISTYPE_DEF")
+
+    child = ET.SubElement(proj_params_base, "Identifier")
+    child.set("val", "")
+    child = ET.SubElement(proj_params_base, "VideoSourceType")
+    child.set("val", "")
+    child = ET.SubElement(proj_params_base, "ImageSize")
+    child.set("width", f"{w}")
+    child.set("height", f"{h}")
+    child = ET.SubElement(proj_params_base, "PrincipalPoint")
+    child.set("x", f"{0.5 * float(w)}")
+    child.set("y", f"{0.5 * float(h)}")
+    child = ET.SubElement(proj_params_base, "AspectRatio")
+    child.set("val", f"{1.0}")
+    child = ET.SubElement(proj_params_base, "Rotation")
+    child.text = "0 0 0 1 "
+    child = ET.SubElement(proj_params_base, "RMatrix")
+    child.text = "1 0 0 0 1 0 0 0 1 "
+    child = ET.SubElement(proj_params_base, "Center")
+    child.set("x", f"{0.0}")
+    child.set("y", f"{0.0}")
+    child.set("z", f"{0.0}")
+
+    ET.ElementTree(proj).write(output_path)
+    return
+
+
 def parse_args():
-    parser = argparse.ArgumentParser(
-        description="Dense multi-view stereo using OpenMVS from COLMAP")
-    parser.add_argument("-i",
-                        "--input_path",
-                        help="path to input model folder",
-                        type=str,
-                        required=True)
-    parser.add_argument("--image_path",
-                        help="path to the images",
-                        type=str,
-                        required=True)
-    parser.add_argument("-o",
-                        "--output_path",
-                        help="path to output folder",
-                        type=str,
-                        required=True)
-    parser.add_argument("--tasks",
-                        help="tasks to process (-1 - process all tasks)",
-                        type=int,
-                        nargs="+",
-                        default=-1)
-    parser.add_argument("--chunks",
-                        help="chunks to process (-1 - process all chunks)",
-                        type=int,
-                        nargs="+",
-                        default=-1)
-    group = parser.add_argument_group("Options",
-                                      "Options for dense multi-view stereo")
-    group.add_argument("--num_threads",
-                       help="number of threads",
-                       type=int,
-                       default=-1)
-    group.add_argument("--split_model",
-                       help="whether to split input model",
-                       type=bool,
-                       default=False)
-    group.add_argument("--split_type",
-                       help="{tiles, extent, parts}",
-                       type=str,
-                       default="parts")
-    group.add_argument("--split_params",
-                       help="params to split model",
-                       type=str,
-                       default="")
-    group.add_argument("--overlap_ratio",
-                       help="overlap ratio for splitting model",
-                       type=float,
-                       default=0.0)
+    # General arguments
+    parser = argparse.ArgumentParser()
+    group = parser.add_argument_group("general")
     group.add_argument(
-        "--resolution_level",
+        "-i", "--image_path", help="path to images", type=str, required=True
+    )
+    group.add_argument(
+        "-o", "--output_path", help="path to output directory", type=str, required=True
+    )
+    group.add_argument(
+        "-e", "--exp_name", help="experiment name", type=str, default="exp1"
+    )
+    group.add_argument(
+        "--gpu_index", help="GPU index (-1 for automatic, > 0 to select a specific GPU device)",
+        type=int, default=-1
+    )
+    group.add_argument(
+        "--skip_color_normalization",
+        help="skip OMV color normalization",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--skip_features",
+        help="skip feature detection and feature matching",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--skip_sparse",
+        help="skip COLMAP sparse reconstruction",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--skip_dense",
+        help="skip OpenMVS dense reconstruction",
+        action="store_true",
+        default=False,
+    )
+
+    # Run OMV's cudaStandaloneStream color normalization tool
+    group = parser.add_argument_group("OMV CUDA Color Normalization")
+    group.add_argument(
+        "--normalize_color",
+        help="normalize color of the given images using OMV cudaStandaloneStream",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--color_norm_red",
+        help="color normalization factor for R value",
+        type=int,
+        default=128,
+    )
+    group.add_argument(
+        "--color_norm_green",
+        help="color normalization factor for G value",
+        type=int,
+        default=128,
+    )
+    group.add_argument(
+        "--color_norm_blue",
+        help="color normalization factor for B value",
+        type=int,
+        default=128,
+    )
+
+    # Run COLMAP Sparse reconstruction
+    group = parser.add_argument_group("COLMAP Sparse Reconstruction")
+    group.add_argument(
+        "--camera_model",
+        help="camera model for sparse reconstruction",
+        choices=CAMERA_MODELS,
+        default="METASHAPE_FISHEYE",
+    )
+    group.add_argument(
+        "--camera_params",
+        help="camera intrinsic parameters specified as a list of commma-separated parameters",
+        type=str,
+        default="",
+    )
+    group.add_argument(
+        "--use_domain_size_pooling",
+        help="whether to use domain size pooling in feature extraction. (This helps to increase number of features, however it runs on CPU, so it is slow)",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
+        "--fix_intrin",
+        help="Fix the input intrinsic parameters in the reconstruction",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--ba_local_num_images",
+        help="the number of images to optimize in local bundle adjustment",
+        type=int,
+        default=6,
+    )
+    group.add_argument(
+        "--ba_local_max_num_iterations",
+        help="the maximum number of local bundle adjustment iterations",
+        type=int,
+        default=25,
+    )
+    group.add_argument(
+        "--ba_local_max_refinements",
+        help="maximum refinements for local bundle adjustment",
+        type=int,
+        default=2,
+    )
+    group.add_argument(
+        "--ba_global_max_num_iterations",
+        help="the maximum number of global bundle adjustment iterations",
+        type=int,
+        default=50,
+    )
+    group.add_argument(
+        "--pose_prior_path", help="path to pose priors", type=str, default=""
+    )
+    group.add_argument(
+        "--T_camera_to_prior",
+        help="Transform from camera to prior if using pose prior in reconstruction",
+        type=str,
+        default="1, 0, 0, 0, 0, 0, 0",
+    )
+    group.add_argument(
+        "--ba_use_global_pose_prior_std",
+        help="Wheter to use global pose prior weight in bundle adjustment",
+        type=bool,
+        default=True,
+    )
+    group.add_argument(
+        "--ba_pose_prior_std",
+        help="Pose prior standard deviation when using pose prior constraint in bundle adjustment. First 3 components: standard deviation of 3D rotation, Last 3 components: standard deviation of translation in [meter]",
+        type=str,
+        default="0.1, 0.1, 0.1, 0.1, 0.1, 0.1",
+    )
+    group.add_argument(
+        "--ba_refine_camera_to_prior",
+        help="whether to optimize T_camera_to_prior during bundle adjustment",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--ba_refine_all_after_num_images",
+        help="refine all parameters after registering some number of images",
+        type=int,
+        default=-1,
+    )
+    group.add_argument(
+        "--write_snapshot",
+        help="For every [snapshot_images_freq] it will write out a snapshot of the current reconstruction, useful feature for debugging",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument("--snapshot_images_freq", type=int, default=500)
+
+    # Run OpenMVS Dense reconstruction
+    group = parser.add_argument_group("OpenMVS Dense Reconstruction")
+    group.add_argument(
+        "--split_model",
+        help="whether to split the model into smaller chunks and reconstruct them one by one",
+        action="store_true",
+        default=False,
+    )
+    group.add_argument(
+        "--split_type",
+        help="how to split the model?",
+        type=str,
+        choices=["tiles, extent, parts"],
+        default="parts",
+    )
+    group.add_argument(
+        "--split_params", help="params to split the model", type=str, default=""
+    )
+    group.add_argument(
+        "--dense_resolution_level",
         help="how many times to scale down the images for mesh texturing",
         type=int,
-        default=0)
-    group.add_argument("--max_resolution",
-                       help="maximum image resolution",
-                       type=int,
-                       default=800)
-    group.add_argument("--min_resolution",
-                       help="mininum image resolution",
-                       type=int,
-                       default=640)
+        default=2,
+    )
     group.add_argument(
-        "--refine_mesh",
-        help=
-        "whether to refine mesh (note that this step requires time and memory, make sure you have sufficient memory)",
-        type=bool,
-        default=False)
+        "--dense_max_resolution", help="maximum image resolution", type=int, default=800
+    )
+    group.add_argument(
+        "--dense_min_resolution", help="mininum image resolution", type=int, default=640
+    )
+    group.add_argument(
+        "--decimate",
+        help="decimate factor in range [0..1] to be applied to the reconstructed surface. (1 - disabled)",
+        type=float,
+        default=0.7,
+    )
     group.add_argument(
         "--max_face_area",
-        help=
-        "maxinum face area projected in any pair of images that is not subdivided (0 - disabled)",
+        help="in mesh refinement, maximum face area projected in any pair of images that is not subdivided (0 - disabled)",
         type=int,
-        default=16)
+        default=64,
+    )
 
-    group.add_argument(
-        "--export_type",
-        help="file type used to export the 3D scene (ply, obj, glb or gltf)",
-        type=str,
-        default="obj")
     args = parser.parse_args()
     return args
+
+
+class COLMAPOpenMVSPipeline:
+    """Run COLMAP-OpenMVS pipeline"""
+
+    def __init__(self, args):
+        # Find executables
+        self.colmap_bin = os.path.join(whereis("colmap"), "colmap")
+        self.openmvs_bin = whereis("ReconstructMesh")
+        self.omv_bin = whereis("cudaStandaloneStream")
+
+        assert self.colmap_bin is not None, "COLMAP not found!"
+        assert self.openmvs_bin is not None, "OpenMVS not found!"
+        assert self.omv_bin is not None, "OMV not found!"
+
+        self.cmds_logger: List[Tuple[str, List[str]]] = []
+
+        # General options
+        self.image_path: Path = Path(args.image_path)
+        self.exp_name: str = args.exp_name
+        self.output_path: Path = Path(args.output_path)
+        self.exp_path: Path = self.output_path / args.exp_name
+        self.gpu_index: int = args.gpu_index
+
+        # Skip some of the steps in the pipeline
+        self.skip_color_normalization: bool = args.skip_color_normalization
+        self.skip_features: bool = args.skip_features
+        self.skip_sparse: bool = args.skip_sparse
+        self.skip_dense: bool = args.skip_dense
+
+        self.cmds_logger_path: Path = self.exp_path / "cmds.log"
+
+        # Color normalization options
+        self.normalize_color: bool = args.normalize_color
+        self.color_norm_red: int = args.color_norm_red
+        self.color_norm_green: int = args.color_norm_green
+        self.color_norm_blue: int = args.color_norm_blue
+        if args.normalize_color:
+            self.image_path_color_norm: Path = self.image_path.parent / str(
+                self.image_path.stem + "_color_norm/"
+            )
+
+        # COLMAP sparse reconstruction options
+        self.camera_model: str = args.camera_model
+        self.known_intrin: bool = False if args.camera_params == "" else True
+        self.camera_params: str = args.camera_params
+        self.use_domain_size_pooling: bool = args.use_domain_size_pooling
+        self.fix_intrin: bool = args.fix_intrin
+        self.ba_local_num_images: int = args.ba_local_num_images
+        self.ba_local_max_num_iterations: int = args.ba_local_max_num_iterations
+        self.ba_local_max_refinements: int = args.ba_local_max_refinements
+        self.ba_global_max_num_iterations: int = args.ba_global_max_num_iterations
+
+        self.use_pose_prior: bool = False if args.pose_prior_path == "" else True
+        self.pose_prior_path: str = args.pose_prior_path
+        self.T_c2p: str = args.T_camera_to_prior
+        self.ba_use_global_pose_prior_std: bool = args.ba_use_global_pose_prior_std
+        self.ba_pose_prior_std: str = args.ba_pose_prior_std
+        self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
+        self.refine_all_after: int = args.ba_refine_all_after_num_images
+        self.write_snapshot: bool = args.write_snapshot
+        self.snapshot_images_freq: int = args.snapshot_images_freq
+
+        self.database_path: Path = self.output_path / "database.db"
+        self.sparse_path: Path = self.exp_path / "sparse"
+        if self.write_snapshot:
+            self.snapshot_path: Path = self.exp_path / "snapshots"
+
+        # OpenMVS dense reconstruction options
+        self.split_model: bool = args.split_model
+        self.split_type: str = args.split_type
+        self.split_params: str = args.split_params
+        self.resolution_level: int = args.dense_resolution_level
+        self.max_resolution: int = args.dense_max_resolution
+        self.min_resolution: int = args.dense_min_resolution
+        self.decimate: float = args.decimate
+        self.max_face_area: int = args.max_face_area
+
+        self.dense_path: Path = self.exp_path / "dense"
+
+    def launch(self):
+        self.output_path.mkdir(parents=True, exist_ok=True)
+
+        if self.normalize_color and not self.skip_color_normalization:
+            self._run_color_normalize()
+
+        # Run COLMAP sparse reconstruction
+        if self.skip_sparse:
+            if not self.skip_dense:
+                # Check if there is a sparse reconstruction ready
+                have_sparse = detect_model_format(
+                    self.sparse_path / "0", ".bin"
+                ) or detect_model_format(self.sparse_path / "0", ".txt")
+                assert (
+                    have_sparse
+                ), "ERROR: No sparse reconstruction found! Cannot skip sparse reconstruction"
+        else:
+            self._run_colmap()
+
+        # Run OpenMVS dense reconstruction
+        if not self.skip_dense:
+            self._run_openmvs()
+
+        self.write_log()
+
+    def write_log(self):
+        with open(self.cmds_logger_path, "w") as file:
+            for name, cmd in self.cmds_logger:
+                file.write(name + "\n")
+                file.write(" ".join(cmd) + "\n")
+                file.write("\n")
+
+    def _run_color_normalize(self):
+        self.image_path_color_norm.mkdir(parents=True, exist_ok=True)
+        # Create a list of images
+        image_paths = get_recursive_file_list(self.image_path)
+        image_paths = sorted(image_paths)
+        _tmp_file = self.image_path / "_tmp_image.lst"
+
+        with open(_tmp_file, "w") as file:
+            for p in image_paths:
+                file.write(p.as_posix() + "\n")
+
+        # Read the first image to obtain the image size
+        img = imageio.imread(image_paths[0])
+        H, W, _ = img.shape
+
+        _tmp_cam_file = self.image_path / "_tmp_camera.xml"
+        create_omv_camera_xml(W, H, _tmp_cam_file)
+
+        cmds = [
+            os.path.join(self.omv_bin, "cudaStandaloneStream"),
+            "--SourceImageList",
+            _tmp_file.as_posix(),
+            "--OutputDir",
+            self.image_path_color_norm.as_posix() + "/",
+            "--Red",
+            f"{self.color_norm_red}",
+            "--Green",
+            f"{self.color_norm_green}",
+            "--Blue",
+            f"{self.color_norm_blue}",
+            "--SourceCam",
+            _tmp_cam_file.as_posix(),
+            "--WarpedCam",
+            _tmp_cam_file.as_posix(),
+        ]
+
+        print_heading1("Running OMV CUDA color normalization")
+        exec_cmd(cmds)
+        self.cmds_logger.append(("cudaStandaloneStream", cmds))
+
+        _tmp_file.unlink()
+        _tmp_cam_file.unlink()
+
+        # Rename and re-arrange resulting images such that they have the same file structure as the original images.
+        image_paths_color_norm = get_recursive_file_list(self.image_path_color_norm)
+        image_paths_color_norm = sorted(image_paths_color_norm)
+
+        for p in image_paths_color_norm:
+            p.replace(p.with_name(p.name.replace("_result", "")))
+
+        image_paths_color_norm = get_recursive_file_list(self.image_path_color_norm)
+        image_paths_color_norm = sorted(image_paths_color_norm)
+
+        print(
+            f"There are {len(image_paths)} images and {len(image_paths_color_norm)} left after color normalization"
+        )
+
+        image_names_color_norm = [item.name for item in image_paths_color_norm]
+        diff = [item for item in image_paths if item.name not in image_names_color_norm]
+
+        # Remove the head and tail of the original image sequence such that the original images and the color normalized images are consistent
+        for p in diff:
+            p.unlink()
+
+        # Update the image paths
+        image_paths = get_recursive_file_list(self.image_path)
+        image_paths = sorted(image_paths)
+
+        for i, path in enumerate(image_paths):
+            output_path = Path(self.image_path_color_norm) / Path(
+                path.as_posix()[len(self.image_path.as_posix() + "/") :]
+            )
+            output_path.parent.mkdir(parents=True, exist_ok=True)
+            shutil.move(image_paths_color_norm[i], output_path)
+
+    def _run_colmap(self):
+        self.exp_path.mkdir(parents=True, exist_ok=True)
+
+        if self.skip_features:
+            assert self.database_path.exists(), "Database doesn't exist!"
+        else:
+            # Feature extractor
+            extractor_cmds = [
+                self.colmap_bin,
+                "feature_extractor",
+                "--database_path",
+                self.database_path.as_posix(),
+                "--image_path",
+                self.image_path.as_posix(),
+                "--camera_mode",
+                "1",
+                "--ImageReader.camera_model",
+                self.camera_model,
+                "--SiftExtraction.gpu_index",
+                f"{self.gpu_index}",
+                "--SiftExtraction.domain_size_pooling",
+                f"{self.use_domain_size_pooling}"
+            ]
+
+            if self.known_intrin:
+                extractor_cmds += ["--ImageReader.camera_params", self.camera_params]
+
+            if self.use_pose_prior:
+                extractor_cmds += [
+                    "--ImageReader.pose_prior_path",
+                    self.pose_prior_path,
+                ]
+
+            print_heading1("Running feature extraction")
+            exec_cmd(extractor_cmds)
+            self.cmds_logger.append(("feature_extractor", extractor_cmds))
+
+            # Feature matcher
+            matcher_cmds = [
+                self.colmap_bin,
+                "spatial_matcher" if self.use_pose_prior else "exhaustive_matcher",
+                "--database_path",
+                self.database_path.as_posix(),
+                "--SiftMatching.gpu_index",
+                f"{self.gpu_index}",
+                "--SiftMatching.multiple_models",
+                "0",
+            ]
+            if self.use_pose_prior:
+                matcher_cmds += [
+                    "--SpatialMatching.is_gps",
+                    "0",
+                    "--SpatialMatching.ignore_z",
+                    "0",
+                    "--SpatialMatching.max_num_neighbors",
+                    "20",
+                    "--SpatialMatching.max_distance",
+                    "30",
+                ]
+
+            print_heading1("Running feature matcher")
+            exec_cmd(matcher_cmds)
+            self.cmds_logger.append(("feature_matcher", matcher_cmds))
+
+        # Run mapper
+        self.sparse_path.mkdir(parents=True, exist_ok=True)
+        if self.write_snapshot:
+            self.snapshot_path.mkdir(parents=True, exist_ok=True)
+        mapper_cmds = [
+            self.colmap_bin,
+            "mapper",
+            "--database_path",
+            self.database_path.as_posix(),
+            "--image_path",
+            self.image_path.as_posix(),
+            "--output_path",
+            self.sparse_path.as_posix(),
+            "--Mapper.multiple_models",
+            "0",
+            "--Mapper.abs_pose_min_num_inliers",
+            "6",
+            "--Mapper.ba_refine_all_after_num_images",
+            f"{self.refine_all_after}",
+            "--Mapper.ba_local_num_images",
+            f"{self.ba_local_num_images}",
+            "--Mapper.ba_local_max_num_iterations",
+            f"{self.ba_local_max_num_iterations}",
+            "--Mapper.ba_local_max_refinements",
+            f"{self.ba_local_max_refinements}",
+            "--Mapper.ba_global_max_num_iterations",
+            f"{self.ba_global_max_num_iterations}",
+        ]
+        if self.fix_intrin:
+            mapper_cmds += [
+                "--Mapper.ba_refine_focal_length",
+                "0",
+                "--Mapper.ba_refine_extra_params",
+                "0",
+            ]
+        else:
+            mapper_cmds += ["--Mapper.ba_refine_principal_point", "1"]
+
+        if self.use_pose_prior:
+            mapper_cmds += [
+                "--Mapper.use_pose_prior",
+                "1",
+                "--Mapper.T_camera_to_prior",
+                self.T_c2p,
+                "--Mapper.ba_use_global_pose_prior_std",
+                f"{self.ba_use_global_pose_prior_std}",
+                "--Mapper.ba_pose_prior_std",
+                self.ba_pose_prior_std,
+            ]
+            if self.refine_T_c2p:
+                mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
+
+        if self.write_snapshot:
+            mapper_cmds += [
+                "--Mapper.snapshot_path",
+                self.snapshot_path.as_posix(),
+                "--Mapper.snapshot_images_freq",
+                f"{self.snapshot_images_freq}",
+            ]
+
+        print_heading1("Running mapper")
+        exec_cmd(mapper_cmds)
+        self.cmds_logger.append(("mapper", mapper_cmds))
+
+    def _run_openmvs(self):
+        self.dense_path.mkdir(parents=True, exist_ok=True)
+
+        if self.split_model:
+            split_cmds = [
+                self.colmap_bin,
+                "model_splitter",
+                "--input_path",
+                (self.sparse_path / "0").as_posix(),
+                "--output_path",
+                self.dense_path.as_posix(),
+                "--split_type",
+                self.split_type,
+                "--split_params",
+                self.split_params,
+            ]
+            print_heading1("Running model splitter")
+            exec_cmd(split_cmds)
+            self.cmds_logger.append(("model_splitter", split_cmds))
+
+            for chunk in self.dense_path.glob("*/"):
+                (chunk / "mvs").mkdir(parents=True, exist_ok=True)
+                undistort_cmds = [
+                    self.colmap_bin,
+                    "image_undistorter",
+                    "--image_path",
+                    self.image_path_color_norm.as_posix()
+                    if self.normalize_color
+                    else self.image_path.as_posix(),
+                    "--input_path",
+                    chunk.as_posix(),
+                    "--output_path",
+                    (chunk / "mvs" / "undistortion").as_posix(),
+                ]
+                print_heading1(f"Run image undistortion for chunk {chunk.name}")
+                exec_cmd(undistort_cmds)
+                self.cmds_logger.append(
+                    (f"image_undistorter_{chunk.name}", undistort_cmds)
+                )
+
+        else:
+            # Do not split model.
+            (self.dense_path / "0" / "mvs").mkdir(parents=True, exist_ok=True)
+            undistort_cmds = [
+                self.colmap_bin,
+                "image_undistorter",
+                "--image_path",
+                self.image_path_color_norm.as_posix()
+                if self.normalize_color
+                else self.image_path.as_posix(),
+                "--input_path",
+                (self.sparse_path / "0").as_posix(),
+                "--output_path",
+                (self.dense_path / "0" / "mvs" / "undistortion").as_posix(),
+            ]
+            print_heading1("Running image undistortion for chunk 0")
+            exec_cmd(undistort_cmds)
+            self.cmds_logger.append(("image_undistorter_0", undistort_cmds))
+
+        chunks = list(self.dense_path.glob("*/"))
+        chunks = sorted(chunks)
+        chunk_ids = [int(chunk.name) for chunk in chunks]
+        mvs_paths = [chunk / "mvs" for chunk in chunks]
+
+        # Run InterfaceCOLMAP
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "InterfaceCOLMAP"),
+                "--input-file",
+                (mvs_paths[i] / "undistortion").as_posix(),
+                "--output-file",
+                (mvs_paths[i] / "scene.mvs").as_posix(),
+                "--working-folder",
+                (mvs_paths[i] / "undistortion").as_posix(),
+            ]
+            print_heading1(f"Running InterfaceCOLMAP for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"interface_colmap_{chunk_ids[i]}", cmds))
+
+        # Run DensifyPointCloud
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "DensifyPointCloud"),
+                "--input-file",
+                "scene.mvs",
+                "--output-file",
+                "dense.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
+                "--resolution-level",
+                f"{self.resolution_level}",
+                "--max-resolution",
+                f"{self.max_resolution}",
+                "--min-resolution",
+                f"{self.min_resolution}",
+            ]
+            print_heading1(f"Running DensifyPointcloud for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"densifypointcloud_{chunk_ids[i]}", cmds))
+
+        # Run ReconstructMesh
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "ReconstructMesh"),
+                "--input-file",
+                "dense.mvs",
+                "--output-file",
+                "mesh.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
+                # options to clean the mesh
+                "--decimate",
+                f"{self.decimate}",
+            ]
+            print_heading1(f"Running ReconstructMesh for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"reconstruct_mesh_{chunk_ids[i]}", cmds))
+
+        # Run RefineMesh
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "RefineMesh"),
+                "--input-file",
+                "mesh.mvs",
+                "--output-file",
+                "mesh.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
+                "--resolution-level",
+                f"{self.resolution_level}",
+                "--min-resolution",
+                f"{self.min_resolution}",
+                "--max-face-area",
+                f"{self.max_face_area}",
+            ]
+            print_heading1(f"Running RefineMesh for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"refine_mesh_{chunk_ids[i]}", cmds))
+
+        # Run TextureMesh
+        for i, chunk in enumerate(chunks):
+            cmds = [
+                os.path.join(self.openmvs_bin, "TextureMesh"),
+                "--input-file",
+                "mesh.mvs",
+                "--output-file",
+                f"mesh_texture_chunk_{chunk_ids[i]}.mvs",
+                "--working-folder",
+                mvs_paths[i].as_posix(),
+                "--cuda-device",
+                f"{self.gpu_index}",
+                "--resolution-level",
+                f"{self.resolution_level}",
+                "--min-resolution",
+                f"{self.min_resolution}",
+                "--export-type",
+                "obj",
+            ]
+            print_heading1(f"Running TextureMesh for chunk {chunk_ids[i]}")
+            exec_cmd(cmds)
+            self.cmds_logger.append((f"texture_mesh_{chunk_ids[i]}", cmds))
+
+        # Move all mesh to `dense_path`
+        for i, chunk in enumerate(chunks):
+            prefix = "mesh"
+            postfix = f"_chunk_{chunk_ids[i]}"
+            mesh_path = prefix + "_texture" + postfix + ".obj"
+            texture_path = prefix + "_texture" + postfix + "_material_0_map_Kd" + ".jpg"
+            material_path = prefix + "_texture" + postfix + ".mtl"
+            if (
+                not (mvs_paths[i] / mesh_path).exists()
+                or not (mvs_paths[i] / texture_path).exists()
+                or not (mvs_paths[i] / material_path).exists()
+            ):
+                continue
+            shutil.move(mvs_paths[i] / mesh_path, self.dense_path / mesh_path)
+            shutil.move(mvs_paths[i] / texture_path, self.dense_path / texture_path)
+            shutil.move(mvs_paths[i] / material_path, self.dense_path / material_path)
 
 
 def main():
     args = parse_args()
 
-    pipeline = ColmapOpenMVSPipeline(args)
-
+    pipeline = COLMAPOpenMVSPipeline(args)
     pipeline.launch()
 
 

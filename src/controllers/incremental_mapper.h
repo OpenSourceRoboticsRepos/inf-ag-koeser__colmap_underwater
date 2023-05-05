@@ -142,6 +142,9 @@ struct IncrementalMapperOptions {
   // T_c2p)
   std::string T_camera_to_prior = "";
 
+  // Use global pose prior weight in bundle adjustment.
+  bool ba_use_global_pose_prior_std = true;
+
   // Pose prior standard deviation when using pose prior constraint in bundle
   // adjustment. The standard deviation is specified as:
   //
@@ -154,6 +157,9 @@ struct IncrementalMapperOptions {
 
   // Whether to optimize T_camera_to_prior during bundle adjustment.
   bool ba_refine_camera_to_prior = false;
+
+  // Whether to refine all parameters after registering some number of images.
+  int ba_refine_all_after_num_images = -1;
 
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;

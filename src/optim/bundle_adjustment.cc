@@ -39,6 +39,7 @@
 
 #include "base/camera_models.h"
 #include "base/cost_functions.h"
+#include "base/covariance_transform.h"
 #include "base/projection.h"
 #include "util/misc.h"
 #include "util/threading.h"
@@ -420,21 +421,45 @@ void BundleAdjuster::AddImageToProblem(const image_t image_id,
                reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
     ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
                      &qvec_prior_w2c, &tvec_prior_w2c);
-
-    Eigen::Matrix3d rotation_cov = Eigen::Matrix3d::Identity();
-    Eigen::Matrix3d translation_cov = Eigen::Matrix3d::Identity();
-    rotation_cov(0, 0) = std::pow(options_.pose_prior_std[0], 2);
-    rotation_cov(1, 1) = std::pow(options_.pose_prior_std[1], 2);
-    rotation_cov(2, 2) = std::pow(options_.pose_prior_std[2], 2);
-    translation_cov(0, 0) = std::pow(options_.pose_prior_std[3], 2);
-    translation_cov(1, 1) = std::pow(options_.pose_prior_std[4], 2);
-    translation_cov(2, 2) = std::pow(options_.pose_prior_std[5], 2);
-
     Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
-    information.block<3, 3>(0, 0) = rotation_cov.inverse();
-    information.block<3, 3>(3, 3) = translation_cov.inverse();
-    const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
 
+    if (image.CovPosePrior().isZero() || options_.use_global_pose_prior_std) {
+      // Image does not have covariance for pose prior. Then create an
+      // information matrix from user input.
+      Eigen::Matrix3d cov_rot = Eigen::Matrix3d::Identity();
+      Eigen::Matrix3d cov_tvec = Eigen::Matrix3d::Identity();
+      cov_rot(0, 0) = std::pow(options_.pose_prior_std[0], 2);
+      cov_rot(1, 1) = std::pow(options_.pose_prior_std[1], 2);
+      cov_rot(2, 2) = std::pow(options_.pose_prior_std[2], 2);
+      cov_tvec(0, 0) = std::pow(options_.pose_prior_std[3], 2);
+      cov_tvec(1, 1) = std::pow(options_.pose_prior_std[4], 2);
+      cov_tvec(2, 2) = std::pow(options_.pose_prior_std[5], 2);
+      information.block<3, 3>(0, 0) = cov_rot.inverse();
+      information.block<3, 3>(3, 3) = cov_tvec.inverse();
+    } else {
+      const Eigen::Matrix7d& cov_prior_w2p = image.CovPosePrior();
+
+      if (options_.refine_camera_to_prior) {
+        // If refine camera to prior transformation, then covariance matrix is
+        // directly world2prior.
+        information = cov_prior_w2p.inverse().block<6, 6>(1, 1);
+      } else {
+        Eigen::Matrix7d cov_p2c = Eigen::Matrix7d::Identity();
+        cov_p2c *= 1e-20;
+
+        Eigen::Vector4d qvec_dst;
+        Eigen::Vector3d tvec_dst;
+        Eigen::Matrix7d cov_prior_w2c;
+        CovPoseTransform cov_tfrom;
+        cov_tfrom.Transform(image.QvecPrior(), image.TvecPrior(), cov_prior_w2p,
+                            qvec_p2c, tvec_p2c, cov_p2c, qvec_dst, tvec_dst,
+                            cov_prior_w2c);
+
+        information = cov_prior_w2c.inverse().block<6, 6>(1, 1);
+      }
+    }
+
+    const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
     ceres::CostFunction* cost_function = nullptr;
 
     if (options_.refine_camera_to_prior) {
