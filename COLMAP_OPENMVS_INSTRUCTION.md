@@ -130,7 +130,7 @@ COLMAP Sparse Reconstruction:
                         path to pose priors
   --T_camera_to_prior T_CAMERA_TO_PRIOR
                         Transform from camera to prior if using pose prior in reconstruction
-  --ba_use_global_pose_prior_std BA_USE_GLOBAL_POSE_PRIOR_STD
+  --not-use_global_pose_prior_std BA_USE_GLOBAL_POSE_PRIOR_STD
                         Wheter to use global pose prior weight in bundle adjustment
   --ba_pose_prior_std BA_POSE_PRIOR_STD
                         Pose prior standard deviation when using pose prior constraint in bundle adjustment. First 3 components: standard deviation of 3D rotation,

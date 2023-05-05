@@ -246,10 +246,10 @@ def parse_args():
         default="1, 0, 0, 0, 0, 0, 0",
     )
     group.add_argument(
-        "--ba_use_global_pose_prior_std",
+        "--not-use_global_pose_prior_std",
         help="Wheter to use global pose prior weight in bundle adjustment",
-        type=bool,
-        default=True,
+        action="store_true",
+        default=False,
     )
     group.add_argument(
         "--ba_pose_prior_std",
@@ -378,13 +378,13 @@ class COLMAPOpenMVSPipeline:
         self.use_pose_prior: bool = False if args.pose_prior_path == "" else True
         self.pose_prior_path: str = args.pose_prior_path
         self.T_c2p: str = args.T_camera_to_prior
-        self.ba_use_global_pose_prior_std: bool = args.ba_use_global_pose_prior_std
+        self.ba_use_global_pose_prior_std: bool = not args.not_use_global_pose_prior_std
         self.ba_pose_prior_std: str = args.ba_pose_prior_std
         self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
         self.refine_all_after: int = args.ba_refine_all_after_num_images
         self.write_snapshot: bool = args.write_snapshot
         self.snapshot_images_freq: int = args.snapshot_images_freq
-
+        print(self.ba_use_global_pose_prior_std)
         self.database_path: Path = self.output_path / "database.db"
         self.sparse_path: Path = self.exp_path / "sparse"
         if self.write_snapshot:
