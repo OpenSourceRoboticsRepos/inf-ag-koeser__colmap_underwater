@@ -384,7 +384,7 @@ class COLMAPOpenMVSPipeline:
         self.refine_all_after: int = args.ba_refine_all_after_num_images
         self.write_snapshot: bool = args.write_snapshot
         self.snapshot_images_freq: int = args.snapshot_images_freq
-        print(self.ba_use_global_pose_prior_std)
+        
         self.database_path: Path = self.output_path / "database.db"
         self.sparse_path: Path = self.exp_path / "sparse"
         if self.write_snapshot:
@@ -403,7 +403,7 @@ class COLMAPOpenMVSPipeline:
         self.dense_path: Path = self.exp_path / "dense"
 
     def launch(self):
-        self.output_path.mkdir(parents=True, exist_ok=True)
+        self.exp_path.mkdir(parents=True, exist_ok=True)
 
         if self.normalize_color and not self.skip_color_normalization:
             self._run_color_normalize()
