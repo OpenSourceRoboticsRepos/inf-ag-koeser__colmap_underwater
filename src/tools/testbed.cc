@@ -2,6 +2,8 @@
 
 #include <Eigen/Dense>
 
+#include "base/database_cache.h"
+#include "base/reconstruction.h"
 #include "base/covariance_transform.h"
 #include "base/pose.h"
 #include "util/math.h"
@@ -10,76 +12,6 @@
 using namespace colmap;
 
 int main(int argc, char* argv[]) {
-  if (false) {
-    // Eigen::Vector3d tvec_c2w(1000.0, 0, 0);
-    // Eigen::Matrix3d cov_tvec_c2w = Eigen::Matrix3d::Identity();
-    // Eigen::Vector4d qvec_c2w;
-    // Eigen::Matrix3d cov_qvec_c2w;
-
-    // cov_tvec_c2w(0, 0) = 1e-8;
-    // cov_tvec_c2w(1, 1) = 1e-8;
-    // cov_tvec_c2w(2, 2) = 1e-8;
-
-    // Eigen::Vector3d euler_c2w(DegToRad(0.0), DegToRad(0.0), DegToRad(0.0));
-    // Eigen::Matrix3d cov_euler_c2w = Eigen::Matrix3d::Identity();
-    // cov_euler_c2w(0, 0) = 1e-8;
-    // cov_euler_c2w(1, 1) = std::pow(DegToRad(5.0), 2);
-    // // cov_euler_c2w(2, 2) = std::pow(DegToRad(20.0), 2);
-    // cov_euler_c2w(2, 2) = 1e-8;
-
-    // CovEulerZYXToQuaternion cov_tform_euler2quat;
-    // cov_tform_euler2quat.Transform(euler_c2w, cov_euler_c2w, qvec_c2w,
-    //                                cov_qvec_c2w);
-
-    // std::cout << "qvec c2w: \n" << qvec_c2w.transpose() << std::endl;
-    // std::cout << "cov qvec c2w: \n" << cov_qvec_c2w << std::endl;
-    // std::cout << "tvec c2w: \n" << tvec_c2w.transpose() << std::endl;
-    // std::cout << "cov tvec c2w: \n" << cov_tvec_c2w << std::endl;
-
-    // std::cout << "======================================" << std::endl;
-    // std::cout << "Covariance transform inverse the pose " << std::endl;
-    // std::cout << "======================================" << std::endl;
-    // Eigen::Vector4d qvec_w2c_ref;
-    // Eigen::Vector3d tvec_w2c_ref;
-
-    // InvertPose(qvec_c2w, tvec_c2w, &qvec_w2c_ref, &tvec_w2c_ref);
-
-    // std::cout << "qvec w2c ref: \n" << qvec_w2c_ref.transpose() << std::endl;
-    // std::cout << "tvec w2c ref: \n" << tvec_w2c_ref.transpose() << std::endl;
-
-    // Eigen::Vector4d qvec_w2c;
-    // Eigen::Vector3d tvec_w2c;
-    // Eigen::Matrix3d cov_qvec_w2c;
-    // Eigen::Matrix3d cov_tvec_w2c;
-
-    // CovPoseInverse cov_tform_pose_inverse;
-    // cov_tform_pose_inverse.Transform(qvec_c2w, tvec_c2w, cov_qvec_c2w,
-    //                                  cov_tvec_c2w, qvec_w2c, tvec_w2c,
-    //                                  cov_qvec_w2c, cov_tvec_w2c);
-
-    // std::cout << "qvec w2c: \n" << qvec_w2c.transpose() << std::endl;
-    // std::cout << "cov qvec w2c: \n" << cov_qvec_w2c << std::endl;
-    // std::cout << "tvec w2c: \n" << tvec_w2c.transpose() << std::endl;
-    // std::cout << "cov tvec w2c: \n" << cov_tvec_w2c << std::endl;
-
-    // Eigen::Vector3d euler0(DegToRad(5.0), DegToRad(4.0), DegToRad(-4.0));
-    // Eigen::Vector3d delta_euler(DegToRad(0.7), DegToRad(0.), DegToRad(0.));
-
-    // Eigen::Vector3d res_euler = euler0 + delta_euler;
-
-    // Eigen::Matrix3d R0 =
-    //     EulerAnglesToRotationMatrix(euler0(0), euler0(1), euler0(2));
-    // Eigen::Matrix3d R_delta = EulerAnglesToRotationMatrix(
-    //     DegToRad(0.7), DegToRad(0.4), DegToRad(-0.6));
-
-    // Eigen::Matrix3d R_res = R_delta * R0;
-
-    // std::cout << "res euler: \n"
-    //           << EulerAnglesToRotationMatrix(res_euler(0), res_euler(1),
-    //                                          res_euler(2))
-    //           << std::endl;
-    // std::cout << "res R : \n" << R_res << std::endl;
-  }
 
   if (false) {
     Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
@@ -112,7 +44,7 @@ int main(int argc, char* argv[]) {
     std::cout << "Cov res: \n" << cov_res << std::endl;
   }
 
-  if (true) {
+  if (false) {
     PosePrior pose_prior_utils;
     Eigen::Vector4d qvec_w2p;
     Eigen::Vector3d tvec_w2p;
@@ -128,6 +60,56 @@ int main(int argc, char* argv[]) {
     std::cout << cov_w2p << std::endl;
     std::cout << "information:" << std::endl;
     std::cout << cov_w2p.inverse() << std::endl;
+  }
+
+  if(true){
+    const std::string chunk_path = "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/reconstruction_final/experiment_final_original_color/for_david_light_calib/chunk_33/sparse/";
+    const std::string database_path = "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/reconstruction_final/database.db";
+    const std::string output_path = "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/reconstruction_final/experiment_final_original_color/for_david_light_calib/chunk_33/sparse_with_more_images/";
+    const Eigen::Vector4d qvec_c2p(0.711987,-0.00218027,-0.00757204, 0.702149);
+    const Eigen::Vector3d tvec_c2p(0.347714, 0.0330715, -0.529309);
+
+    Eigen::Vector4d qvec_p2c;
+    Eigen::Vector3d tvec_p2c;
+
+    InvertPose(qvec_c2p, tvec_c2p, &qvec_p2c, &tvec_p2c);
+
+    Reconstruction recon;
+    recon.ReadText(chunk_path);   
+
+    Database database(database_path);
+
+    std::vector<Image> images = database.ReadAllImages();
+
+
+    std::cout << "Current reconstruction chunk: " << std::endl;
+    std::cout << "Number of registered images: " << recon.NumRegImages() << std::endl;
+
+    // Extra images I want to manually add:
+    std::vector<image_t> extra_image_ids = {27, 28, 29, 30, 31, 32, 33, 34, 35, 36};
+
+  
+    for(const auto image_id: extra_image_ids){
+      Image image = database.ReadImage(image_id);
+      std::cout << "Qvec prior: " << image.QvecPrior().transpose() << std::endl;
+      std::cout << "Tvec prior: " << image.TvecPrior().transpose() << std::endl;
+
+      const Eigen::Vector4d qvec_w2p = image.QvecPrior();
+      const Eigen::Vector3d tvec_w2p = image.TvecPrior();
+
+      Eigen::Vector4d qvec_w2c;
+      Eigen::Vector3d tvec_w2c;
+
+      ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_w2c, &tvec_w2c);
+      image.SetQvec(qvec_w2c);
+      image.SetTvec(tvec_w2c);
+
+      recon.AddImage(image);
+      recon.RegisterImage(image.ImageId());
+    }
+
+    recon.WriteText(output_path);
+
   }
   return true;
 }

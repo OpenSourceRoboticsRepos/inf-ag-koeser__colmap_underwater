@@ -436,7 +436,7 @@ class COLMAPOpenMVSPipeline:
 
     def _run_color_normalize(self):
         self.image_path_color_norm.mkdir(parents=True, exist_ok=True)
-        # create a list of images
+        # Create a list of images
         image_paths = get_recursive_file_list(self.image_path)
         image_paths = sorted(image_paths)
         _tmp_file = self.image_path / "_tmp_image.lst"

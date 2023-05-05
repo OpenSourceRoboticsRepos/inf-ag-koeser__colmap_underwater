@@ -6,6 +6,12 @@ import csv
 from datetime import datetime
 from tqdm import tqdm
 
+def get_recursive_file_list(path: Path):
+    lst = []
+    for p in path.rglob("*"):
+        if p.is_file():
+            lst.append(p)
+    return lst
 
 def parse_args():
     parser = argparse.ArgumentParser()
@@ -30,7 +36,6 @@ def parse_args():
         type=str,
         required=True,
     )
-    parser.add_argument("-e", "--ext", help="image extension", type=str, default=".jpg")
     args = parser.parse_args()
     return args
 
@@ -80,8 +85,9 @@ def main():
             ]
             csv_data.append(extracted_fields)
     
+    # Create a recursive file list 
     image_path = Path(args.image_path)
-    image_paths = image_path.rglob("*" + args.ext)
+    image_paths = get_recursive_file_list(image_path)
     image_paths = sorted(image_paths)
     pos = 0
     step = 100
