@@ -146,6 +146,8 @@ MapperBundleAdjustmentOptionsWidget::MapperBundleAdjustmentOptionsWidget(
   AddSpacer();
 
   AddSection("Use pose prior in Bundle Adjustment");
+  AddOptionBool(&options->mapper->ba_use_global_pose_prior_std,
+                "use_global_pose_prior_std");
   AddOptionText(&options->mapper->ba_pose_prior_std, "pose_prior_std");
   AddOptionBool(&options->mapper->ba_refine_camera_to_prior,
                 "refine_camera_to_prior");
