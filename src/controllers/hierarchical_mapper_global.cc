@@ -1,6 +1,7 @@
 #include "hierarchical_mapper_global.h"
 
 #include "base/scene_clustering.h"
+#include "optim/pose_graph_optimizer.h"
 #include "util/misc.h"
 
 namespace colmap {
@@ -125,29 +126,47 @@ void HierarchicalMapperGlobalController::Run() {
   }
   thread_pool.Wait();
 
-  // Create a reconstruction and register all images as their pose priors.
-  const size_t reconstruction_idx = reconstruction_manager_->Add();
-  Reconstruction& reconstruction =
-      reconstruction_manager_->Get(reconstruction_idx);
-
-  IncrementalMapper mapper(&database_cache_);
-  mapper.BeginReconstruction(&reconstruction);
-
-  // Set T_camera_to_prior if pose prior is used in reconstruction.
-  if (mapper_options_.use_pose_prior &&
-      !mapper_options_.T_camera_to_prior.empty()) {
-    const std::vector<double> params =
-        CSVToVector<double>(mapper_options_.T_camera_to_prior);
-    reconstruction.QvecCameraToPrior() =
-        Eigen::Vector4d(params[0], params[1], params[2], params[3])
-            .normalized();
-    reconstruction.TvecCameraToPrior() =
-        Eigen::Vector3d(params[4], params[5], params[6]);
+  // Extract all reconstruction from leaf clusters and just write out for debug
+  std::vector<Reconstruction*> reconstructions;
+  for (const auto& cluster : leaf_clusters) {
+    auto& reconstruction_manager = reconstruction_managers.at(cluster);
+    for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
+      reconstructions.push_back(&reconstruction_manager.Get(i));
+    }
   }
+
+  for (const auto& reconstruction : reconstructions) {
+    reconstruction_manager_->Add();
+    reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
+        *reconstruction;
+  }
+
+  // PrintHeading1("Estimate global pose graph");
+  // // Create a reconstruction and register all images as their pose priors.
+  // const size_t reconstruction_idx = reconstruction_manager_->Add();
+  // Reconstruction& reconstruction =
+  //     reconstruction_manager_->Get(reconstruction_idx);
+
+  // IncrementalMapper mapper(&database_cache_);
+  // mapper.BeginReconstruction(&reconstruction);
+
+  // // Set T_camera_to_prior if pose prior is used in reconstruction.
+  // if (mapper_options_.use_pose_prior &&
+  //     !mapper_options_.T_camera_to_prior.empty()) {
+  //   const std::vector<double> params =
+  //       CSVToVector<double>(mapper_options_.T_camera_to_prior);
+  //   reconstruction.QvecCameraToPrior() =
+  //       Eigen::Vector4d(params[0], params[1], params[2], params[3])
+  //           .normalized();
+  //   reconstruction.TvecCameraToPrior() =
+  //       Eigen::Vector3d(params[4], params[5], params[6]);
+  // }
 
   // We register all images available in the database. Even they are badly
   // reconstructed, they at least have constraint from the navigation data
-  InitializeReconstruction(reconstruction);
+  // InitializeReconstruction();
+
+  // Estimate global pose graph.
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();
@@ -160,10 +179,8 @@ bool HierarchicalMapperGlobalController::LoadDatabase() {
   Database database(options_.database_path);
   Timer timer;
   timer.Start();
-  const size_t kMinNumMatches = 15;
-  const bool kIgnoreWaterMarks = true;
-  database_cache_.Load(database, kMinNumMatches, kIgnoreWaterMarks,
-                       image_names);
+  database_cache_.Load(database, mapper_options_.min_num_matches,
+                       mapper_options_.ignore_watermarks, image_names);
   std::cout << std::endl;
   timer.PrintMinutes();
 
@@ -179,8 +196,8 @@ bool HierarchicalMapperGlobalController::LoadDatabase() {
   return true;
 }
 
-void HierarchicalMapperGlobalController::InitializeReconstruction(
-    Reconstruction& reconstruction) {
+void HierarchicalMapperGlobalController::InitializeReconstruction() {
+  Reconstruction& reconstruction = reconstruction_manager_->Get(0);
   for (const auto& image_el : reconstruction.Images()) {
     if (reconstruction.IsImageRegistered(image_el.first)) {
       continue;
@@ -197,5 +214,11 @@ void HierarchicalMapperGlobalController::InitializeReconstruction(
 
     reconstruction.RegisterImage(image_el.first);
   }
+}
+
+void HierarchicalMapperGlobalController::EstimateGlobalPoseGraph() {
+  Reconstruction& reconstruction = reconstruction_manager_->Get(0);
+
+  PoseGraphOptimizer pgo_optim(&reconstruction);
 }
 }  // namespace colmap

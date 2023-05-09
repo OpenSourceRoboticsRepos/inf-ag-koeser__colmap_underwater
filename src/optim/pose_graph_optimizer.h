@@ -29,6 +29,8 @@ class PoseGraphOptimizer {
                        const Eigen::Matrix6d& information,
                        ceres::LossFunction* loss_function);
 
+  bool Solve();
+
  protected:
   std::unique_ptr<ceres::Problem> problem_;
   ceres::Solver::Summary summary_;

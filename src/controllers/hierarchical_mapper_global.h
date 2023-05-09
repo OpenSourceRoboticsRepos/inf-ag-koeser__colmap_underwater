@@ -35,7 +35,8 @@ class HierarchicalMapperGlobalController : public Thread {
  private:
   void Run() override;
   bool LoadDatabase();
-  void InitializeReconstruction(Reconstruction& reconstruction);
+  void InitializeReconstruction();
+  void EstimateGlobalPoseGraph();
 
   const Options options_;
   const SceneClustering::Options clustering_options_;
