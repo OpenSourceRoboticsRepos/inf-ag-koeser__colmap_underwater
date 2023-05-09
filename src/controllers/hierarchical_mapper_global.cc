@@ -25,6 +25,10 @@ HierarchicalMapperGlobalController::HierarchicalMapperGlobalController(
 }
 
 void HierarchicalMapperGlobalController::Run() {
+  if (!LoadDatabase()) {
+    return;
+  }
+
   PrintHeading1("Partitioning the scene");
 
   //////////////////////////////////////////////////////////////////////////////
@@ -123,11 +127,60 @@ void HierarchicalMapperGlobalController::Run() {
 
   // Create a reconstruction and register all images as their pose priors.
   const size_t reconstruction_idx = reconstruction_manager_->Add();
-  Reconstruction& reconstgruction = reconstruction_manager_->Get(reconstruction_idx);
+  Reconstruction& reconstruction =
+      reconstruction_manager_->Get(reconstruction_idx);
 
+  IncrementalMapper mapper(&database_cache_);
+  mapper.BeginReconstruction(&reconstruction);
+
+  // Set T_camera_to_prior if pose prior is used in reconstruction.
+  if (mapper_options_.use_pose_prior &&
+      !mapper_options_.T_camera_to_prior.empty()) {
+    const std::vector<double> params =
+        CSVToVector<double>(mapper_options_.T_camera_to_prior);
+    reconstruction.QvecCameraToPrior() =
+        Eigen::Vector4d(params[0], params[1], params[2], params[3])
+            .normalized();
+    reconstruction.TvecCameraToPrior() =
+        Eigen::Vector3d(params[4], params[5], params[6]);
+  }
+
+  // We register all images available in the database. Even they are badly reconstructed, they at least have constraint from the navigation data
+  InitializeReconstruction(reconstruction);
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();
 }
+
+bool HierarchicalMapperGlobalController::LoadDatabase() {
+  PrintHeading1("Loading database");
+
+  std::unordered_set<std::string> image_names;
+  Database database(options_.database_path);
+  Timer timer;
+  timer.Start();
+  const size_t kMinNumMatches = 15;
+  const bool kIgnoreWaterMarks = true;
+  database_cache_.Load(database, kMinNumMatches, kIgnoreWaterMarks,
+                       image_names);
+  std::cout << std::endl;
+  timer.PrintMinutes();
+
+  std::cout << std::endl;
+
+  if (database_cache_.NumImages() == 0) {
+    std::cout << "WARNING: No images with matches found in the database."
+              << std::endl
+              << std::endl;
+    return false;
+  }
+
+  return true;
+}
+
+void HierarchicalMapperGlobalController::InitializeReconstruction(
+    Reconstruction& reconstruction) {
+
+    }
 
 }  // namespace colmap

@@ -4,6 +4,7 @@
 #include "base/scene_clustering.h"
 #include "controllers/hierarchical_mapper.h"
 #include "controllers/incremental_mapper.h"
+#include "sfm/incremental_mapper.h"
 #include "util/threading.h"
 
 namespace colmap {
@@ -33,11 +34,14 @@ class HierarchicalMapperGlobalController : public Thread {
 
  private:
   void Run() override;
+  bool LoadDatabase();
+  void InitializeReconstruction(Reconstruction& reconstruction);
 
   const Options options_;
   const SceneClustering::Options clustering_options_;
   const IncrementalMapperOptions mapper_options_;
   ReconstructionManager* reconstruction_manager_;
+  DatabaseCache database_cache_;
 };
 
 }  // namespace colmap
