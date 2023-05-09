@@ -145,7 +145,8 @@ void HierarchicalMapperGlobalController::Run() {
         Eigen::Vector3d(params[4], params[5], params[6]);
   }
 
-  // We register all images available in the database. Even they are badly reconstructed, they at least have constraint from the navigation data
+  // We register all images available in the database. Even they are badly
+  // reconstructed, they at least have constraint from the navigation data
   InitializeReconstruction(reconstruction);
 
   std::cout << std::endl;
@@ -180,7 +181,21 @@ bool HierarchicalMapperGlobalController::LoadDatabase() {
 
 void HierarchicalMapperGlobalController::InitializeReconstruction(
     Reconstruction& reconstruction) {
-
+  for (const auto& image_el : reconstruction.Images()) {
+    if (reconstruction.IsImageRegistered(image_el.first)) {
+      continue;
     }
+    Image& image = reconstruction.Image(image_el.first);
+    Eigen::Vector4d qvec_p2c, qvec_w2c;
+    Eigen::Vector3d tvec_p2c, tvec_w2c;
+    InvertPose(reconstruction.QvecCameraToPrior(),
+               reconstruction.TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+    ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                     &qvec_w2c, &tvec_w2c);
+    image.SetQvec(qvec_w2c);
+    image.SetTvec(tvec_w2c);
 
+    reconstruction.RegisterImage(image_el.first);
+  }
+}
 }  // namespace colmap
