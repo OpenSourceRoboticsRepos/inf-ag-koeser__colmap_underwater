@@ -36,7 +36,7 @@ class HierarchicalMapperGlobalController : public Thread {
   void Run() override;
   bool LoadDatabase();
   void InitializeReconstruction();
-  void EstimateGlobalPoseGraph();
+  void EstimateGlobalPoseGraph(const std::vector<Reconstruction*>& reconstructions);
 
   const Options options_;
   const SceneClustering::Options clustering_options_;

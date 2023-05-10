@@ -113,6 +113,16 @@ void HierarchicalMapperGlobalController::Run() {
               return cluster1->image_ids.size() > cluster2->image_ids.size();
             });
 
+  size_t cluster_id = 0;
+  for (const auto& cluster : leaf_clusters) {
+    std::cout << "cluster " << cluster_id << " ";
+    for (const auto image_id : cluster->image_ids) {
+      std::cout << image_id << " ";
+    }
+    std::cout << std::endl;
+    cluster_id++;
+  }
+
   // Start the reconstruction workers.
 
   std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
@@ -135,38 +145,45 @@ void HierarchicalMapperGlobalController::Run() {
     }
   }
 
-  for (const auto& reconstruction : reconstructions) {
-    reconstruction_manager_->Add();
-    reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
-        *reconstruction;
+  std::cout << "How many reconstructions? " << reconstructions.size() << std::endl;
+
+  for(const auto& recon: reconstructions){
+    std::cout << "Num image pairs: " << recon->ImagePairs().size() << std::endl;
   }
 
-  // PrintHeading1("Estimate global pose graph");
-  // // Create a reconstruction and register all images as their pose priors.
-  // const size_t reconstruction_idx = reconstruction_manager_->Add();
-  // Reconstruction& reconstruction =
-  //     reconstruction_manager_->Get(reconstruction_idx);
-
-  // IncrementalMapper mapper(&database_cache_);
-  // mapper.BeginReconstruction(&reconstruction);
-
-  // // Set T_camera_to_prior if pose prior is used in reconstruction.
-  // if (mapper_options_.use_pose_prior &&
-  //     !mapper_options_.T_camera_to_prior.empty()) {
-  //   const std::vector<double> params =
-  //       CSVToVector<double>(mapper_options_.T_camera_to_prior);
-  //   reconstruction.QvecCameraToPrior() =
-  //       Eigen::Vector4d(params[0], params[1], params[2], params[3])
-  //           .normalized();
-  //   reconstruction.TvecCameraToPrior() =
-  //       Eigen::Vector3d(params[4], params[5], params[6]);
+  // for (const auto& reconstruction : reconstructions) {
+  //   reconstruction_manager_->Add();
+  //   reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
+  //       *reconstruction;
   // }
+
+  PrintHeading1("Estimate global pose graph");
+  // Create a reconstruction and register all images as their pose priors.
+  const size_t reconstruction_idx = reconstruction_manager_->Add();
+  Reconstruction& reconstruction =
+      reconstruction_manager_->Get(reconstruction_idx);
+
+  IncrementalMapper mapper(&database_cache_);
+  mapper.BeginReconstruction(&reconstruction);
+
+  // Set T_camera_to_prior if pose prior is used in reconstruction.
+  if (mapper_options_.use_pose_prior &&
+      !mapper_options_.T_camera_to_prior.empty()) {
+    const std::vector<double> params =
+        CSVToVector<double>(mapper_options_.T_camera_to_prior);
+    reconstruction.QvecCameraToPrior() =
+        Eigen::Vector4d(params[0], params[1], params[2], params[3])
+            .normalized();
+    reconstruction.TvecCameraToPrior() =
+        Eigen::Vector3d(params[4], params[5], params[6]);
+  }
 
   // We register all images available in the database. Even they are badly
   // reconstructed, they at least have constraint from the navigation data
-  // InitializeReconstruction();
+  InitializeReconstruction();
 
-  // Estimate global pose graph.
+  // Build the global pose graph from reconstructed leaf clusters.
+  EstimateGlobalPoseGraph(reconstructions);
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();
@@ -216,9 +233,73 @@ void HierarchicalMapperGlobalController::InitializeReconstruction() {
   }
 }
 
-void HierarchicalMapperGlobalController::EstimateGlobalPoseGraph() {
+void HierarchicalMapperGlobalController::EstimateGlobalPoseGraph(
+    const std::vector<Reconstruction*>& reconstructions) {
   Reconstruction& reconstruction = reconstruction_manager_->Get(0);
 
   PoseGraphOptimizer pgo_optim(&reconstruction);
+
+  const int kMinNumCorrs = 15;
+
+  const Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
+
+  size_t num_rel = 0, num_abs = 0;
+
+  for (const auto& recon : reconstructions) {
+    const auto& image_pairs = recon->ImagePairs();
+    std::cout << "Number of pairs: "<< image_pairs.size() << std::endl;
+    for (const auto& image_pair : image_pairs) {
+      image_t image_id1;
+      image_t image_id2;
+      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+      std::cout << "image pair stats: " << image_pair.second.num_total_corrs << std::endl;
+
+      if (recon->IsImageRegistered(image_id1) &&
+          recon->IsImageRegistered(image_id2) &&
+          image_pair.second.num_tri_corrs > kMinNumCorrs) {
+        std::cout << "  => Added a relative pose constraint to pose graph, num "
+                     "tri coors: "
+                  << image_pair.second.num_tri_corrs << std::endl;
+        const Image& image1 = recon->Image(image_id1);
+        const Image& image2 = recon->Image(image_id2);
+        const Eigen::Vector4d& qvec1 = image1.Qvec();
+        const Eigen::Vector3d& tvec1 = image1.Tvec();
+        const Eigen::Vector4d& qvec2 = image2.Qvec();
+        const Eigen::Vector3d& tvec2 = image2.Tvec();
+
+        Eigen::Vector4d qvec12;
+        Eigen::Vector3d tvec12;
+        ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
+
+        pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
+                                  information, nullptr);
+        num_abs++;
+      }
+    }
+  }
+
+  const std::vector<image_t>& reg_image_ids = reconstruction.RegImageIds();
+
+  std::cout << "Num reg images: " << reg_image_ids.size() << std::endl;
+  Eigen::Vector4d qvec_p2c;
+  Eigen::Vector3d tvec_p2c;
+  InvertPose(reconstruction.QvecCameraToPrior(),
+             reconstruction.TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+
+  for (const image_t image_id : reg_image_ids) {
+    Image& image = reconstruction.Image(image_id);
+
+    Eigen::Vector4d qvec_measured;
+    Eigen::Vector3d tvec_measured;
+    ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                     &qvec_measured, &tvec_measured);
+    pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
+                              information, nullptr);
+    num_abs++;
+  }
+
+  std::cout << "  => Added " << num_rel << " relative pose constraints and "
+            << num_abs << " absolute pose constraints" << std::endl;
 }
 }  // namespace colmap

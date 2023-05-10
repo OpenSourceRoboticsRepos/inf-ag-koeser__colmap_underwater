@@ -727,6 +727,7 @@ int RunHierarchicalGlobalMapper(int argc, char** argv) {
   options.AddRequiredOption("image_path", &hierarchical_options.image_path);
   options.AddRequiredOption("output_path", &output_path);
   options.AddDefaultOption("num_workers", &hierarchical_options.num_workers);
+  options.AddDefaultOption("is_hierarchical", &clustering_options.is_hierarchical);
   options.AddDefaultOption("image_overlap", &clustering_options.image_overlap);
   options.AddDefaultOption("leaf_max_num_images",
                            &clustering_options.leaf_max_num_images);
@@ -737,7 +738,7 @@ int RunHierarchicalGlobalMapper(int argc, char** argv) {
     std::cerr << "ERROR: `output_path` is not a directory." << std::endl;
     return EXIT_FAILURE;
   }
-
+  std::cout << "leaf max num images: " << clustering_options.leaf_max_num_images << std::endl;
   ReconstructionManager reconstruction_manager;
 
   HierarchicalMapperGlobalController hierarchical_mapper(
