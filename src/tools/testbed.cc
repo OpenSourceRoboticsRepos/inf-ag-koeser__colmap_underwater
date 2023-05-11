@@ -2,17 +2,16 @@
 
 #include <Eigen/Dense>
 
-#include "base/database_cache.h"
-#include "base/reconstruction.h"
 #include "base/covariance_transform.h"
+#include "base/database_cache.h"
 #include "base/pose.h"
+#include "base/reconstruction.h"
 #include "util/math.h"
 #include "util/pose_prior_utils.h"
 
 using namespace colmap;
 
 int main(int argc, char* argv[]) {
-
   if (false) {
     Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
     Eigen::Vector3d tvec(0.0, 0.0, 0.0);
@@ -50,7 +49,9 @@ int main(int argc, char* argv[]) {
     Eigen::Vector3d tvec_w2p;
     Eigen::Matrix7d cov_w2p;
     pose_prior_utils.Read(
-        "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/csv_raw_subset/AL583_0078_GMR_CAM-78_20221027_131915.601.csv",
+        "/media/mshe/DATA1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/"
+        "dataset/new_auv_sets/Luise_258/reconstruction/csv_raw_subset/"
+        "AL583_0078_GMR_CAM-78_20221027_131915.601.csv",
         &qvec_w2p, &tvec_w2p, &cov_w2p);
 
     std::cout << "qvec w2p: " << qvec_w2p.transpose() << std::endl;
@@ -62,11 +63,20 @@ int main(int argc, char* argv[]) {
     std::cout << cov_w2p.inverse() << std::endl;
   }
 
-  if(true){
-    const std::string chunk_path = "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/reconstruction_final/experiment_final_original_color/for_david_light_calib/chunk_33/sparse/";
-    const std::string database_path = "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/reconstruction_final/database.db";
-    const std::string output_path = "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction/reconstruction_final/experiment_final_original_color/for_david_light_calib/chunk_33/sparse_with_more_images/";
-    const Eigen::Vector4d qvec_c2p(0.711987,-0.00218027,-0.00757204, 0.702149);
+  if (false) {
+    const std::string chunk_path =
+        "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/"
+        "reconstruction/reconstruction_final/experiment_final_original_color/"
+        "for_david_light_calib/chunk_33/sparse/";
+    const std::string database_path =
+        "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/"
+        "reconstruction/reconstruction_final/database.db";
+    const std::string output_path =
+        "/data2/mshe/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/"
+        "reconstruction/reconstruction_final/experiment_final_original_color/"
+        "for_david_light_calib/chunk_33/sparse_with_more_images/";
+    const Eigen::Vector4d qvec_c2p(0.711987, -0.00218027, -0.00757204,
+                                   0.702149);
     const Eigen::Vector3d tvec_c2p(0.347714, 0.0330715, -0.529309);
 
     Eigen::Vector4d qvec_p2c;
@@ -75,21 +85,21 @@ int main(int argc, char* argv[]) {
     InvertPose(qvec_c2p, tvec_c2p, &qvec_p2c, &tvec_p2c);
 
     Reconstruction recon;
-    recon.ReadText(chunk_path);   
+    recon.ReadText(chunk_path);
 
     Database database(database_path);
 
     std::vector<Image> images = database.ReadAllImages();
 
-
     std::cout << "Current reconstruction chunk: " << std::endl;
-    std::cout << "Number of registered images: " << recon.NumRegImages() << std::endl;
+    std::cout << "Number of registered images: " << recon.NumRegImages()
+              << std::endl;
 
     // Extra images I want to manually add:
-    std::vector<image_t> extra_image_ids = {27, 28, 29, 30, 31, 32, 33, 34, 35, 36};
+    std::vector<image_t> extra_image_ids = {27, 28, 29, 30, 31,
+                                            32, 33, 34, 35, 36};
 
-  
-    for(const auto image_id: extra_image_ids){
+    for (const auto image_id : extra_image_ids) {
       Image image = database.ReadImage(image_id);
       std::cout << "Qvec prior: " << image.QvecPrior().transpose() << std::endl;
       std::cout << "Tvec prior: " << image.TvecPrior().transpose() << std::endl;
@@ -100,7 +110,8 @@ int main(int argc, char* argv[]) {
       Eigen::Vector4d qvec_w2c;
       Eigen::Vector3d tvec_w2c;
 
-      ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_w2c, &tvec_w2c);
+      ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_w2c,
+                       &tvec_w2c);
       image.SetQvec(qvec_w2c);
       image.SetTvec(tvec_w2c);
 
@@ -109,7 +120,16 @@ int main(int argc, char* argv[]) {
     }
 
     recon.WriteText(output_path);
+  }
 
+  if (true) {
+    const std::string recon_path =
+        "/data/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/"
+        "new_auv_sets/Luise_258/reconstruction_subset/result/new_method/sparse/"
+        "2";
+
+    Reconstruction recon;
+    recon.Read(recon_path);
   }
   return true;
 }

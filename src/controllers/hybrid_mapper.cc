@@ -164,6 +164,31 @@ void PartitionReconstruction(Reconstruction* reconstruction) {
   thread_pool.Wait();
 }
 
+void ExtractImagePairStats(
+    std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
+        reconstruction_managers,
+    const IncrementalMapperOptions& mapper_options,
+    const std::string& database_path,
+    const std::unordered_map<image_t, std::string>& image_id_to_name) {
+  for (auto& cluster_elem : *reconstruction_managers) {
+    DatabaseCache database_cache;
+    Database database(database_path);
+    std::unordered_set<std::string> image_names;
+    for (const auto image_id : cluster_elem.first->image_ids) {
+      image_names.insert(image_id_to_name.at(image_id));
+    }
+
+    database_cache.Load(database, mapper_options.min_num_matches,
+                        mapper_options.ignore_watermarks, image_names);
+
+    for (size_t i = 0; i < cluster_elem.second.Size(); i++) {
+      Reconstruction& recon = cluster_elem.second.Get(i);
+      recon.Load(database_cache);
+      recon.SetUp(&database_cache.CorrespondenceGraph());
+    }
+  }
+}
+
 }  // namespace
 
 bool HybridMapperController::Options::Check() const {
@@ -210,6 +235,114 @@ void HybridMapperController::Run() {
   //////////////////////////////////////////////////////////////////////////////
   // Cluster scene
   //////////////////////////////////////////////////////////////////////////////
+
+  std::unordered_map<image_t, std::string> image_id_to_name;
+
+  Database database(database_path_);
+
+  std::cout << "Reading images..." << std::endl;
+  const auto images = database.ReadAllImages();
+  for (const auto& image : images) {
+    image_id_to_name.emplace(image.ImageId(), image.Name());
+  }
+
+  SceneClustering scene_clustering =
+      SceneClustering::Create(clustering_options_, database);
+
+  auto leaf_clusters = scene_clustering.GetLeafClusters();
+
+  size_t total_num_images = 0;
+  for (size_t i = 0; i < leaf_clusters.size(); ++i) {
+    total_num_images += leaf_clusters[i]->image_ids.size();
+    std::cout << StringPrintf("  Cluster %d with %d images", i + 1,
+                              leaf_clusters[i]->image_ids.size())
+              << std::endl;
+  }
+
+  std::cout << StringPrintf("Clusters have %d images", total_num_images)
+            << std::endl;
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Reconstruct clusters
+  //////////////////////////////////////////////////////////////////////////////
+
+  PrintHeading1("Reconstructing clusters");
+
+  // Determine the number of workers and threads per worker.
+  const int kMaxNumThreads = -1;
+  const int num_eff_threads = GetEffectiveNumThreads(kMaxNumThreads);
+  const int kDefaultNumWorkers = 8;
+  const int num_eff_workers =
+      options_.num_workers < 1
+          ? std::min(static_cast<int>(leaf_clusters.size()),
+                     std::min(kDefaultNumWorkers, num_eff_threads))
+          : options_.num_workers;
+  const int num_threads_per_worker =
+      std::max(1, num_eff_threads / num_eff_workers);
+
+  // Function to reconstruct one cluster using incremental mapping.
+  auto ReconstructCluster = [&, this](
+                                const SceneClustering::Cluster& cluster,
+                                ReconstructionManager* reconstruction_manager) {
+    if (cluster.image_ids.empty()) {
+      return;
+    }
+
+    IncrementalMapperOptions custom_options = mapper_options_;
+    // Allow multiple models in a cluster to be reconstructed.
+    custom_options.multiple_models = true;
+    custom_options.max_model_overlap = 3;
+    custom_options.init_num_trials = options_.init_num_trials;
+    if (custom_options.num_threads < 0) {
+      custom_options.num_threads = num_threads_per_worker;
+    }
+
+    for (const auto image_id : cluster.image_ids) {
+      custom_options.image_names.insert(image_id_to_name.at(image_id));
+    }
+
+    IncrementalMapperController mapper(&custom_options, image_path_,
+                                       database_path_, reconstruction_manager);
+    mapper.Start();
+    mapper.Wait();
+  };
+
+  // Start reconstructing the bigger clusters first for resource usage.
+  std::sort(leaf_clusters.begin(), leaf_clusters.end(),
+            [](const SceneClustering::Cluster* cluster1,
+               const SceneClustering::Cluster* cluster2) {
+              return cluster1->image_ids.size() > cluster2->image_ids.size();
+            });
+
+  // Start the reconstruction workers.
+
+  std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
+      reconstruction_managers;
+  reconstruction_managers.reserve(leaf_clusters.size());
+
+  ThreadPool thread_pool(num_eff_workers);
+  for (const auto& cluster : leaf_clusters) {
+    thread_pool.AddTask(ReconstructCluster, *cluster,
+                        &reconstruction_managers[cluster]);
+  }
+  thread_pool.Wait();
+
+  ExtractImagePairStats(&reconstruction_managers, mapper_options_,
+                        database_path_, image_id_to_name);
+
+  std::vector<Reconstruction*> reconstructions;
+  for (const auto& cluster : leaf_clusters) {
+    auto& reconstruction_manager = reconstruction_managers.at(cluster);
+    for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
+      reconstructions.push_back(&reconstruction_manager.Get(i));
+    }
+  }
+
+  for (const auto& reconstruction : reconstructions) {
+    reconstruction_manager_->Add();
+    reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
+        *reconstruction;
+  }
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();
