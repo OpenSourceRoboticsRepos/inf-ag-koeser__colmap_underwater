@@ -38,7 +38,7 @@
 #include "controllers/automatic_reconstruction.h"
 #include "controllers/bundle_adjustment.h"
 #include "controllers/hierarchical_mapper.h"
-#include "controllers/hierarchical_mapper_global.h"
+#include "controllers/hybrid_mapper.h"
 #include "exe/gui.h"
 #include "util/misc.h"
 #include "util/opengl_utils.h"
@@ -716,18 +716,17 @@ int RunRigBundleAdjuster(int argc, char** argv) {
   return EXIT_SUCCESS;
 }
 
-int RunHierarchicalGlobalMapper(int argc, char** argv) {
-  HierarchicalMapperGlobalController::Options hierarchical_options;
+int RunHybridMapper(int argc, char** argv) {
+  HybridMapperController::Options hybrid_options;
   SceneClustering::Options clustering_options;
   std::string output_path;
 
   OptionManager options;
-  options.AddRequiredOption("database_path",
-                            &hierarchical_options.database_path);
-  options.AddRequiredOption("image_path", &hierarchical_options.image_path);
+
+  options.AddDatabaseOptions();
+  options.AddImageOptions();
   options.AddRequiredOption("output_path", &output_path);
-  options.AddDefaultOption("num_workers", &hierarchical_options.num_workers);
-  options.AddDefaultOption("is_hierarchical", &clustering_options.is_hierarchical);
+  options.AddDefaultOption("num_workers", &hybrid_options.num_workers);
   options.AddDefaultOption("image_overlap", &clustering_options.image_overlap);
   options.AddDefaultOption("leaf_max_num_images",
                            &clustering_options.leaf_max_num_images);
@@ -738,14 +737,13 @@ int RunHierarchicalGlobalMapper(int argc, char** argv) {
     std::cerr << "ERROR: `output_path` is not a directory." << std::endl;
     return EXIT_FAILURE;
   }
-  std::cout << "leaf max num images: " << clustering_options.leaf_max_num_images << std::endl;
   ReconstructionManager reconstruction_manager;
 
-  HierarchicalMapperGlobalController hierarchical_mapper(
-      hierarchical_options, clustering_options, *options.mapper,
-      &reconstruction_manager);
-  hierarchical_mapper.Start();
-  hierarchical_mapper.Wait();
+  HybridMapperController hybrid_mapper(
+      hybrid_options, clustering_options, *options.mapper, *options.image_path,
+      *options.database_path, &reconstruction_manager);
+  hybrid_mapper.Start();
+  hybrid_mapper.Wait();
 
   if (reconstruction_manager.Size() == 0) {
     std::cerr << "ERROR: failed to create sparse model" << std::endl;

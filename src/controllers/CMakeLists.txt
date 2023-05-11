@@ -36,5 +36,5 @@ COLMAP_ADD_SOURCES(
     bundle_adjustment.h bundle_adjustment.cc
     hierarchical_mapper.h hierarchical_mapper.cc
     incremental_mapper.h incremental_mapper.cc
-    hierarchical_mapper_global.h hierarchical_mapper_global.cc
+    hybrid_mapper.h hybrid_mapper.cc
 )
