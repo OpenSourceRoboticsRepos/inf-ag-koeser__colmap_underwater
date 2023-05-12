@@ -8,9 +8,8 @@ namespace colmap {
 namespace {
 void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
                               IncrementalMapper* mapper,
+                              DatabaseCache* database_cache,
                               Reconstruction* reconstruction) {
-  mapper->BeginReconstruction(reconstruction);
-
   // Set T_camera_to_prior if pose prior is used in reconstruction.
   if (mapper_options.use_pose_prior &&
       !mapper_options.T_camera_to_prior.empty()) {
@@ -22,10 +21,8 @@ void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
     reconstruction->TvecCameraToPrior() =
         Eigen::Vector3d(params[4], params[5], params[6]);
   }
-  for (const auto& image_el : reconstruction->Images()) {
-    if (reconstruction->IsImageRegistered(image_el.first)) {
-      continue;
-    }
+  for (const auto& image_el : database_cache->Images()) {
+    reconstruction->AddImage(image_el.second);
     Image& image = reconstruction->Image(image_el.first);
     Eigen::Vector4d qvec_p2c, qvec_w2c;
     Eigen::Vector3d tvec_p2c, tvec_w2c;
@@ -38,26 +35,7 @@ void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
 
     reconstruction->RegisterImage(image_el.first);
   }
-
-  // const auto tri_options = mapper_options.Triangulation();
-
-  // const std::vector<image_t>& reg_image_ids = reconstruction->RegImageIds();
-
-  // PrintHeading2("Triangulating images");
-  // for (size_t i = 0; i < reg_image_ids.size(); i++) {
-  //   const image_t image_id = reg_image_ids[i];
-  //   mapper->TriangulateImage(tri_options, image_id);
-  // }
-  // // Re-triangulation
-  // CompleteAndMergeTracks(mapper_options, mapper);
-
-  // auto inc_mapper_options = mapper_options.Mapper();
-  // inc_mapper_options.filter_max_reproj_error *= 100000.0;
-
-  // const size_t num_filtered_observations =
-  //     mapper->FilterPoints(inc_mapper_options);
-  // std::cout << "  => Filtered observations: " << num_filtered_observations
-  //           << std::endl;
+  mapper->BeginReconstruction(reconstruction);
 }
 
 std::vector<std::pair<Eigen::Vector3d, Eigen::Vector3d>>
@@ -189,6 +167,156 @@ void ExtractImagePairStats(
   }
 }
 
+void EstimateGlobalPoseGraph(
+    const std::vector<Reconstruction*>& reconstructions,
+    Reconstruction* global_recon) {
+  PoseGraphOptimizer pgo_optim(global_recon);
+
+  const int kMinNumCorrs = 15;
+
+  const Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
+
+  size_t num_rel = 0, num_abs = 0;
+
+  for (const auto& recon : reconstructions) {
+    const auto& image_pairs = recon->ImagePairs();
+    std::cout << "Number of pairs: " << image_pairs.size() << std::endl;
+    for (const auto& image_pair : image_pairs) {
+      image_t image_id1;
+      image_t image_id2;
+      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+      std::cout << "image pair stats: " << image_pair.second.num_total_corrs
+                << std::endl;
+
+      if (recon->IsImageRegistered(image_id1) &&
+          recon->IsImageRegistered(image_id2) &&
+          image_pair.second.num_tri_corrs > kMinNumCorrs) {
+        std::cout << "  => Added a relative pose constraint to pose graph, num "
+                     "tri coors: "
+                  << image_pair.second.num_tri_corrs << std::endl;
+
+        const Image& image1 = recon->Image(image_id1);
+        const Image& image2 = recon->Image(image_id2);
+        const Eigen::Vector4d& qvec1 = image1.Qvec();
+        const Eigen::Vector3d& tvec1 = image1.Tvec();
+        const Eigen::Vector4d& qvec2 = image2.Qvec();
+        const Eigen::Vector3d& tvec2 = image2.Tvec();
+
+        Eigen::Vector4d qvec12;
+        Eigen::Vector3d tvec12;
+        ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
+
+        pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
+                                  information, nullptr);
+        num_rel++;
+      }
+    }
+  }
+
+  const std::vector<image_t>& reg_image_ids = global_recon->RegImageIds();
+
+  std::cout << "Num reg images: " << reg_image_ids.size() << std::endl;
+  Eigen::Vector4d qvec_p2c;
+  Eigen::Vector3d tvec_p2c;
+  InvertPose(global_recon->QvecCameraToPrior(),
+             global_recon->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+
+  for (const image_t image_id : reg_image_ids) {
+    Image& image = global_recon->Image(image_id);
+
+    Eigen::Vector4d qvec_measured;
+    Eigen::Vector3d tvec_measured;
+    ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                     &qvec_measured, &tvec_measured);
+    pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
+                              information, nullptr);
+    num_abs++;
+  }
+
+  std::cout << "  => Added " << num_rel << " relative pose constraints and "
+            << num_abs << " absolute pose constraints" << std::endl;
+
+  pgo_optim.Solve();
+}
+
+void Triangulate(const IncrementalMapperOptions& mapper_options,
+                 IncrementalMapper* mapper) {
+  const auto tri_options = mapper_options.Triangulation();
+
+  const std::vector<image_t>& reg_image_ids =
+      mapper->GetReconstruction().RegImageIds();
+  PrintHeading2("Triangulating images");
+  for (size_t i = 0; i < reg_image_ids.size(); i++) {
+    const image_t image_id = reg_image_ids[i];
+    mapper->TriangulateImage(tri_options, image_id);
+  }
+  // Re-triangulation
+  CompleteAndMergeTracks(mapper_options, mapper);
+}
+
+void AdjustGlobalBundle(const IncrementalMapperOptions& options,
+                        IncrementalMapper* mapper) {
+  BundleAdjustmentOptions custom_ba_options = options.GlobalBundleAdjustment();
+
+  const size_t num_reg_images = mapper->GetReconstruction().NumRegImages();
+
+  // Use stricter convergence criteria for first registered images.
+  const size_t kMinNumRegImagesForFastBA = 10;
+  if (num_reg_images < kMinNumRegImagesForFastBA) {
+    custom_ba_options.solver_options.function_tolerance /= 10;
+    custom_ba_options.solver_options.gradient_tolerance /= 10;
+    custom_ba_options.solver_options.parameter_tolerance /= 10;
+    custom_ba_options.solver_options.max_num_iterations *= 2;
+    custom_ba_options.solver_options.max_linear_solver_iterations = 200;
+  }
+
+  if (options.ba_refine_all_after_num_images > 0 &&
+      num_reg_images >
+          static_cast<size_t>(options.ba_refine_all_after_num_images)) {
+    custom_ba_options.refine_focal_length = true;
+    custom_ba_options.refine_principal_point = true;
+    custom_ba_options.refine_extra_params = true;
+    custom_ba_options.refine_camera_to_prior = true;
+  }
+
+  const size_t kMinNumRegImagesForCam2PriorRefine = 200;
+  if (num_reg_images < kMinNumRegImagesForCam2PriorRefine) {
+    custom_ba_options.refine_camera_to_prior = false;
+  }
+
+  PrintHeading1("Global bundle adjustment");
+  mapper->AdjustGlobalBundle(options.Mapper(), custom_ba_options);
+}
+
+void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
+                               IncrementalMapper* mapper) {
+  PrintHeading1("Retriangulation");
+  CompleteAndMergeTracks(options, mapper);
+  std::cout << "  => Retriangulated observations: "
+            << mapper->Retriangulate(options.Triangulation()) << std::endl;
+
+  for (int i = 0; i < options.ba_global_max_refinements; ++i) {
+    const size_t num_observations =
+        mapper->GetReconstruction().ComputeNumObservations();
+    size_t num_changed_observations = 0;
+    AdjustGlobalBundle(options, mapper);
+    num_changed_observations += CompleteAndMergeTracks(options, mapper);
+    num_changed_observations += FilterPoints(options, mapper);
+    const double changed =
+        num_observations == 0
+            ? 0
+            : static_cast<double>(num_changed_observations) / num_observations;
+    std::cout << StringPrintf("  => Changed observations: %.6f", changed)
+              << std::endl;
+    if (changed < options.ba_global_max_refinement_change) {
+      break;
+    }
+  }
+
+  FilterImages(options, mapper);
+}
+
 }  // namespace
 
 bool HybridMapperController::Options::Check() const {
@@ -218,7 +346,7 @@ void HybridMapperController::Run() {
   }
 
   // Initialize a global reconstruction by the pose priors and triangulate a
-  // coarse scene
+  // coarse scene.
   PrintHeading1("Initialize global reconstruction");
 
   // Create a global reconstruction and register all images as their pose
@@ -228,7 +356,8 @@ void HybridMapperController::Run() {
       reconstruction_manager_->Get(reconstruction_idx);
 
   IncrementalMapper mapper(&database_cache_);
-  InitializeReconstruction(mapper_options_, &mapper, &global_recon);
+  InitializeReconstruction(mapper_options_, &mapper, &database_cache_,
+                           &global_recon);
 
   PrintHeading1("Partitioning the scene");
 
@@ -338,11 +467,34 @@ void HybridMapperController::Run() {
     }
   }
 
-  for (const auto& reconstruction : reconstructions) {
-    reconstruction_manager_->Add();
-    reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
-        *reconstruction;
+  // for (const auto& reconstruction : reconstructions) {
+  //   reconstruction_manager_->Add();
+  //   reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
+  //       *reconstruction;
+  // }
+
+  ////////////////////////////////////////////////////////////////////////////
+  // Estimate global pose graph
+  ////////////////////////////////////////////////////////////////////////////
+  PrintHeading1("Estimating global pose graph");
+
+  EstimateGlobalPoseGraph(reconstructions, &global_recon);
+
+  Triangulate(mapper_options_, &mapper);
+
+  //////////////////////////////////////////////////////////////////////////////
+  // Bundle adjustment
+  //////////////////////////////////////////////////////////////////////////////
+
+  IterativeGlobalRefinement(mapper_options_, &mapper);
+
+  PrintHeading1("Extracting colors");
+  if (mapper_options_.extract_colors) {
+    global_recon.ExtractColorsForAllImages(image_path_);
   }
+
+  const bool kDiscardReconstruction = false;
+  mapper.EndReconstruction(kDiscardReconstruction);
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();
@@ -372,76 +524,4 @@ bool HybridMapperController::LoadDatabase() {
   return true;
 }
 
-// void HybridMapperController::EstimateGlobalPoseGraph(
-//     const std::vector<Reconstruction*>& reconstructions) {
-//   Reconstruction& reconstruction = reconstruction_manager_->Get(0);
-
-//   PoseGraphOptimizer pgo_optim(&reconstruction);
-
-//   const int kMinNumCorrs = 15;
-
-//   const Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
-
-//   size_t num_rel = 0, num_abs = 0;
-
-//   for (const auto& recon : reconstructions) {
-//     const auto& image_pairs = recon->ImagePairs();
-//     std::cout << "Number of pairs: " << image_pairs.size() << std::endl;
-//     for (const auto& image_pair : image_pairs) {
-//       image_t image_id1;
-//       image_t image_id2;
-//       Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-
-//       std::cout << "image pair stats: " << image_pair.second.num_total_corrs
-//                 << std::endl;
-
-//       if (recon->IsImageRegistered(image_id1) &&
-//           recon->IsImageRegistered(image_id2) &&
-//           image_pair.second.num_tri_corrs > kMinNumCorrs) {
-//         std::cout << "  => Added a relative pose constraint to pose graph,
-//         num "
-//                      "tri coors: "
-//                   << image_pair.second.num_tri_corrs << std::endl;
-//         const Image& image1 = recon->Image(image_id1);
-//         const Image& image2 = recon->Image(image_id2);
-//         const Eigen::Vector4d& qvec1 = image1.Qvec();
-//         const Eigen::Vector3d& tvec1 = image1.Tvec();
-//         const Eigen::Vector4d& qvec2 = image2.Qvec();
-//         const Eigen::Vector3d& tvec2 = image2.Tvec();
-
-//         Eigen::Vector4d qvec12;
-//         Eigen::Vector3d tvec12;
-//         ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
-
-//         pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
-//                                   information, nullptr);
-//         num_abs++;
-//       }
-//     }
-//   }
-
-//   const std::vector<image_t>& reg_image_ids = reconstruction.RegImageIds();
-
-//   std::cout << "Num reg images: " << reg_image_ids.size() << std::endl;
-//   Eigen::Vector4d qvec_p2c;
-//   Eigen::Vector3d tvec_p2c;
-//   InvertPose(reconstruction.QvecCameraToPrior(),
-//              reconstruction.TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
-
-//   for (const image_t image_id : reg_image_ids) {
-//     Image& image = reconstruction.Image(image_id);
-
-//     Eigen::Vector4d qvec_measured;
-//     Eigen::Vector3d tvec_measured;
-//     ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c,
-//     tvec_p2c,
-//                      &qvec_measured, &tvec_measured);
-//     pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
-//                               information, nullptr);
-//     num_abs++;
-//   }
-
-//   std::cout << "  => Added " << num_rel << " relative pose constraints and "
-//             << num_abs << " absolute pose constraints" << std::endl;
-// }
 }  // namespace colmap

@@ -11,7 +11,7 @@ namespace colmap {
 class HybridMapperController : public Thread {
  public:
   struct Options {
-      // The maximum number of trials to initialize a cluster.
+    // The maximum number of trials to initialize a cluster.
     int init_num_trials = 10;
 
     // The number of workers used to reconstruct clusters in parallel.

@@ -213,6 +213,24 @@ def parse_args():
         default=False,
     )
     group.add_argument(
+        "--hybrid_mapper",
+        help="whether to use hybrid mapper for sparse reconstruction. (Hybrid mapper is a combination of global mapper and incremental mapper)",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
+        "--leaf_max_num_images",
+        help="the maximum number of images in a leaf note cluster. This option is only for hybrid mapper",
+        type=int,
+        default=200,
+    )
+    group.add_argument(
+        "--image_overlap",
+        help="the number of overlapping images between child clusters. This option is only for hybrid mapper",
+        type=int,
+        default=40
+    )
+    group.add_argument(
         "--ba_local_num_images",
         help="the number of images to optimize in local bundle adjustment",
         type=int,
@@ -370,6 +388,10 @@ class COLMAPOpenMVSPipeline:
         self.camera_params: str = args.camera_params
         self.use_domain_size_pooling: bool = args.use_domain_size_pooling
         self.fix_intrin: bool = args.fix_intrin
+        self.hybrid_mapper: bool = args.hybrid_mapper
+        self.leaf_max_num_images: int = args.leaf_max_num_images
+        self.image_overlap: int = args.image_overlap
+
         self.ba_local_num_images: int = args.ba_local_num_images
         self.ba_local_max_num_iterations: int = args.ba_local_max_num_iterations
         self.ba_local_max_refinements: int = args.ba_local_max_refinements
@@ -575,11 +597,11 @@ class COLMAPOpenMVSPipeline:
 
         # Run mapper
         self.sparse_path.mkdir(parents=True, exist_ok=True)
-        if self.write_snapshot:
+        if self.write_snapshot and not self.hybrid_mapper:
             self.snapshot_path.mkdir(parents=True, exist_ok=True)
         mapper_cmds = [
             self.colmap_bin,
-            "mapper",
+            "hybrid_mapper" if self.hybrid_mapper else "mapper",
             "--database_path",
             self.database_path.as_posix(),
             "--image_path",
@@ -601,6 +623,13 @@ class COLMAPOpenMVSPipeline:
             "--Mapper.ba_global_max_num_iterations",
             f"{self.ba_global_max_num_iterations}",
         ]
+        if self.hybrid_mapper:
+            mapper_cmds += [
+                "--leaf_max_num_images",
+                f"{self.leaf_max_num_images}",
+                "--image_overlap",
+                f"{self.image_overlap}"
+            ]
         if self.fix_intrin:
             mapper_cmds += [
                 "--Mapper.ba_refine_focal_length",
@@ -625,7 +654,7 @@ class COLMAPOpenMVSPipeline:
             if self.refine_T_c2p:
                 mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
 
-        if self.write_snapshot:
+        if self.write_snapshot and not self.hybrid_mapper:
             mapper_cmds += [
                 "--Mapper.snapshot_path",
                 self.snapshot_path.as_posix(),
