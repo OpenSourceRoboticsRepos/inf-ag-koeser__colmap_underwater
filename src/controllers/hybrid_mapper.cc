@@ -148,19 +148,19 @@ void ExtractImagePairStats(
     const IncrementalMapperOptions& mapper_options,
     const std::string& database_path,
     const std::unordered_map<image_t, std::string>& image_id_to_name) {
-  for (auto& cluster_elem : *reconstruction_managers) {
+  for (auto& cluster_el : *reconstruction_managers) {
     DatabaseCache database_cache;
     Database database(database_path);
     std::unordered_set<std::string> image_names;
-    for (const auto image_id : cluster_elem.first->image_ids) {
+    for (const auto image_id : cluster_el.first->image_ids) {
       image_names.insert(image_id_to_name.at(image_id));
     }
 
     database_cache.Load(database, mapper_options.min_num_matches,
                         mapper_options.ignore_watermarks, image_names);
 
-    for (size_t i = 0; i < cluster_elem.second.Size(); i++) {
-      Reconstruction& recon = cluster_elem.second.Get(i);
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      Reconstruction& recon = cluster_el.second.Get(i);
       recon.Load(database_cache);
       recon.SetUp(&database_cache.CorrespondenceGraph());
     }
@@ -179,9 +179,9 @@ void EstimateGlobalPoseGraph(
 
   size_t num_rel = 0, num_abs = 0;
 
-  for (auto& cluster_elem : *reconstruction_managers) {
-    for (size_t i = 0; i < cluster_elem.second.Size(); i++) {
-      const Reconstruction& recon = cluster_elem.second.Get(i);
+  for (auto& cluster_el : *reconstruction_managers) {
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      const Reconstruction& recon = cluster_el.second.Get(i);
 
       const auto& image_pairs = recon.ImagePairs();
       std::cout << "Number of pairs: " << image_pairs.size() << std::endl;
@@ -249,10 +249,63 @@ void EstimateGlobalPoseGraph(
 void CorrectAndRefine3DPoints(
     std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
         reconstruction_managers,
-    const Reconstruction& global_recon) {
+    const Reconstruction& global_recon,
+    const IncrementalMapperOptions& mapper_options) {
   // For each sub-reconstruction in the cluster, reset the registered image
   // poses as the global reconstruction optimized by global pose graph.
-  
+  for (auto& cluster_el : *reconstruction_managers) {
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      Reconstruction& recon = cluster_el.second.Get(i);
+
+      std::unordered_set<point3D_t> corrected_point3D_ids;
+
+      const std::vector<image_t>& reg_image_ids = recon.RegImageIds();
+      for (const image_t image_id : reg_image_ids) {
+        if (!global_recon.IsImageRegistered(image_id)) {
+          continue;
+        }
+        Image& image = recon.Image(image_id);
+        const Eigen::Vector4d qvec_old = image.Qvec();
+        const Eigen::Vector3d tvec_old = image.Tvec();
+        image.SetQvec(global_recon.Image(image_id).Qvec());
+        image.SetTvec(global_recon.Image(image_id).Tvec());
+
+        // Pose movement.
+        Eigen::Vector4d qvec_rel;
+        Eigen::Vector3d tvec_rel;
+        ComputeRelativePose(qvec_old, tvec_old, image.Qvec(), image.Tvec(),
+                            &qvec_rel, &tvec_rel);
+
+        // Correct for 3D points that are observed by this camera
+        for (const Point2D& point2D : image.Points2D()) {
+          if (point2D.HasPoint3D() &&
+              corrected_point3D_ids.count(point2D.Point3DId()) == 0) {
+            Point3D& point3D = recon.Point3D(point2D.Point3DId());
+            point3D.XYZ() = QuaternionRotatePoint(qvec_rel, point3D.XYZ());
+            point3D.XYZ() += tvec_rel;
+            corrected_point3D_ids.insert(point2D.Point3DId());
+          }
+        }
+      }
+      std::cout << "  => Refine corrected 3D points" << std::endl;
+      // Refine all 3D points of this sub-reconstruction.
+      auto ba_options = mapper_options.GlobalBundleAdjustment();
+      ba_options.refine_focal_length = false;
+      ba_options.refine_principal_point = false;
+      ba_options.refine_extra_params = false;
+      ba_options.refine_extrinsics = false;
+
+      // Configure bundle adjustment to adjust only 3D points.
+      BundleAdjustmentConfig ba_config;
+      for (const image_t image_id : reg_image_ids) {
+        ba_config.AddImage(image_id);
+      }
+
+      recon.FilterObservationsWithNegativeDepth();
+      BundleAdjuster bundle_adjuster(ba_options, ba_config);
+      CHECK(bundle_adjuster.Solve(&recon));
+    }
+  }
 }
 
 void Triangulate(const IncrementalMapperOptions& mapper_options,
