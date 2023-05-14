@@ -168,7 +168,8 @@ void ExtractImagePairStats(
 }
 
 void EstimateGlobalPoseGraph(
-    const std::vector<Reconstruction*>& reconstructions,
+    std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
+        reconstruction_managers,
     Reconstruction* global_recon) {
   PoseGraphOptimizer pgo_optim(global_recon);
 
@@ -178,38 +179,43 @@ void EstimateGlobalPoseGraph(
 
   size_t num_rel = 0, num_abs = 0;
 
-  for (const auto& recon : reconstructions) {
-    const auto& image_pairs = recon->ImagePairs();
-    std::cout << "Number of pairs: " << image_pairs.size() << std::endl;
-    for (const auto& image_pair : image_pairs) {
-      image_t image_id1;
-      image_t image_id2;
-      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+  for (auto& cluster_elem : *reconstruction_managers) {
+    for (size_t i = 0; i < cluster_elem.second.Size(); i++) {
+      const Reconstruction& recon = cluster_elem.second.Get(i);
 
-      std::cout << "image pair stats: " << image_pair.second.num_total_corrs
-                << std::endl;
+      const auto& image_pairs = recon.ImagePairs();
+      std::cout << "Number of pairs: " << image_pairs.size() << std::endl;
+      for (const auto& image_pair : image_pairs) {
+        image_t image_id1;
+        image_t image_id2;
+        Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
 
-      if (recon->IsImageRegistered(image_id1) &&
-          recon->IsImageRegistered(image_id2) &&
-          image_pair.second.num_tri_corrs > kMinNumCorrs) {
-        std::cout << "  => Added a relative pose constraint to pose graph, num "
-                     "tri coors: "
-                  << image_pair.second.num_tri_corrs << std::endl;
+        std::cout << "image pair stats: " << image_pair.second.num_total_corrs
+                  << std::endl;
 
-        const Image& image1 = recon->Image(image_id1);
-        const Image& image2 = recon->Image(image_id2);
-        const Eigen::Vector4d& qvec1 = image1.Qvec();
-        const Eigen::Vector3d& tvec1 = image1.Tvec();
-        const Eigen::Vector4d& qvec2 = image2.Qvec();
-        const Eigen::Vector3d& tvec2 = image2.Tvec();
+        if (recon.IsImageRegistered(image_id1) &&
+            recon.IsImageRegistered(image_id2) &&
+            image_pair.second.num_tri_corrs > kMinNumCorrs) {
+          std::cout
+              << "  => Added a relative pose constraint to pose graph, num "
+                 "tri coors: "
+              << image_pair.second.num_tri_corrs << std::endl;
 
-        Eigen::Vector4d qvec12;
-        Eigen::Vector3d tvec12;
-        ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
+          const Image& image1 = recon.Image(image_id1);
+          const Image& image2 = recon.Image(image_id2);
+          const Eigen::Vector4d& qvec1 = image1.Qvec();
+          const Eigen::Vector3d& tvec1 = image1.Tvec();
+          const Eigen::Vector4d& qvec2 = image2.Qvec();
+          const Eigen::Vector3d& tvec2 = image2.Tvec();
 
-        pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
-                                  information, nullptr);
-        num_rel++;
+          Eigen::Vector4d qvec12;
+          Eigen::Vector3d tvec12;
+          ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
+
+          pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
+                                    information, nullptr);
+          num_rel++;
+        }
       }
     }
   }
@@ -238,6 +244,15 @@ void EstimateGlobalPoseGraph(
             << num_abs << " absolute pose constraints" << std::endl;
 
   pgo_optim.Solve();
+}
+
+void CorrectAndRefine3DPoints(
+    std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
+        reconstruction_managers,
+    const Reconstruction& global_recon) {
+  // For each sub-reconstruction in the cluster, reset the registered image
+  // poses as the global reconstruction optimized by global pose graph.
+  
 }
 
 void Triangulate(const IncrementalMapperOptions& mapper_options,
@@ -449,23 +464,23 @@ void HybridMapperController::Run() {
       reconstruction_managers;
   reconstruction_managers.reserve(leaf_clusters.size());
 
-  ThreadPool thread_pool(num_eff_workers);
-  for (const auto& cluster : leaf_clusters) {
-    thread_pool.AddTask(ReconstructCluster, *cluster,
-                        &reconstruction_managers[cluster]);
-  }
-  thread_pool.Wait();
+  // ThreadPool thread_pool(num_eff_workers);
+  // for (const auto& cluster : leaf_clusters) {
+  //   thread_pool.AddTask(ReconstructCluster, *cluster,
+  //                       &reconstruction_managers[cluster]);
+  // }
+  // thread_pool.Wait();
 
-  ExtractImagePairStats(&reconstruction_managers, mapper_options_,
-                        database_path_, image_id_to_name);
+  // ExtractImagePairStats(&reconstruction_managers, mapper_options_,
+  //                       database_path_, image_id_to_name);
 
   std::vector<Reconstruction*> reconstructions;
-  for (const auto& cluster : leaf_clusters) {
-    auto& reconstruction_manager = reconstruction_managers.at(cluster);
-    for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
-      reconstructions.push_back(&reconstruction_manager.Get(i));
-    }
-  }
+  // for (const auto& cluster : leaf_clusters) {
+  //   auto& reconstruction_manager = reconstruction_managers.at(cluster);
+  //   for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
+  //     reconstructions.push_back(&reconstruction_manager.Get(i));
+  //   }
+  // }
 
   // for (const auto& reconstruction : reconstructions) {
   //   reconstruction_manager_->Add();
@@ -478,7 +493,7 @@ void HybridMapperController::Run() {
   ////////////////////////////////////////////////////////////////////////////
   PrintHeading1("Estimating global pose graph");
 
-  EstimateGlobalPoseGraph(reconstructions, &global_recon);
+  EstimateGlobalPoseGraph(&reconstruction_managers, &global_recon);
 
   Triangulate(mapper_options_, &mapper);
 
