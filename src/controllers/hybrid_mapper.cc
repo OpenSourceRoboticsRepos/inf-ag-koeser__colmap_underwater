@@ -196,17 +196,18 @@ void EstimateGlobalPoseGraph(
         if (recon.IsImageRegistered(image_id1) &&
             recon.IsImageRegistered(image_id2) &&
             image_pair.second.num_tri_corrs > kMinNumCorrs) {
-          std::cout
-              << "  => Added a relative pose constraint to pose graph, num "
-                 "tri coors: "
-              << image_pair.second.num_tri_corrs << std::endl;
-
           const Image& image1 = recon.Image(image_id1);
           const Image& image2 = recon.Image(image_id2);
           const Eigen::Vector4d& qvec1 = image1.Qvec();
           const Eigen::Vector3d& tvec1 = image1.Tvec();
           const Eigen::Vector4d& qvec2 = image2.Qvec();
           const Eigen::Vector3d& tvec2 = image2.Tvec();
+
+          std::cout << "  => Added a relative pose constraint: "
+                    << image1.ImageId() << " -- " << image2.ImageId()
+                    << " , num "
+                       "tri coors: "
+                    << image_pair.second.num_tri_corrs << std::endl;
 
           Eigen::Vector4d qvec12;
           Eigen::Vector3d tvec12;
@@ -323,6 +324,61 @@ void Triangulate(const IncrementalMapperOptions& mapper_options,
   CompleteAndMergeTracks(mapper_options, mapper);
 }
 
+void MergeClusters(
+    const SceneClustering::Cluster& cluster,
+    std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
+        reconstruction_managers) {
+  // Extract all reconstructions from all child clusters.
+  std::vector<Reconstruction*> reconstructions;
+  for (const auto& child_cluster : cluster.child_clusters) {
+    if (!child_cluster.child_clusters.empty()) {
+      MergeClusters(child_cluster, reconstruction_managers);
+    }
+
+    auto& reconstruction_manager = reconstruction_managers->at(&child_cluster);
+    for (size_t i = 0; i < reconstruction_manager.Size(); ++i) {
+      reconstructions.push_back(&reconstruction_manager.Get(i));
+    }
+  }
+
+  // Try to merge all child cluster reconstruction.
+  while (reconstructions.size() > 1) {
+    bool merge_success = false;
+    for (size_t i = 0; i < reconstructions.size(); ++i) {
+      for (size_t j = 0; j < i; ++j) {
+        const double kMaxReprojError = 8.0;
+        if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError,
+                                      false)) {
+          reconstructions.erase(reconstructions.begin() + j);
+          merge_success = true;
+          break;
+        }
+      }
+
+      if (merge_success) {
+        break;
+      }
+    }
+
+    if (!merge_success) {
+      break;
+    }
+  }
+
+  // Insert a new reconstruction manager for merged cluster.
+  auto& reconstruction_manager = (*reconstruction_managers)[&cluster];
+  for (const auto& reconstruction : reconstructions) {
+    reconstruction_manager.Add();
+    reconstruction_manager.Get(reconstruction_manager.Size() - 1) =
+        *reconstruction;
+  }
+
+  // Delete all merged child cluster reconstruction managers.
+  for (const auto& child_cluster : cluster.child_clusters) {
+    reconstruction_managers->erase(&child_cluster);
+  }
+}
+
 void AdjustGlobalBundle(const IncrementalMapperOptions& options,
                         IncrementalMapper* mapper) {
   BundleAdjustmentOptions custom_ba_options = options.GlobalBundleAdjustment();
@@ -417,11 +473,9 @@ void HybridMapperController::Run() {
   // coarse scene.
   PrintHeading1("Initialize global reconstruction");
 
-  // Create a global reconstruction and register all images as their pose
-  // priors.
-  const size_t reconstruction_idx = reconstruction_manager_->Add();
-  Reconstruction& global_recon =
-      reconstruction_manager_->Get(reconstruction_idx);
+  // Create a temporary global reconstruction and register all images as their
+  // pose priors.
+  Reconstruction global_recon;
 
   IncrementalMapper mapper(&database_cache_);
   InitializeReconstruction(mapper_options_, &mapper, &database_cache_,
@@ -517,52 +571,62 @@ void HybridMapperController::Run() {
       reconstruction_managers;
   reconstruction_managers.reserve(leaf_clusters.size());
 
-  // ThreadPool thread_pool(num_eff_workers);
-  // for (const auto& cluster : leaf_clusters) {
-  //   thread_pool.AddTask(ReconstructCluster, *cluster,
-  //                       &reconstruction_managers[cluster]);
-  // }
-  // thread_pool.Wait();
+  ThreadPool thread_pool(num_eff_workers);
+  for (const auto& cluster : leaf_clusters) {
+    thread_pool.AddTask(ReconstructCluster, *cluster,
+                        &reconstruction_managers[cluster]);
+  }
+  thread_pool.Wait();
 
-  // ExtractImagePairStats(&reconstruction_managers, mapper_options_,
-  //                       database_path_, image_id_to_name);
-
-  std::vector<Reconstruction*> reconstructions;
-  // for (const auto& cluster : leaf_clusters) {
-  //   auto& reconstruction_manager = reconstruction_managers.at(cluster);
-  //   for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
-  //     reconstructions.push_back(&reconstruction_manager.Get(i));
-  //   }
-  // }
-
-  // for (const auto& reconstruction : reconstructions) {
-  //   reconstruction_manager_->Add();
-  //   reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
-  //       *reconstruction;
-  // }
+  ExtractImagePairStats(&reconstruction_managers, mapper_options_,
+                        database_path_, image_id_to_name);
 
   ////////////////////////////////////////////////////////////////////////////
   // Estimate global pose graph
   ////////////////////////////////////////////////////////////////////////////
-  PrintHeading1("Estimating global pose graph");
+  // PrintHeading1("Estimating global pose graph");
 
-  EstimateGlobalPoseGraph(&reconstruction_managers, &global_recon);
+  // EstimateGlobalPoseGraph(&reconstruction_managers, &global_recon);
 
-  Triangulate(mapper_options_, &mapper);
+  /// Debug: This is to write out each sub-reconstruction from the clusters.
+  // for (const auto& cluster : leaf_clusters) {
+  //   auto& reconstruction_manager = reconstruction_managers.at(cluster);
+  //   for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
+  //     reconstruction_manager_->Add();
+  //     reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
+  //         reconstruction_manager.Get(i);
+  //   }
+  // }
+  // // Add the global reconstruction to the manager.
+  // reconstruction_manager_->Add();
+  // reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
+  //     global_recon;
+
+  // PrintHeading1("Correct and refine 3D points");
+  // CorrectAndRefine3DPoints(&reconstruction_managers, global_recon,
+  //                          mapper_options_);
+
+  PrintHeading1("Merging clusters");
+  MergeClusters(*scene_clustering.GetRootCluster(), &reconstruction_managers);
+
+  // CHECK_EQ(reconstruction_managers.size(), 1);
+  // *reconstruction_manager_ =
+  // std::move(reconstruction_managers.begin()->second);
 
   //////////////////////////////////////////////////////////////////////////////
   // Bundle adjustment
   //////////////////////////////////////////////////////////////////////////////
 
-  IterativeGlobalRefinement(mapper_options_, &mapper);
+  // Now, delete the global recon
+  // const bool kDiscardReconstruction = true;
+  // mapper.EndReconstruction(kDiscardReconstruction);
 
-  PrintHeading1("Extracting colors");
-  if (mapper_options_.extract_colors) {
-    global_recon.ExtractColorsForAllImages(image_path_);
-  }
+  // IterativeGlobalRefinement(mapper_options_, &mapper);
 
-  const bool kDiscardReconstruction = false;
-  mapper.EndReconstruction(kDiscardReconstruction);
+  // PrintHeading1("Extracting colors");
+  // if (mapper_options_.extract_colors) {
+  //   global_recon.ExtractColorsForAllImages(image_path_);
+  // }
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();

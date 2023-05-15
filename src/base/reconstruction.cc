@@ -2133,7 +2133,6 @@ void Reconstruction::SetObservationAsTriangulated(
   const Point2D& point2D = image.Point2D(point2D_idx);
   const std::vector<CorrespondenceGraph::Correspondence>& corrs =
       correspondence_graph_->FindCorrespondences(image_id, point2D_idx);
-
   CHECK(image.IsRegistered());
   CHECK(point2D.HasPoint3D());
 
