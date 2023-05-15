@@ -145,11 +145,15 @@ void PartitionReconstruction(Reconstruction* reconstruction) {
 void ExtractImagePairStats(
     std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
         reconstruction_managers,
+    std::unordered_map<const SceneClustering::Cluster*, DatabaseCache>*
+        cluster_datbase_cache,
     const IncrementalMapperOptions& mapper_options,
     const std::string& database_path,
     const std::unordered_map<image_t, std::string>& image_id_to_name) {
   for (auto& cluster_el : *reconstruction_managers) {
-    DatabaseCache database_cache;
+    cluster_datbase_cache->insert(
+        std::make_pair(cluster_el.first, DatabaseCache()));
+    DatabaseCache& database_cache = (*cluster_datbase_cache)[cluster_el.first];
     Database database(database_path);
     std::unordered_set<std::string> image_names;
     for (const auto image_id : cluster_el.first->image_ids) {
@@ -570,6 +574,9 @@ void HybridMapperController::Run() {
   std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
       reconstruction_managers;
   reconstruction_managers.reserve(leaf_clusters.size());
+  std::unordered_map<const SceneClustering::Cluster*, DatabaseCache>
+      cluster_database_cache;
+  cluster_database_cache.reserve(leaf_clusters.size());
 
   ThreadPool thread_pool(num_eff_workers);
   for (const auto& cluster : leaf_clusters) {
@@ -578,8 +585,8 @@ void HybridMapperController::Run() {
   }
   thread_pool.Wait();
 
-  ExtractImagePairStats(&reconstruction_managers, mapper_options_,
-                        database_path_, image_id_to_name);
+  ExtractImagePairStats(&reconstruction_managers, &cluster_database_cache,
+                        mapper_options_, database_path_, image_id_to_name);
 
   ////////////////////////////////////////////////////////////////////////////
   // Estimate global pose graph
