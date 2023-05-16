@@ -258,6 +258,7 @@ void MergeClusters(
     }
 
     if (!merge_success) {
+      std::cout << "!!!merging failed!!!" << std::endl;
       break;
     }
   }
