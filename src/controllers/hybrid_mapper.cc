@@ -7,7 +7,6 @@
 namespace colmap {
 namespace {
 void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
-                              IncrementalMapper* mapper,
                               DatabaseCache* database_cache,
                               Reconstruction* reconstruction) {
   // Set T_camera_to_prior if pose prior is used in reconstruction.
@@ -35,7 +34,6 @@ void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
 
     reconstruction->RegisterImage(image_el.first);
   }
-  mapper->BeginReconstruction(reconstruction);
 }
 
 std::vector<std::pair<Eigen::Vector3d, Eigen::Vector3d>>
@@ -145,28 +143,37 @@ void PartitionReconstruction(Reconstruction* reconstruction) {
 void ExtractImagePairStats(
     std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
         reconstruction_managers,
-    std::unordered_map<const SceneClustering::Cluster*, DatabaseCache>*
-        cluster_datbase_cache,
+    std::unordered_map<const SceneClustering::Cluster*,
+                       std::vector<std::unordered_map<
+                           image_pair_t, Reconstruction::ImagePairStat>>>&
+        image_pair_stats,
     const IncrementalMapperOptions& mapper_options,
     const std::string& database_path,
     const std::unordered_map<image_t, std::string>& image_id_to_name) {
   for (auto& cluster_el : *reconstruction_managers) {
-    cluster_datbase_cache->insert(
-        std::make_pair(cluster_el.first, DatabaseCache()));
-    DatabaseCache& database_cache = (*cluster_datbase_cache)[cluster_el.first];
-    Database database(database_path);
-    std::unordered_set<std::string> image_names;
-    for (const auto image_id : cluster_el.first->image_ids) {
-      image_names.insert(image_id_to_name.at(image_id));
-    }
+    if (cluster_el.second.Size() > 0) {
+      DatabaseCache database_cache;
+      Database database(database_path);
+      std::unordered_set<std::string> image_names;
+      image_pair_stats.insert(std::make_pair(
+          cluster_el.first,
+          std::vector<std::unordered_map<image_pair_t,
+                                         Reconstruction::ImagePairStat>>()));
+      for (const auto image_id : cluster_el.first->image_ids) {
+        image_names.insert(image_id_to_name.at(image_id));
+      }
 
-    database_cache.Load(database, mapper_options.min_num_matches,
-                        mapper_options.ignore_watermarks, image_names);
+      database_cache.Load(database, mapper_options.min_num_matches,
+                          mapper_options.ignore_watermarks, image_names);
 
-    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
-      Reconstruction& recon = cluster_el.second.Get(i);
-      recon.Load(database_cache);
-      recon.SetUp(&database_cache.CorrespondenceGraph());
+      for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+        Reconstruction& recon = cluster_el.second.Get(i);
+        recon.Load(database_cache);
+        recon.SetUp(&database_cache.CorrespondenceGraph());
+        const auto& image_pairs = recon.ImagePairs();
+        image_pair_stats[cluster_el.first].push_back(image_pairs);
+        recon.TearDown();
+      }
     }
   }
 }
@@ -174,12 +181,16 @@ void ExtractImagePairStats(
 void EstimateGlobalPoseGraph(
     std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
         reconstruction_managers,
+    std::unordered_map<const SceneClustering::Cluster*,
+                       std::vector<std::unordered_map<
+                           image_pair_t, Reconstruction::ImagePairStat>>>*
+        image_pair_stats,
     Reconstruction* global_recon) {
   PoseGraphOptimizer pgo_optim(global_recon);
 
   const int kMinNumCorrs = 15;
 
-  const Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
+  Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
 
   size_t num_rel = 0, num_abs = 0;
 
@@ -187,31 +198,25 @@ void EstimateGlobalPoseGraph(
     for (size_t i = 0; i < cluster_el.second.Size(); i++) {
       const Reconstruction& recon = cluster_el.second.Get(i);
 
-      const auto& image_pairs = recon.ImagePairs();
-      std::cout << "Number of pairs: " << image_pairs.size() << std::endl;
+      std::unordered_set<image_t> reg_image_ids(recon.RegImageIds().begin(),
+                                                recon.RegImageIds().end());
+
+      const auto& image_pairs = (*image_pair_stats)[cluster_el.first][i];
+
       for (const auto& image_pair : image_pairs) {
         image_t image_id1;
         image_t image_id2;
         Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
 
-        std::cout << "image pair stats: " << image_pair.second.num_total_corrs
-                  << std::endl;
-
-        if (recon.IsImageRegistered(image_id1) &&
-            recon.IsImageRegistered(image_id2) &&
-            image_pair.second.num_tri_corrs > kMinNumCorrs) {
+        if (image_pair.second.num_tri_corrs > kMinNumCorrs &&
+            reg_image_ids.count(image_id1) > 0 &&
+            reg_image_ids.count(image_id2) > 0) {
           const Image& image1 = recon.Image(image_id1);
           const Image& image2 = recon.Image(image_id2);
           const Eigen::Vector4d& qvec1 = image1.Qvec();
           const Eigen::Vector3d& tvec1 = image1.Tvec();
           const Eigen::Vector4d& qvec2 = image2.Qvec();
           const Eigen::Vector3d& tvec2 = image2.Tvec();
-
-          std::cout << "  => Added a relative pose constraint: "
-                    << image1.ImageId() << " -- " << image2.ImageId()
-                    << " , num "
-                       "tri coors: "
-                    << image_pair.second.num_tri_corrs << std::endl;
 
           Eigen::Vector4d qvec12;
           Eigen::Vector3d tvec12;
@@ -226,12 +231,14 @@ void EstimateGlobalPoseGraph(
   }
 
   const std::vector<image_t>& reg_image_ids = global_recon->RegImageIds();
-
-  std::cout << "Num reg images: " << reg_image_ids.size() << std::endl;
   Eigen::Vector4d qvec_p2c;
   Eigen::Vector3d tvec_p2c;
   InvertPose(global_recon->QvecCameraToPrior(),
              global_recon->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+
+  // I tend to be careful when adding absolute pose constraints into pose graph.
+  // using 1e-4 to keep them a low weight.
+  information *= 1e-4;
 
   for (const image_t image_id : reg_image_ids) {
     Image& image = global_recon->Image(image_id);
@@ -246,7 +253,8 @@ void EstimateGlobalPoseGraph(
   }
 
   std::cout << "  => Added " << num_rel << " relative pose constraints and "
-            << num_abs << " absolute pose constraints" << std::endl;
+            << num_abs << " absolute pose constraints into pose graph"
+            << std::endl;
 
   pgo_optim.Solve();
 }
@@ -275,19 +283,23 @@ void CorrectAndRefine3DPoints(
         image.SetQvec(global_recon.Image(image_id).Qvec());
         image.SetTvec(global_recon.Image(image_id).Tvec());
 
-        // Pose movement.
-        Eigen::Vector4d qvec_rel;
-        Eigen::Vector3d tvec_rel;
-        ComputeRelativePose(qvec_old, tvec_old, image.Qvec(), image.Tvec(),
-                            &qvec_rel, &tvec_rel);
+        Eigen::Vector4d qvec_new2world;
+        Eigen::Vector3d tvec_new2world;
+        InvertPose(image.Qvec(), image.Tvec(), &qvec_new2world,
+                   &tvec_new2world);
 
         // Correct for 3D points that are observed by this camera
         for (const Point2D& point2D : image.Points2D()) {
           if (point2D.HasPoint3D() &&
               corrected_point3D_ids.count(point2D.Point3DId()) == 0) {
             Point3D& point3D = recon.Point3D(point2D.Point3DId());
-            point3D.XYZ() = QuaternionRotatePoint(qvec_rel, point3D.XYZ());
-            point3D.XYZ() += tvec_rel;
+            Eigen::Vector3d xyz_local =
+                QuaternionRotatePoint(qvec_old, point3D.XYZ());
+            xyz_local += tvec_old;
+            Eigen::Vector3d xyz_new =
+                QuaternionRotatePoint(qvec_new2world, xyz_local);
+            xyz_new += tvec_new2world;
+            point3D.XYZ() = xyz_new;
             corrected_point3D_ids.insert(point2D.Point3DId());
           }
         }
@@ -481,9 +493,7 @@ void HybridMapperController::Run() {
   // pose priors.
   Reconstruction global_recon;
 
-  IncrementalMapper mapper(&database_cache_);
-  InitializeReconstruction(mapper_options_, &mapper, &database_cache_,
-                           &global_recon);
+  InitializeReconstruction(mapper_options_, &database_cache_, &global_recon);
 
   PrintHeading1("Partitioning the scene");
 
@@ -574,9 +584,6 @@ void HybridMapperController::Run() {
   std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
       reconstruction_managers;
   reconstruction_managers.reserve(leaf_clusters.size());
-  std::unordered_map<const SceneClustering::Cluster*, DatabaseCache>
-      cluster_database_cache;
-  cluster_database_cache.reserve(leaf_clusters.size());
 
   ThreadPool thread_pool(num_eff_workers);
   for (const auto& cluster : leaf_clusters) {
@@ -585,17 +592,23 @@ void HybridMapperController::Run() {
   }
   thread_pool.Wait();
 
-  ExtractImagePairStats(&reconstruction_managers, &cluster_database_cache,
+  std::unordered_map<const SceneClustering::Cluster*,
+                     std::vector<std::unordered_map<
+                         image_pair_t, Reconstruction::ImagePairStat>>>
+      image_pair_stats;
+
+  ExtractImagePairStats(&reconstruction_managers, image_pair_stats,
                         mapper_options_, database_path_, image_id_to_name);
 
   ////////////////////////////////////////////////////////////////////////////
   // Estimate global pose graph
   ////////////////////////////////////////////////////////////////////////////
-  // PrintHeading1("Estimating global pose graph");
+  PrintHeading1("Estimating global pose graph");
 
-  // EstimateGlobalPoseGraph(&reconstruction_managers, &global_recon);
+  EstimateGlobalPoseGraph(&reconstruction_managers, &image_pair_stats,
+                          &global_recon);
 
-  /// Debug: This is to write out each sub-reconstruction from the clusters.
+  /// Debug: This is to write out each sub-reconstruction from the clustewrs.
   // for (const auto& cluster : leaf_clusters) {
   //   auto& reconstruction_manager = reconstruction_managers.at(cluster);
   //   for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
@@ -609,31 +622,36 @@ void HybridMapperController::Run() {
   // reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
   //     global_recon;
 
-  // PrintHeading1("Correct and refine 3D points");
-  // CorrectAndRefine3DPoints(&reconstruction_managers, global_recon,
-  //                          mapper_options_);
+  PrintHeading1("Correct and refine 3D points");
+  CorrectAndRefine3DPoints(&reconstruction_managers, global_recon,
+                           mapper_options_);
 
   PrintHeading1("Merging clusters");
   MergeClusters(*scene_clustering.GetRootCluster(), &reconstruction_managers);
 
-  // CHECK_EQ(reconstruction_managers.size(), 1);
-  // *reconstruction_manager_ =
-  // std::move(reconstruction_managers.begin()->second);
+  CHECK_EQ(reconstruction_managers.size(), 1);
+  *reconstruction_manager_ = std::move(reconstruction_managers.begin()->second);
+
+  // Now, delete the global recon and swtich to the final global recon
+  global_recon.TearDown();
 
   //////////////////////////////////////////////////////////////////////////////
   // Bundle adjustment
   //////////////////////////////////////////////////////////////////////////////
 
-  // Now, delete the global recon
-  // const bool kDiscardReconstruction = true;
-  // mapper.EndReconstruction(kDiscardReconstruction);
+  PrintHeading1("Final global bundle adjustment");
 
-  // IterativeGlobalRefinement(mapper_options_, &mapper);
+  Reconstruction& final_global_recon =
+      reconstruction_manager_->Get(reconstruction_manager_->Size() - 1);
+  IncrementalMapper mapper(&database_cache_);
+  mapper.BeginReconstruction(&final_global_recon);
 
-  // PrintHeading1("Extracting colors");
-  // if (mapper_options_.extract_colors) {
-  //   global_recon.ExtractColorsForAllImages(image_path_);
-  // }
+  IterativeGlobalRefinement(mapper_options_, &mapper);
+
+  if (mapper_options_.extract_colors) {
+    PrintHeading1("Extracting color");
+    final_global_recon.ExtractColorsForAllImages(image_path_);
+  }
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();
