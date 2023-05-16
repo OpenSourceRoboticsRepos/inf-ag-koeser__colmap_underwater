@@ -36,110 +36,6 @@ void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
   }
 }
 
-std::vector<std::pair<Eigen::Vector3d, Eigen::Vector3d>>
-ComputeEqualPartsBounds(const Reconstruction& reconstruction,
-                        const Eigen::Vector3i& split) {
-  std::vector<std::pair<Eigen::Vector3d, Eigen::Vector3d>> bounds;
-  const auto bbox = reconstruction.ComputeBoundingBox();
-  const Eigen::Vector3d extent = bbox.second - bbox.first;
-  const Eigen::Vector3d offset(extent(0) / split(0), extent(1) / split(1),
-                               extent(2) / split(2));
-
-  for (int k = 0; k < split(2); ++k) {
-    for (int j = 0; j < split(1); ++j) {
-      for (int i = 0; i < split(0); ++i) {
-        Eigen::Vector3d min_bound(bbox.first(0) + i * offset(0),
-                                  bbox.first(1) + j * offset(1),
-                                  bbox.first(2) + k * offset(2));
-        bounds.emplace_back(min_bound, min_bound + offset);
-      }
-    }
-  }
-
-  return bounds;
-}
-
-// Parition reconstruction into sub-models based on the current reconstruction
-// code adapted from model.cc.
-void PartitionReconstruction(Reconstruction* reconstruction) {
-  const std::string output_path =
-      "/data1/mshe/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/"
-      "new_auv_sets/Luise_258/reconstruction_subset/result/new_method/sparse/"
-      "partitions/";
-  std::vector<Reconstruction> tile_recons;
-  std::string split_params = "1, 2, 1";
-  int min_reg_images = 10;
-  int min_num_points = 100;
-  double overlap_ratio = 0.0;
-  double min_area_ratio = 0.0;
-
-  auto parts = CSVToVector<int>(split_params);
-  Eigen::Vector3i split(1, 1, 1);
-  for (size_t i = 0; i < parts.size(); ++i) {
-    split(i) = parts[i];
-    if (split(i) < 1) {
-      std::cerr << "ERROR: Cannot split in less than 1 parts for dim " << i
-                << std::endl;
-      return;
-    }
-  }
-  std::vector<std::pair<Eigen::Vector3d, Eigen::Vector3d>> exact_bounds;
-  exact_bounds = ComputeEqualPartsBounds(*reconstruction, split);
-
-  std::vector<std::pair<Eigen::Vector3d, Eigen::Vector3d>> bounds;
-  for (const auto& bbox : exact_bounds) {
-    const Eigen::Vector3d padding =
-        (overlap_ratio * (bbox.second - bbox.first));
-    bounds.emplace_back(bbox.first - padding, bbox.second + padding);
-  }
-  const size_t num_parts = bounds.size();
-  std::cout << StringPrintf(" => Splitting to %d parts", num_parts)
-            << std::endl;
-
-  auto SplitReconstruction = [&](const int idx) {
-    Reconstruction tile_recon = reconstruction->Crop(bounds[idx]);
-    // calculate area covered by model as proportion of box area
-    auto bbox_extent = bounds[idx].second - bounds[idx].first;
-    auto model_bbox = tile_recon.ComputeBoundingBox();
-    auto model_extent = model_bbox.second - model_bbox.first;
-    double area_ratio =
-        (model_extent(0) * model_extent(1)) / (bbox_extent(0) * bbox_extent(1));
-    int tile_num_points = tile_recon.NumPoints3D();
-
-    std::string name = std::to_string(idx);
-    const bool include_tile =
-        area_ratio >= min_area_ratio &&       //
-        tile_num_points >= min_num_points &&  //
-        tile_recon.NumRegImages() >= static_cast<size_t>(min_reg_images);
-
-    if (include_tile) {
-      std::cout << StringPrintf(
-                       "Parition reconstruction %s with %d images, %d points, "
-                       "and %.2f%% area coverage",
-                       name.c_str(), tile_recon.NumRegImages(), tile_num_points,
-                       100.0 * area_ratio)
-                << std::endl;
-      tile_recons.push_back(tile_recon);
-      const std::string reconstruction_path = JoinPaths(output_path, name);
-      CreateDirIfNotExists(reconstruction_path);
-      tile_recon.Write(reconstruction_path);
-    } else {
-      std::cout << StringPrintf(
-                       "Skipping reconstruction %s with %d images, %d points, "
-                       "and %.2f%% area coverage",
-                       name.c_str(), tile_recon.NumRegImages(), tile_num_points,
-                       100.0 * area_ratio)
-                << std::endl;
-    }
-  };
-
-  ThreadPool thread_pool(GetEffectiveNumThreads(-1));
-  for (size_t idx = 0; idx < num_parts; ++idx) {
-    thread_pool.AddTask(SplitReconstruction, idx);
-  }
-  thread_pool.Wait();
-}
-
 void ExtractImagePairStats(
     std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
         reconstruction_managers,
@@ -323,21 +219,6 @@ void CorrectAndRefine3DPoints(
       CHECK(bundle_adjuster.Solve(&recon));
     }
   }
-}
-
-void Triangulate(const IncrementalMapperOptions& mapper_options,
-                 IncrementalMapper* mapper) {
-  const auto tri_options = mapper_options.Triangulation();
-
-  const std::vector<image_t>& reg_image_ids =
-      mapper->GetReconstruction().RegImageIds();
-  PrintHeading2("Triangulating images");
-  for (size_t i = 0; i < reg_image_ids.size(); i++) {
-    const image_t image_id = reg_image_ids[i];
-    mapper->TriangulateImage(tri_options, image_id);
-  }
-  // Re-triangulation
-  CompleteAndMergeTracks(mapper_options, mapper);
 }
 
 void MergeClusters(
