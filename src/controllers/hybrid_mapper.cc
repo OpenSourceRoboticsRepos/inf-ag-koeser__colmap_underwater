@@ -117,7 +117,6 @@ void EstimateGlobalPoseGraph(
           Eigen::Vector4d qvec12;
           Eigen::Vector3d tvec12;
           ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
-
           pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
                                     information, nullptr);
           num_rel++;
@@ -295,24 +294,30 @@ void ReconstructMissingImages(const IncrementalMapperOptions& mapper_options,
     missing_image_ids.push_back(image_id);
   }
 
-  for (const image_t image_id : missing_image_ids) {
-    Image& image = final_global_recon.Image(image_id);
+  if (missing_image_ids.size() > 0) {
+    PrintHeading1("Reconstructing missing images");
 
-    if (image.IsRegistered()) {
-      continue;
+    for (const image_t image_id : missing_image_ids) {
+      Image& image = final_global_recon.Image(image_id);
+
+      if (image.IsRegistered()) {
+        continue;
+      }
+      // Hard set the image as registered and set the image pose from the
+      // optimized global pose graph.
+      image.SetQvec(global_recon.Image(image_id).Qvec());
+      image.SetTvec(global_recon.Image(image_id).Tvec());
+      final_global_recon.RegisterImage(image_id);
+
+      // Then triangulate the missing images.
+      PrintHeading2(StringPrintf("Triangulating image %d", image_id));
+
+      std::cout << "  => Continued observations: " << image.NumPoints3D()
+                << std::endl;
+      const size_t num_tris = mapper->TriangulateImage(
+          mapper_options.Triangulation(), image.ImageId());
+      std::cout << "  => Added observations: " << num_tris << std::endl;
     }
-    // Hard set the image as registered and set the image pose from the
-    // optimized global pose graph.
-    image.SetQvec(global_recon.Image(image_id).Qvec());
-    image.SetTvec(global_recon.Image(image_id).Tvec());
-    final_global_recon.RegisterImage(image_id);
-
-    // Then triangulate the missing images.
-    std::cout << "  => Continued observations: " << image.NumPoints3D()
-              << std::endl;
-    const size_t num_tris = mapper->TriangulateImage(
-        mapper_options.Triangulation(), image.ImageId());
-    std::cout << "  => Added observations: " << num_tris << std::endl;
   }
 }
 
@@ -562,7 +567,6 @@ void HybridMapperController::Run() {
             << final_global_recon.NumRegImages() << " / "
             << global_recon.NumRegImages() << " images registered" << std::endl;
 
-  PrintHeading1("Reconstruct missing images");
   ReconstructMissingImages(mapper_options_, global_recon, &mapper,
                            final_global_recon);
 
