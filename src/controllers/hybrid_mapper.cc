@@ -301,22 +301,13 @@ void ReconstructMissingImages(const IncrementalMapperOptions& mapper_options,
     if (image.IsRegistered()) {
       continue;
     }
+    // Hard set the image as registered and set the image pose from the
+    // optimized global pose graph.
+    image.SetQvec(global_recon.Image(image_id).Qvec());
+    image.SetTvec(global_recon.Image(image_id).Tvec());
+    final_global_recon.RegisterImage(image_id);
 
-    PrintHeading1("Registering image #" + std::to_string(image_id) + " (" +
-                  std::to_string(final_global_recon.NumRegImages() + 1) + ")");
-
-    std::cout << "  => Image sees " << image.NumVisiblePoints3D() << " / "
-              << image.NumObservations() << " points" << std::endl;
-    bool reg_success =
-        mapper->RegisterNextImage(mapper_options.Mapper(), image_id);
-
-    if (!reg_success) {
-      // Hard set the image as registered
-      image.SetQvec(global_recon.Image(image_id).Qvec());
-      image.SetTvec(global_recon.Image(image_id).Tvec());
-      final_global_recon.RegisterImage(image_id);
-    }
-
+    // Then triangulate the missing images.
     std::cout << "  => Continued observations: " << image.NumPoints3D()
               << std::endl;
     const size_t num_tris = mapper->TriangulateImage(
