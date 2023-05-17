@@ -311,9 +311,6 @@ void ReconstructMissingImages(const IncrementalMapperOptions& mapper_options,
 
       // Then triangulate the missing images.
       PrintHeading2(StringPrintf("Triangulating image %d", image_id));
-
-      std::cout << "  => Continued observations: " << image.NumPoints3D()
-                << std::endl;
       const size_t num_tris = mapper->TriangulateImage(
           mapper_options.Triangulation(), image.ImageId());
       std::cout << "  => Added observations: " << num_tris << std::endl;
