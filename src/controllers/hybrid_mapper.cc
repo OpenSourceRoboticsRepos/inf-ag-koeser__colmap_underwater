@@ -258,7 +258,6 @@ void MergeClusters(
     }
 
     if (!merge_success) {
-      std::cout << "!!!merging failed!!!" << std::endl;
       break;
     }
   }
@@ -274,6 +273,55 @@ void MergeClusters(
   // Delete all merged child cluster reconstruction managers.
   for (const auto& child_cluster : cluster.child_clusters) {
     reconstruction_managers->erase(&child_cluster);
+  }
+}
+
+void ReconstructMissingImages(const IncrementalMapperOptions& mapper_options,
+                              const Reconstruction& global_recon,
+                              IncrementalMapper* mapper,
+                              Reconstruction& final_global_recon) {
+  // All images available in the global reconstruction
+  const std::vector<image_t>& all_image_ids = global_recon.RegImageIds();
+  std::unordered_set<image_t> reg_image_ids(
+      final_global_recon.RegImageIds().begin(),
+      final_global_recon.RegImageIds().end());
+
+  std::vector<image_t> missing_image_ids;
+  missing_image_ids.reserve(all_image_ids.size() - reg_image_ids.size());
+  for (const image_t image_id : all_image_ids) {
+    if (reg_image_ids.count(image_id) > 0) {
+      continue;
+    }
+    missing_image_ids.push_back(image_id);
+  }
+
+  for (const image_t image_id : missing_image_ids) {
+    Image& image = final_global_recon.Image(image_id);
+
+    if (image.IsRegistered()) {
+      continue;
+    }
+
+    PrintHeading1("Registering image #" + std::to_string(image_id) + " (" +
+                  std::to_string(final_global_recon.NumRegImages() + 1) + ")");
+
+    std::cout << "  => Image sees " << image.NumVisiblePoints3D() << " / "
+              << image.NumObservations() << " points" << std::endl;
+    bool reg_success =
+        mapper->RegisterNextImage(mapper_options.Mapper(), image_id);
+
+    if (!reg_success) {
+      // Hard set the image as registered
+      image.SetQvec(global_recon.Image(image_id).Qvec());
+      image.SetTvec(global_recon.Image(image_id).Tvec());
+      final_global_recon.RegisterImage(image_id);
+    }
+
+    std::cout << "  => Continued observations: " << image.NumPoints3D()
+              << std::endl;
+    const size_t num_tris = mapper->TriangulateImage(
+        mapper_options.Triangulation(), image.ImageId());
+    std::cout << "  => Added observations: " << num_tris << std::endl;
   }
 }
 
@@ -514,6 +562,19 @@ void HybridMapperController::Run() {
   CHECK_EQ(reconstruction_managers.size(), 1);
   *reconstruction_manager_ = std::move(reconstruction_managers.begin()->second);
 
+  Reconstruction& final_global_recon =
+      reconstruction_manager_->Get(reconstruction_manager_->Size() - 1);
+  IncrementalMapper mapper(&database_cache_);
+  mapper.BeginReconstruction(&final_global_recon);
+
+  std::cout << "  => Merged reconstruction, "
+            << final_global_recon.NumRegImages() << " / "
+            << global_recon.NumRegImages() << " images registered" << std::endl;
+
+  PrintHeading1("Reconstruct missing images");
+  ReconstructMissingImages(mapper_options_, global_recon, &mapper,
+                           final_global_recon);
+
   // Now, delete the global recon and swtich to the final global recon
   global_recon.TearDown();
 
@@ -522,18 +583,16 @@ void HybridMapperController::Run() {
   //////////////////////////////////////////////////////////////////////////////
 
   PrintHeading1("Final global bundle adjustment");
-
-  Reconstruction& final_global_recon =
-      reconstruction_manager_->Get(reconstruction_manager_->Size() - 1);
-  IncrementalMapper mapper(&database_cache_);
-  mapper.BeginReconstruction(&final_global_recon);
-
   IterativeGlobalRefinement(mapper_options_, &mapper);
 
   if (mapper_options_.extract_colors) {
     PrintHeading1("Extracting color");
     final_global_recon.ExtractColorsForAllImages(image_path_);
   }
+
+  // Also output the old global recon where the pose graph results are stored.
+  // size_t idx = reconstruction_manager_->Add();
+  // reconstruction_manager_->Get(idx) = global_recon;
 
   std::cout << std::endl;
   GetTimer().PrintMinutes();

@@ -199,6 +199,12 @@ def parse_args():
         help="camera intrinsic parameters specified as a list of commma-separated parameters",
         type=str,
         default="",
+    ),
+    group.add_argument(
+        "--sparse_max_image_size",
+        help="Maximum image size, otherwise image will be down-scaled.",
+        type=int,
+        default=3200
     )
     group.add_argument(
         "--use_domain_size_pooling",
@@ -229,6 +235,12 @@ def parse_args():
         help="the number of overlapping images between child clusters. This option is only for hybrid mapper",
         type=int,
         default=40
+    )
+    group.add_argument(
+        "--min_num_matches",
+        help="The minimum number of matches for inlier matches to be considered.",
+        type=int,
+        default=15
     )
     group.add_argument(
         "--ba_local_num_images",
@@ -386,12 +398,14 @@ class COLMAPOpenMVSPipeline:
         self.camera_model: str = args.camera_model
         self.known_intrin: bool = False if args.camera_params == "" else True
         self.camera_params: str = args.camera_params
+        self.sparse_max_image_size: int = args.sparse_max_image_size
         self.use_domain_size_pooling: bool = args.use_domain_size_pooling
         self.fix_intrin: bool = args.fix_intrin
         self.hybrid_mapper: bool = args.hybrid_mapper
         self.leaf_max_num_images: int = args.leaf_max_num_images
         self.image_overlap: int = args.image_overlap
 
+        self.min_num_matches: int = args.min_num_matches
         self.ba_local_num_images: int = args.ba_local_num_images
         self.ba_local_max_num_iterations: int = args.ba_local_max_num_iterations
         self.ba_local_max_refinements: int = args.ba_local_max_refinements
@@ -551,6 +565,8 @@ class COLMAPOpenMVSPipeline:
                 self.camera_model,
                 "--SiftExtraction.gpu_index",
                 f"{self.gpu_index}",
+                "--SiftExtraction.max_image_size",
+                f"{self.sparse_max_image_size}",
                 "--SiftExtraction.domain_size_pooling",
                 f"{self.use_domain_size_pooling}"
             ]
@@ -610,6 +626,8 @@ class COLMAPOpenMVSPipeline:
             self.sparse_path.as_posix(),
             "--Mapper.multiple_models",
             "0",
+            "--Mapper.min_num_matches",
+            f"{self.min_num_matches}",
             "--Mapper.abs_pose_min_num_inliers",
             "6",
             "--Mapper.ba_refine_all_after_num_images",
