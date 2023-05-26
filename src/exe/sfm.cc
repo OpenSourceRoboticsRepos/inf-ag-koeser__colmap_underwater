@@ -739,9 +739,9 @@ int RunHybridMapper(int argc, char** argv) {
   }
   ReconstructionManager reconstruction_manager;
 
-  HybridMapperController hybrid_mapper(
-      hybrid_options, clustering_options, *options.mapper, *options.image_path,
-      *options.database_path, &reconstruction_manager);
+  HybridMapperController hybrid_mapper(hybrid_options, clustering_options,
+                                       *options.mapper,
+                                       &reconstruction_manager);
   hybrid_mapper.Start();
   hybrid_mapper.Wait();
 

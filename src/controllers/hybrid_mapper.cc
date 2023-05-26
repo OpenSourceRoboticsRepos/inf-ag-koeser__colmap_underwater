@@ -361,13 +361,10 @@ bool HybridMapperController::Options::Check() const {
 HybridMapperController::HybridMapperController(
     const Options& options, const SceneClustering::Options& clustering_options,
     const IncrementalMapperOptions& mapper_options,
-    const std::string& image_path, const std::string& database_path,
     ReconstructionManager* reconstruction_manager)
     : options_(options),
       clustering_options_(clustering_options),
       mapper_options_(mapper_options),
-      image_path_(image_path),
-      database_path_(database_path),
       reconstruction_manager_(reconstruction_manager) {
   CHECK(options_.Check());
   CHECK(mapper_options_.Check());
@@ -396,7 +393,8 @@ void HybridMapperController::Run() {
     global_recon.TvecCameraToPrior() =
         Eigen::Vector3d(params[4], params[5], params[6]);
   }
-  HybridMapper hybrid_mapper(&database_cache_);
+  HybridMapper hybrid_mapper(&database_cache_, options_.database_path,
+                             options_.image_path);
   hybrid_mapper.BeginReconstruction(&global_recon);
 
   PrintHeading1("Partitioning the scene");
@@ -405,112 +403,32 @@ void HybridMapperController::Run() {
   // Cluster scene
   //////////////////////////////////////////////////////////////////////////////
 
-  std::unordered_map<image_t, std::string> image_id_to_name;
-
-  Database database(database_path_);
-
-  std::cout << "Reading images..." << std::endl;
-  const auto images = database.ReadAllImages();
-  for (const auto& image : images) {
-    image_id_to_name.emplace(image.ImageId(), image.Name());
-  }
-
-  SceneClustering scene_clustering =
-      SceneClustering::Create(clustering_options_, database);
-
-  auto leaf_clusters = scene_clustering.GetLeafClusters();
-
-  size_t total_num_images = 0;
-  for (size_t i = 0; i < leaf_clusters.size(); ++i) {
-    total_num_images += leaf_clusters[i]->image_ids.size();
-    std::cout << StringPrintf("  Cluster %d with %d images", i + 1,
-                              leaf_clusters[i]->image_ids.size())
-              << std::endl;
-  }
-
-  std::cout << StringPrintf("Clusters have %d images", total_num_images)
-            << std::endl;
+  Database database(options_.database_path);
+  hybrid_mapper.PartitionScene(clustering_options_, database);
 
   //////////////////////////////////////////////////////////////////////////////
   // Reconstruct clusters
   //////////////////////////////////////////////////////////////////////////////
 
   PrintHeading1("Reconstructing clusters");
-
-  // Determine the number of workers and threads per worker.
-  const int kMaxNumThreads = -1;
-  const int num_eff_threads = GetEffectiveNumThreads(kMaxNumThreads);
-  const int kDefaultNumWorkers = 8;
-  const int num_eff_workers =
-      options_.num_workers < 1
-          ? std::min(static_cast<int>(leaf_clusters.size()),
-                     std::min(kDefaultNumWorkers, num_eff_threads))
-          : options_.num_workers;
-  const int num_threads_per_worker =
-      std::max(1, num_eff_threads / num_eff_workers);
-
-  // Function to reconstruct one cluster using incremental mapping.
-  auto ReconstructCluster = [&, this](
-                                const SceneClustering::Cluster& cluster,
-                                ReconstructionManager* reconstruction_manager) {
-    if (cluster.image_ids.empty()) {
-      return;
-    }
-
-    IncrementalMapperOptions custom_options = mapper_options_;
-    // Allow multiple models in a cluster to be reconstructed.
-    custom_options.multiple_models = true;
-    custom_options.max_model_overlap = 3;
-    custom_options.init_num_trials = options_.init_num_trials;
-    if (custom_options.num_threads < 0) {
-      custom_options.num_threads = num_threads_per_worker;
-    }
-
-    for (const auto image_id : cluster.image_ids) {
-      custom_options.image_names.insert(image_id_to_name.at(image_id));
-    }
-
-    IncrementalMapperController mapper(&custom_options, image_path_,
-                                       database_path_, reconstruction_manager);
-    mapper.Start();
-    mapper.Wait();
-  };
-
-  // Start reconstructing the bigger clusters first for resource usage.
-  std::sort(leaf_clusters.begin(), leaf_clusters.end(),
-            [](const SceneClustering::Cluster* cluster1,
-               const SceneClustering::Cluster* cluster2) {
-              return cluster1->image_ids.size() > cluster2->image_ids.size();
-            });
-
-  // Start the reconstruction workers.
-
-  std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
-      reconstruction_managers;
-  reconstruction_managers.reserve(leaf_clusters.size());
-
-  ThreadPool thread_pool(num_eff_workers);
-  for (const auto& cluster : leaf_clusters) {
-    thread_pool.AddTask(ReconstructCluster, *cluster,
-                        &reconstruction_managers[cluster]);
-  }
-  thread_pool.Wait();
+  hybrid_mapper.ReconstructClusters(mapper_options_, options_.num_workers,
+                                    options_.init_num_trials);
 
   std::unordered_map<const SceneClustering::Cluster*,
                      std::vector<std::unordered_map<
                          image_pair_t, Reconstruction::ImagePairStat>>>
       image_pair_stats;
 
-  ExtractImagePairStats(&reconstruction_managers, image_pair_stats,
-                        mapper_options_, database_path_, image_id_to_name);
+  // ExtractImagePairStats(&reconstruction_managers, image_pair_stats,
+  //                       mapper_options_, database_path_, image_id_to_name);
 
-  ////////////////////////////////////////////////////////////////////////////
-  // Estimate global pose graph
-  ////////////////////////////////////////////////////////////////////////////
-  PrintHeading1("Estimating global pose graph");
+  // ////////////////////////////////////////////////////////////////////////////
+  // // Estimate global pose graph
+  // ////////////////////////////////////////////////////////////////////////////
+  // PrintHeading1("Estimating global pose graph");
 
-  EstimateGlobalPoseGraph(&reconstruction_managers, &image_pair_stats,
-                          &global_recon);
+  // EstimateGlobalPoseGraph(&reconstruction_managers, &image_pair_stats,
+  //                         &global_recon);
 
   /// Debug: This is to write out each sub-reconstruction from the clustewrs.
   // for (const auto& cluster : leaf_clusters) {
@@ -526,42 +444,45 @@ void HybridMapperController::Run() {
   // reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
   //     global_recon;
 
-  PrintHeading1("Correct and refine 3D points");
-  CorrectAndRefine3DPoints(&reconstruction_managers, global_recon,
-                           mapper_options_);
+  // PrintHeading1("Correct and refine 3D points");
+  // CorrectAndRefine3DPoints(&reconstruction_managers, global_recon,
+  //                          mapper_options_);
 
-  PrintHeading1("Merging clusters");
-  MergeClusters(*scene_clustering.GetRootCluster(), &reconstruction_managers);
+  // PrintHeading1("Merging clusters");
+  // MergeClusters(*scene_clustering.GetRootCluster(),
+  // &reconstruction_managers);
 
-  CHECK_EQ(reconstruction_managers.size(), 1);
-  *reconstruction_manager_ = std::move(reconstruction_managers.begin()->second);
+  // CHECK_EQ(reconstruction_managers.size(), 1);
+  // *reconstruction_manager_ =
+  // std::move(reconstruction_managers.begin()->second);
 
-  Reconstruction& final_global_recon =
-      reconstruction_manager_->Get(reconstruction_manager_->Size() - 1);
-  IncrementalMapper mapper(&database_cache_);
-  mapper.BeginReconstruction(&final_global_recon);
+  // Reconstruction& final_global_recon =
+  //     reconstruction_manager_->Get(reconstruction_manager_->Size() - 1);
+  // IncrementalMapper mapper(&database_cache_);
+  // mapper.BeginReconstruction(&final_global_recon);
 
-  std::cout << "  => Merged reconstruction, "
-            << final_global_recon.NumRegImages() << " / "
-            << global_recon.NumRegImages() << " images registered" << std::endl;
+  // std::cout << "  => Merged reconstruction, "
+  //           << final_global_recon.NumRegImages() << " / "
+  //           << global_recon.NumRegImages() << " images registered" <<
+  //           std::endl;
 
-  ReconstructMissingImages(mapper_options_, global_recon, &mapper,
-                           final_global_recon);
+  // ReconstructMissingImages(mapper_options_, global_recon, &mapper,
+  //                          final_global_recon);
 
-  // Now, delete the global recon and swtich to the final global recon
-  global_recon.TearDown();
+  // // Now, delete the global recon and swtich to the final global recon
+  // global_recon.TearDown();
 
-  //////////////////////////////////////////////////////////////////////////////
-  // Bundle adjustment
-  //////////////////////////////////////////////////////////////////////////////
+  // //////////////////////////////////////////////////////////////////////////////
+  // // Bundle adjustment
+  // //////////////////////////////////////////////////////////////////////////////
 
-  PrintHeading1("Final global bundle adjustment");
-  IterativeGlobalRefinement(mapper_options_, &mapper);
+  // PrintHeading1("Final global bundle adjustment");
+  // IterativeGlobalRefinement(mapper_options_, &mapper);
 
-  if (mapper_options_.extract_colors) {
-    PrintHeading1("Extracting color");
-    final_global_recon.ExtractColorsForAllImages(image_path_);
-  }
+  // if (mapper_options_.extract_colors) {
+  //   PrintHeading1("Extracting color");
+  //   final_global_recon.ExtractColorsForAllImages(image_path_);
+  // }
 
   // Also output the old global recon where the pose graph results are stored.
   // size_t idx = reconstruction_manager_->Add();
@@ -575,7 +496,7 @@ bool HybridMapperController::LoadDatabase() {
   PrintHeading1("Loading database");
 
   std::unordered_set<std::string> image_names;
-  Database database(database_path_);
+  Database database(options_.database_path);
   Timer timer;
   timer.Start();
   database_cache_.Load(database, mapper_options_.min_num_matches,
