@@ -6,36 +6,6 @@
 
 namespace colmap {
 namespace {
-void InitializeReconstruction(const IncrementalMapperOptions& mapper_options,
-                              DatabaseCache* database_cache,
-                              Reconstruction* reconstruction) {
-  // Set T_camera_to_prior if pose prior is used in reconstruction.
-  if (mapper_options.use_pose_prior &&
-      !mapper_options.T_camera_to_prior.empty()) {
-    const std::vector<double> params =
-        CSVToVector<double>(mapper_options.T_camera_to_prior);
-    reconstruction->QvecCameraToPrior() =
-        Eigen::Vector4d(params[0], params[1], params[2], params[3])
-            .normalized();
-    reconstruction->TvecCameraToPrior() =
-        Eigen::Vector3d(params[4], params[5], params[6]);
-  }
-  for (const auto& image_el : database_cache->Images()) {
-    reconstruction->AddImage(image_el.second);
-    Image& image = reconstruction->Image(image_el.first);
-    Eigen::Vector4d qvec_p2c, qvec_w2c;
-    Eigen::Vector3d tvec_p2c, tvec_w2c;
-    InvertPose(reconstruction->QvecCameraToPrior(),
-               reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
-    ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
-                     &qvec_w2c, &tvec_w2c);
-    image.SetQvec(qvec_w2c);
-    image.SetTvec(tvec_w2c);
-
-    reconstruction->RegisterImage(image_el.first);
-  }
-}
-
 void ExtractImagePairStats(
     std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>*
         reconstruction_managers,
@@ -415,8 +385,19 @@ void HybridMapperController::Run() {
   // Create a temporary global reconstruction and register all images as their
   // pose priors.
   Reconstruction global_recon;
-
-  InitializeReconstruction(mapper_options_, &database_cache_, &global_recon);
+  // Set T_camera_to_prior if pose prior is used in reconstruction.
+  if (mapper_options_.use_pose_prior &&
+      !mapper_options_.T_camera_to_prior.empty()) {
+    const std::vector<double> params =
+        CSVToVector<double>(mapper_options_.T_camera_to_prior);
+    global_recon.QvecCameraToPrior() =
+        Eigen::Vector4d(params[0], params[1], params[2], params[3])
+            .normalized();
+    global_recon.TvecCameraToPrior() =
+        Eigen::Vector3d(params[4], params[5], params[6]);
+  }
+  HybridMapper hybrid_mapper(&database_cache_);
+  hybrid_mapper.BeginReconstruction(&global_recon);
 
   PrintHeading1("Partitioning the scene");
 

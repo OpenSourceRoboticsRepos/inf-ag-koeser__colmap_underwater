@@ -34,4 +34,5 @@ set(FOLDER_NAME "sfm")
 COLMAP_ADD_SOURCES(
     incremental_mapper.h incremental_mapper.cc
     incremental_triangulator.h incremental_triangulator.cc
+    hybrid_mapper.h hybrid_mapper.cc
 )

@@ -4,6 +4,7 @@
 #include "base/scene_clustering.h"
 #include "controllers/incremental_mapper.h"
 #include "sfm/incremental_mapper.h"
+#include "sfm/hybrid_mapper.h"
 #include "util/threading.h"
 
 namespace colmap {
