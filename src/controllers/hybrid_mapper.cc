@@ -393,8 +393,8 @@ void HybridMapperController::Run() {
     global_recon.TvecCameraToPrior() =
         Eigen::Vector3d(params[4], params[5], params[6]);
   }
-  HybridMapper hybrid_mapper(&database_cache_, options_.database_path,
-                             options_.image_path);
+  HybridMapper hybrid_mapper(mapper_options_, &database_cache_,
+                             options_.database_path, options_.image_path);
   hybrid_mapper.BeginReconstruction(&global_recon);
 
   PrintHeading1("Partitioning the scene");
@@ -411,7 +411,7 @@ void HybridMapperController::Run() {
   //////////////////////////////////////////////////////////////////////////////
 
   PrintHeading1("Reconstructing clusters");
-  hybrid_mapper.ReconstructClusters(mapper_options_, options_.num_workers,
+  hybrid_mapper.ReconstructClusters(options_.num_workers,
                                     options_.init_num_trials);
 
   std::unordered_map<const SceneClustering::Cluster*,

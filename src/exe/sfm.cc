@@ -733,6 +733,8 @@ int RunHybridMapper(int argc, char** argv) {
   options.AddMapperOptions();
   options.Parse(argc, argv);
 
+  hybrid_options.image_path = *options.image_path;
+  hybrid_options.database_path = *options.database_path;
   if (!ExistsDir(output_path)) {
     std::cerr << "ERROR: `output_path` is not a directory." << std::endl;
     return EXIT_FAILURE;

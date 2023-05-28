@@ -122,7 +122,7 @@ int main(int argc, char* argv[]) {
     recon.WriteText(output_path);
   }
 
-  if (true) {
+  if (false) {
     const std::string recon_path =
         "/data/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/"
         "new_auv_sets/Luise_258/reconstruction_subset/result/new_method/sparse/"
@@ -130,6 +130,29 @@ int main(int argc, char* argv[]) {
 
     Reconstruction recon;
     recon.Read(recon_path);
+  }
+
+  if(true){
+    // const std::string database_path = "/data/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/new_auv_sets/Luise_258/reconstruction_subset/result/database.db";
+    // Database database(database_path);
+    
+    // std::vector<std::pair<image_t, image_t>> image_pairs;
+    // std::vector<int> num_inliers;
+    // database.ReadTwoViewGeometryNumInliers(&image_pairs, &num_inliers);
+
+    // std::cout << "Image pair size: " << image_pairs.size() << std::endl;
+
+    // DatabaseCache database_cache;
+    // database_cache.Load(database, 15, false, {});
+
+    // const CorrespondenceGraph& correspondence_graph = database_cache.CorrespondenceGraph();
+
+    // std::cout << correspondence_graph.NumImagePairs() << std::endl;"
+
+    std::unordered_map<image_t, size_t> test;
+
+    test.at(10) += 1;
+
   }
   return true;
 }

@@ -10,7 +10,8 @@
 namespace colmap {
 class HybridMapper {
  public:
-  explicit HybridMapper(const DatabaseCache* database_cache,
+  explicit HybridMapper(const IncrementalMapperOptions& mapper_options,
+                        const DatabaseCache* database_cache,
                         const std::string& database_path,
                         const std::string& image_path);
 
@@ -19,17 +20,19 @@ class HybridMapper {
   void PartitionScene(const SceneClustering::Options& clustering_options,
                       const Database& database);
 
-  void ReconstructClusters(const IncrementalMapperOptions& mapper_options,
-                           const int num_workers, const int init_num_trials);
+  void ReconstructClusters(const int num_workers, const int init_num_trials);
+
+  void ExtractViewGraphStats();
 
  private:
-  void ReconstructCluster(const IncrementalMapperOptions& mapper_options,
-                          const std::vector<image_t>& image_ids,
+  void ReconstructCluster(const std::vector<image_t>& image_ids,
                           ReconstructionManager* reconstruction_manager,
                           const int init_num_trails,
                           const int num_threads_per_worker);
 
-  // Clasas that holds all necessary data from database in memory.
+  // Class that holds options for incremental mapping.
+  const IncrementalMapperOptions mapper_options_;
+  // Class that holds all necessary data from database in memory.
   const DatabaseCache* database_cache_;
 
   const std::string database_path_;
@@ -38,9 +41,21 @@ class HybridMapper {
   // Class that holds data of the reconstruction.
   Reconstruction* reconstruction_;
 
+  // Beginning Two-view stats.
+  std::unordered_map<image_pair_t, size_t> image_pair_stats_;
+
+  // Upgraded two-view stats.
+  std::unordered_map<image_pair_t, size_t> upgraded_image_pair_stats_;
+
+  // The number of reconstructions in which images are registered.
+  std::unordered_map<image_t, size_t> num_registrations_;
+
   std::unique_ptr<SceneClustering> scene_clustering_;
 
   std::unordered_map<image_t, std::string> image_id_to_name_;
+
+  std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
+      reconstruction_managers_;
 };
 }  // namespace colmap
 #endif
