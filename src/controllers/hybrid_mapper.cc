@@ -414,10 +414,22 @@ void HybridMapperController::Run() {
   hybrid_mapper.ReconstructClusters(options_.num_workers,
                                     options_.init_num_trials);
 
-  std::unordered_map<const SceneClustering::Cluster*,
-                     std::vector<std::unordered_map<
-                         image_pair_t, Reconstruction::ImagePairStat>>>
-      image_pair_stats;
+  // PrintHeading1("Merging clusters");
+  // hybrid_mapper.MergeClusters();
+
+  hybrid_mapper.ExtractViewGraphStats();
+  
+  // Collect for under constrainted edges and un-registered images, and reconstruct a local region for each of them.
+
+  // Debug, output the merged reconstruction.
+  auto& reconstruction_managers = hybrid_mapper.GetReconstructionManagers();
+  CHECK_EQ(reconstruction_managers.size(), 1);
+  *reconstruction_manager_ = std::move(reconstruction_managers.begin()->second);
+
+  // std::unordered_map<const SceneClustering::Cluster*,
+  //                    std::vector<std::unordered_map<
+  //                        image_pair_t, Reconstruction::ImagePairStat>>>
+  //     image_pair_stats;
 
   // ExtractImagePairStats(&reconstruction_managers, image_pair_stats,
   //                       mapper_options_, database_path_, image_id_to_name);

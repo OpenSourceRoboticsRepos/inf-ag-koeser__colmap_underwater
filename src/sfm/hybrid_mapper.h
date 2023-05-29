@@ -17,10 +17,18 @@ class HybridMapper {
 
   void BeginReconstruction(Reconstruction* reconstruction);
 
+  const std::unordered_map<const SceneClustering::Cluster*,
+                           ReconstructionManager>&
+  GetReconstructionManagers() const;
+  std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>&
+  GetReconstructionManagers();
+
   void PartitionScene(const SceneClustering::Options& clustering_options,
                       const Database& database);
 
   void ReconstructClusters(const int num_workers, const int init_num_trials);
+
+  void MergeClusters();
 
   void ExtractViewGraphStats();
 
@@ -29,6 +37,8 @@ class HybridMapper {
                           ReconstructionManager* reconstruction_manager,
                           const int init_num_trails,
                           const int num_threads_per_worker);
+
+  void MergeClusters(const SceneClustering::Cluster& cluster);
 
   // Class that holds options for incremental mapping.
   const IncrementalMapperOptions mapper_options_;

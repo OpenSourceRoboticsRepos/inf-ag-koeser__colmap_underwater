@@ -48,6 +48,16 @@ void HybridMapper::BeginReconstruction(Reconstruction* reconstruction) {
   }
 }
 
+const std::unordered_map<const SceneClustering::Cluster*,
+                         ReconstructionManager>&
+HybridMapper::GetReconstructionManagers() const {
+  return reconstruction_managers_;
+}
+std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>&
+HybridMapper::GetReconstructionManagers() {
+  return reconstruction_managers_;
+}
+
 void HybridMapper::PartitionScene(
     const SceneClustering::Options& clustering_options,
     const Database& database) {
@@ -107,8 +117,8 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   thread_pool.Wait();
 
   // Extract upgraded view graph stats after reconstructing clusters.
-  std::cout << "  => Extracting upgraded view graph" << std::endl;
-  ExtractViewGraphStats();
+  // std::cout << "  => Extracting upgraded view graph" << std::endl;
+  // ExtractViewGraphStats();
 
   for (size_t i = 0; i < leaf_clusters.size(); ++i) {
     std::cout << "Cluster " << i << ":";
@@ -117,6 +127,10 @@ void HybridMapper::ReconstructClusters(const int num_workers,
     }
     std::cout << std::endl;
   }
+}
+
+void HybridMapper::MergeClusters() {
+  MergeClusters(*scene_clustering_->GetRootCluster());
 }
 
 void HybridMapper::ExtractViewGraphStats() {
@@ -205,6 +219,58 @@ void HybridMapper::ReconstructCluster(
                                      database_path_, reconstruction_manager);
   mapper.Start();
   mapper.Wait();
+}
+
+void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
+  // Extract all reconstructions from all child clusters.
+  std::vector<Reconstruction*> reconstructions;
+  for (const auto& child_cluster : cluster.child_clusters) {
+    if (!child_cluster.child_clusters.empty()) {
+      MergeClusters(child_cluster);
+    }
+
+    auto& reconstruction_manager = reconstruction_managers_.at(&child_cluster);
+    for (size_t i = 0; i < reconstruction_manager.Size(); ++i) {
+      reconstructions.push_back(&reconstruction_manager.Get(i));
+    }
+  }
+
+  // Try to merge all child cluster reconstruction.
+  while (reconstructions.size() > 1) {
+    bool merge_success = false;
+    for (size_t i = 0; i < reconstructions.size(); ++i) {
+      for (size_t j = 0; j < i; ++j) {
+        const double kMaxReprojError = 8.0;
+        if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError,
+                                      false)) {
+          reconstructions.erase(reconstructions.begin() + j);
+          merge_success = true;
+          break;
+        }
+      }
+
+      if (merge_success) {
+        break;
+      }
+    }
+
+    if (!merge_success) {
+      break;
+    }
+  }
+
+  // Insert a new reconstruction manager for merged cluster.
+  auto& reconstruction_manager = reconstruction_managers_[&cluster];
+  for (const auto& reconstruction : reconstructions) {
+    reconstruction_manager.Add();
+    reconstruction_manager.Get(reconstruction_manager.Size() - 1) =
+        *reconstruction;
+  }
+
+  // Delete all merged child cluster reconstruction managers.
+  for (const auto& child_cluster : cluster.child_clusters) {
+    reconstruction_managers_.erase(&child_cluster);
+  }
 }
 
 }  // namespace colmap
