@@ -33,3 +33,4 @@ set(FOLDER_NAME "tools")
 
 # COLMAP_ADD_EXECUTABLE(example example.cc)
 COLMAP_ADD_EXECUTABLE(testbed testbed.cc)
+COLMAP_ADD_EXECUTABLE(select_images_by_positions select_images_by_positions.cc)

@@ -415,11 +415,11 @@ void HybridMapperController::Run() {
                                     options_.init_num_trials);
 
   // PrintHeading1("Merging clusters");
-  // hybrid_mapper.MergeClusters();
+  //hybrid_mapper.MergeClusters();
 
   hybrid_mapper.ExtractViewGraphStats();
   
-  // Collect for under constrainted edges and un-registered images, and reconstruct a local region for each of them.
+  // Collect for under-constrainted edges and un-registered images, and reconstruct a local region for each of them.
 
   // Debug, output the merged reconstruction.
   auto& reconstruction_managers = hybrid_mapper.GetReconstructionManagers();

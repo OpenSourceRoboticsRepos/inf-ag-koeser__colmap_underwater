@@ -152,7 +152,8 @@ void HybridMapper::ExtractViewGraphStats() {
               for (const auto& track_elem : point3D.Track().Elements()) {
                 // Only count the shared observation once (not twice forward and
                 // backward).
-                if (image_id < track_elem.image_id) {
+                if (image_id != track_elem.image_id &&
+                    image_id < track_elem.image_id) {
                   const image_pair_t pair_id = Database::ImagePairToPairId(
                       image_id, track_elem.image_id);
                   if (upgraded_image_pair_stats_.count(pair_id) > 0) {
@@ -186,11 +187,13 @@ void HybridMapper::ExtractViewGraphStats() {
     if (upgraded_image_pair_stats_.count(image_pair.first)) {
       num_total_obs = upgraded_image_pair_stats_.at(image_pair.first);
     }
-    image_t image_id1, image_id2;
-    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-    std::cout << "Pair " << image_id1 << " -- " << image_id2 << std::endl;
-    std::cout << "num total corres: " << image_pair.second
-              << " -- num total observations: " << num_total_obs << std::endl;
+    if (num_total_obs < 100) {
+      image_t image_id1, image_id2;
+      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+      std::cout << "Pair " << image_id1 << " -- " << image_id2 << std::endl;
+      std::cout << "num total corres: " << image_pair.second
+                << " -- num total observations: " << num_total_obs << std::endl;
+    }
   }
 }
 
