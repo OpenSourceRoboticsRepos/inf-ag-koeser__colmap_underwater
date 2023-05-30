@@ -172,9 +172,15 @@ void HybridMapper::ExtractViewGraphStats() {
   }  // End for all clusters.
 
   // Check for each image, how many registrations do they have
+  std::unordered_set<image_t> un_registered_image_ids_;
   for (const auto& image_el : num_registrations_) {
-    std::cout << "Image id: " << image_el.first << " is registered "
-              << image_el.second << std::endl;
+    if(image_el.second == 0){
+      un_registered_image_ids_.insert(image_el.first);
+    }
+  }
+  std::cout << un_registered_image_ids_.size() << " not registered!" << std::endl;
+  for (const auto& image_el : un_registered_image_ids_) {
+    std::cout << "Image id: " << image_el << " is not registered " << std::endl;
   }
 
   std::cout << "Number of view pairs: " << image_pair_stats_.size()
