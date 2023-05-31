@@ -1,6 +1,7 @@
 #include "hybrid_mapper.h"
 
 #include "base/pose.h"
+#include "optim/pose_graph_optimizer.h"
 #include "util/threading.h"
 
 namespace colmap {
@@ -19,10 +20,11 @@ HybridMapper::HybridMapper(const IncrementalMapperOptions& mapper_options,
 void HybridMapper::BeginReconstruction(Reconstruction* reconstruction) {
   CHECK(reconstruction_ == nullptr);
   reconstruction_ = reconstruction;
+  reconstruction_->Load(*database_cache_);
+  reconstruction_->SetUp(&database_cache_->CorrespondenceGraph());
 
   // Initialize all camera poses as their pose priors.
-  for (const auto& image_el : database_cache_->Images()) {
-    reconstruction->AddImage(image_el.second);
+  for (const auto& image_el : reconstruction_->Images()) {
     Image& image = reconstruction->Image(image_el.first);
     Eigen::Vector4d qvec_p2c, qvec_w2c;
     Eigen::Vector3d tvec_p2c, tvec_w2c;
@@ -39,13 +41,25 @@ void HybridMapper::BeginReconstruction(Reconstruction* reconstruction) {
   }
 
   // Read view graph stats from database.
-  const CorrespondenceGraph& correspondence_graph =
-      database_cache_->CorrespondenceGraph();
+  upgraded_image_pair_stats_.clear();
+  image_pair_stats_.clear();
 
-  for (const auto& image_pair :
-       correspondence_graph.NumCorrespondencesBetweenImages()) {
-    image_pair_stats_.emplace(image_pair.first, image_pair.second);
+  for (const auto& image_pair : reconstruction_->ImagePairs()) {
+    image_pair_stats_.emplace(image_pair.first,
+                              image_pair.second.num_total_corrs);
   }
+}
+
+void HybridMapper::EndReconstruction() {
+  CHECK_NOTNULL(reconstruction_);
+
+  reconstruction_->TearDown();
+  reconstruction_ = nullptr;
+
+  num_registrations_.clear();
+  image_pair_stats_.clear();
+  upgraded_image_pair_stats_.clear();
+  image_id_to_name_.clear();
 }
 
 const std::unordered_map<const SceneClustering::Cluster*,
@@ -117,16 +131,8 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   thread_pool.Wait();
 
   // Extract upgraded view graph stats after reconstructing clusters.
-  // std::cout << "  => Extracting upgraded view graph" << std::endl;
-  // ExtractViewGraphStats();
-
-  for (size_t i = 0; i < leaf_clusters.size(); ++i) {
-    std::cout << "Cluster " << i << ":";
-    for (const image_t image_id : leaf_clusters[i]->image_ids) {
-      std::cout << " " << image_id;
-    }
-    std::cout << std::endl;
-  }
+  std::cout << "  => Extracting upgraded view graph" << std::endl;
+  ExtractViewGraphStats();
 }
 
 void HybridMapper::MergeClusters() {
@@ -135,6 +141,9 @@ void HybridMapper::MergeClusters() {
 
 void HybridMapper::ExtractViewGraphStats() {
   // After reconstructing clusters, collect for new image pair stats.
+  const CorrespondenceGraph& correspondence_graph =
+      database_cache_->CorrespondenceGraph();
+
   for (const auto& cluster_el : reconstruction_managers_) {
     if (cluster_el.second.Size() > 0) {
       for (size_t i = 0; i < cluster_el.second.Size(); i++) {
@@ -144,18 +153,34 @@ void HybridMapper::ExtractViewGraphStats() {
 
         for (const image_t image_id : reg_image_ids) {
           const Image& image = recon.Image(image_id);
+
           num_registrations_[image_id]++;
 
-          for (const Point2D& point2D : image.Points2D()) {
-            if (point2D.HasPoint3D()) {
-              const Point3D& point3D = recon.Point3D(point2D.Point3DId());
-              for (const auto& track_elem : point3D.Track().Elements()) {
-                // Only count the shared observation once (not twice forward and
-                // backward).
-                if (image_id != track_elem.image_id &&
-                    image_id < track_elem.image_id) {
-                  const image_pair_t pair_id = Database::ImagePairToPairId(
-                      image_id, track_elem.image_id);
+          for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
+               ++point2D_idx) {
+            if (image.Point2D(point2D_idx).HasPoint3D()) {
+              const Point2D& point2D = image.Point2D(point2D_idx);
+              const std::vector<CorrespondenceGraph::Correspondence>& corrs =
+                  correspondence_graph.FindCorrespondences(image_id,
+                                                           point2D_idx);
+
+              for (const auto& corr : corrs) {
+                if (!recon.ExistsImage(corr.image_id) ||
+                    !recon.IsImageRegistered(corr.image_id)) {
+                  continue;
+                }
+                const Image& corr_image = recon.Image(corr.image_id);
+                const Point2D& corr_point2D =
+                    corr_image.Point2D(corr.point2D_idx);
+                corr_image.Point2D(corr.point2D_idx);
+
+                // Update number of shared 3D points between image pairs and
+                // make sure to only count the correspondences once (not twice
+                // forward and backward).
+                if (point2D.Point3DId() == corr_point2D.Point3DId() &&
+                    image_id < corr.image_id) {
+                  const image_pair_t pair_id =
+                      Database::ImagePairToPairId(image_id, corr.image_id);
                   if (upgraded_image_pair_stats_.count(pair_id) > 0) {
                     upgraded_image_pair_stats_.at(pair_id) += 1;
                   } else {
@@ -170,37 +195,84 @@ void HybridMapper::ExtractViewGraphStats() {
       }  // End for all reconstructions.
     }
   }  // End for all clusters.
+}
 
-  // Check for each image, how many registrations do they have
-  std::unordered_set<image_t> un_registered_image_ids_;
-  for (const auto& image_el : num_registrations_) {
-    if(image_el.second == 0){
-      un_registered_image_ids_.insert(image_el.first);
+void HybridMapper::GlobalPoseGraphOptim() {
+  PoseGraphOptimizer pgo_optim(reconstruction_);
+
+  // Reuse some of the options from BundleAdjustment.
+  BundleAdjustmentOptions ba_options = mapper_options_.GlobalBundleAdjustment();
+
+  Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
+
+  Eigen::Matrix3d cov_rot = Eigen::Matrix3d::Identity();
+  Eigen::Matrix3d cov_tvec = Eigen::Matrix3d::Identity();
+  cov_rot(0, 0) = std::pow(ba_options.pose_prior_std[0], 2);
+  cov_rot(1, 1) = std::pow(ba_options.pose_prior_std[1], 2);
+  cov_rot(2, 2) = std::pow(ba_options.pose_prior_std[2], 2);
+  cov_tvec(0, 0) = std::pow(ba_options.pose_prior_std[3], 2);
+  cov_tvec(1, 1) = std::pow(ba_options.pose_prior_std[4], 2);
+  cov_tvec(2, 2) = std::pow(ba_options.pose_prior_std[5], 2);
+  information.block<3, 3>(0, 0) = cov_rot.inverse();
+  information.block<3, 3>(3, 3) = cov_tvec.inverse();
+
+  size_t num_rel = 0, num_abs = 0;
+
+  for (const auto& cluster_el : reconstruction_managers_) {
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      const Reconstruction& recon = cluster_el.second.Get(i);
+
+      for (const auto& image_pair : upgraded_image_pair_stats_) {
+        image_t image_id1;
+        image_t image_id2;
+        Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+
+        if (!recon.ExistsImage(image_id1) || !recon.ExistsImage(image_id2) ||
+            !recon.IsImageRegistered(image_id1) ||
+            !recon.IsImageRegistered(image_id2)) {
+          continue;
+        }
+
+        const Image& image1 = recon.Image(image_id1);
+        const Image& image2 = recon.Image(image_id2);
+
+        const Eigen::Vector4d& qvec1 = image1.Qvec();
+        const Eigen::Vector3d& tvec1 = image1.Tvec();
+        const Eigen::Vector4d& qvec2 = image2.Qvec();
+        const Eigen::Vector3d& tvec2 = image2.Tvec();
+
+        Eigen::Vector4d qvec12;
+        Eigen::Vector3d tvec12;
+        ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
+        pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
+                                  information, nullptr);
+        num_rel++;
+      }
     }
   }
-  std::cout << un_registered_image_ids_.size() << " not registered!" << std::endl;
-  for (const auto& image_el : un_registered_image_ids_) {
-    std::cout << "Image id: " << image_el << " is not registered " << std::endl;
+
+  const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
+  Eigen::Vector4d qvec_p2c;
+  Eigen::Vector3d tvec_p2c;
+  InvertPose(reconstruction_->QvecCameraToPrior(),
+             reconstruction_->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+
+  for (const image_t image_id : reg_image_ids) {
+    Image& image = reconstruction_->Image(image_id);
+
+    Eigen::Vector4d qvec_measured;
+    Eigen::Vector3d tvec_measured;
+    ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                     &qvec_measured, &tvec_measured);
+    pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
+                              information, nullptr);
+    num_abs++;
   }
 
-  std::cout << "Number of view pairs: " << image_pair_stats_.size()
-            << std::endl;
-  std::cout << "Number of upgraded view pairs: " << image_pair_stats_.size()
-            << std::endl;
+  std::cout << "  => Added " << num_rel << " relative and " << num_abs
+            << " absolute pose graph constraints" << std::endl;
 
-  for (const auto& image_pair : image_pair_stats_) {
-    size_t num_total_obs = 0;
-    if (upgraded_image_pair_stats_.count(image_pair.first)) {
-      num_total_obs = upgraded_image_pair_stats_.at(image_pair.first);
-    }
-    if (num_total_obs < 100) {
-      image_t image_id1, image_id2;
-      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-      std::cout << "Pair " << image_id1 << " -- " << image_id2 << std::endl;
-      std::cout << "num total corres: " << image_pair.second
-                << " -- num total observations: " << num_total_obs << std::endl;
-    }
-  }
+  pgo_optim.Solve();
 }
 
 void HybridMapper::ReconstructCluster(

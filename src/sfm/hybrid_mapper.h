@@ -17,6 +17,9 @@ class HybridMapper {
 
   void BeginReconstruction(Reconstruction* reconstruction);
 
+  // Cleanup the mapper after the current reconstruction is done. 
+  void EndReconstruction();
+
   const std::unordered_map<const SceneClustering::Cluster*,
                            ReconstructionManager>&
   GetReconstructionManagers() const;
@@ -31,6 +34,10 @@ class HybridMapper {
   void MergeClusters();
 
   void ExtractViewGraphStats();
+
+  void GlobalPoseGraphOptim();
+
+  void ReconstructInlierTracks();
 
  private:
   void ReconstructCluster(const std::vector<image_t>& image_ids,

@@ -161,64 +161,62 @@ int main(int argc, char* argv[]) {
 
     const std::vector<image_t>& reg_image_ids = recon.RegImageIds();
 
-    for (const image_t image_id : reg_image_ids) {
-      const Image& image = recon.Image(image_id);
-
-      for (const Point2D& point2D : image.Points2D()) {
-        if (point2D.HasPoint3D()) {
-          const Point3D& point3D = recon.Point3D(point2D.Point3DId());
-          for (const auto& track_elem : point3D.Track().Elements()) {
-            // Only count the shared observation once (not twice forward and
-            // backward).
-            if (image_id != track_elem.image_id &&
-                image_id < track_elem.image_id) {
-              const image_pair_t pair_id =
-                  Database::ImagePairToPairId(image_id, track_elem.image_id);
-              upgraded_image_pair_stats[pair_id] += 1;
-            }
-          }
-        }
-      }
-    }
-
-    // const CorrespondenceGraph& correspondence_graph =
-    //     database_cache.CorrespondenceGraph();
-    // for (const auto image_id : reg_image_ids) {
-
+    // for (const image_t image_id : reg_image_ids) {
     //   const Image& image = recon.Image(image_id);
 
-    //   for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
-    //        ++point2D_idx) {
-    //     if (image.Point2D(point2D_idx).HasPoint3D()) {
-
-    //       const Point2D& point2D = image.Point2D(point2D_idx);
-    //       const std::vector<CorrespondenceGraph::Correspondence>& corrs =
-    //           correspondence_graph.FindCorrespondences(image_id,
-    //           point2D_idx);
-
-    //       for (const auto& corr : corrs) {
-
-    //         class Image& corr_image = recon.Image(corr.image_id);
-    //         const Point2D& corr_point2D =
-    //         corr_image.Point2D(corr.point2D_idx);
-    //         //corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
-    //         //
-    //         corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
-    //         //  Update number of shared 3D points between image pairs and
-    //         make
-    //         //  sure to only count the correspondences once (not twice
-    //         forward
-    //         //  and backward).
-    //         if (point2D.Point3DId() == corr_point2D.Point3DId() &&
-    //             (false || image_id < corr.image_id)) {
+    //   for (const Point2D& point2D : image.Points2D()) {
+    //     if (point2D.HasPoint3D()) {
+    //       const Point3D& point3D = recon.Point3D(point2D.Point3DId());
+    //       for (const auto& track_elem : point3D.Track().Elements()) {
+    //         // Only count the shared observation once (not twice forward and
+    //         // backward).
+    //         if (image_id != track_elem.image_id &&
+    //             image_id < track_elem.image_id) {
     //           const image_pair_t pair_id =
-    //               Database::ImagePairToPairId(image_id, corr.image_id);
+    //               Database::ImagePairToPairId(image_id, track_elem.image_id);
     //           upgraded_image_pair_stats[pair_id] += 1;
     //         }
     //       }
     //     }
     //   }
     // }
+
+    const CorrespondenceGraph& correspondence_graph =
+        database_cache.CorrespondenceGraph();
+    for (const auto image_id : reg_image_ids) {
+
+      const Image& image = recon.Image(image_id);
+
+      for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
+           ++point2D_idx) {
+        if (image.Point2D(point2D_idx).HasPoint3D()) {
+
+          const Point2D& point2D = image.Point2D(point2D_idx);
+          const std::vector<CorrespondenceGraph::Correspondence>& corrs =
+              correspondence_graph.FindCorrespondences(image_id,
+              point2D_idx);
+
+          for (const auto& corr : corrs) {
+
+            class Image& corr_image = recon.Image(corr.image_id);
+            const Point2D& corr_point2D =
+            corr_image.Point2D(corr.point2D_idx);
+            //corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
+            //
+            //corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
+            //  Update number of shared 3D points between image pairs and make
+            //  sure to only count the correspondences once (not twice forward
+            //  and backward).
+            if (point2D.Point3DId() == corr_point2D.Point3DId() &&
+                (false || image_id < corr.image_id)) {
+              const image_pair_t pair_id =
+                  Database::ImagePairToPairId(image_id, corr.image_id);
+              upgraded_image_pair_stats[pair_id] += 1;
+            }
+          }
+        }
+      }
+    }
 
     for (const auto& image_pair : image_pair_stats) {
       if (upgraded_image_pair_stats.count(image_pair.first) == 0) {
