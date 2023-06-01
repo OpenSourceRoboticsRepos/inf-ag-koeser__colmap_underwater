@@ -31,6 +31,8 @@ class HybridMapper {
 
   void ReconstructClusters(const int num_workers, const int init_num_trials);
 
+  void ReconstructMissingImages(const int num_workers, const int init_num_trials);
+
   void MergeClusters();
 
   void ExtractViewGraphStats();

@@ -134,6 +134,13 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   // Extract upgraded view graph stats after reconstructing clusters.
   std::cout << "  => Extracting upgraded view graph" << std::endl;
   ExtractViewGraphStats();
+
+  std::cout << "Un-registered images: " << std::endl;
+  for (const auto& image : num_registrations_) {
+    if (image.second == 0) {
+      std::cout << "image " << image.first << " is not registered" << std::endl;
+    }
+  }
 }
 
 void HybridMapper::MergeClusters() {

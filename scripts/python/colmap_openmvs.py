@@ -131,8 +131,10 @@ def parse_args():
         "-e", "--exp_name", help="experiment name", type=str, default="exp1"
     )
     group.add_argument(
-        "--gpu_index", help="GPU index (-1 for automatic, > 0 to select a specific GPU device)",
-        type=int, default=-1
+        "--gpu_index",
+        help="GPU index (-1 for automatic, > 0 to select a specific GPU device)",
+        type=int,
+        default=-1,
     )
     group.add_argument(
         "--skip_color_normalization",
@@ -204,13 +206,13 @@ def parse_args():
         "--sparse_max_image_size",
         help="Maximum image size, otherwise image will be down-scaled.",
         type=int,
-        default=3200
+        default=3200,
     )
     group.add_argument(
         "--use_domain_size_pooling",
         help="whether to use domain size pooling in feature extraction. (This helps to increase number of features, however it runs on CPU, so it is slow)",
         action="store_true",
-        default=False
+        default=False,
     )
     group.add_argument(
         "--fix_intrin",
@@ -222,7 +224,7 @@ def parse_args():
         "--hybrid_mapper",
         help="whether to use hybrid mapper for sparse reconstruction. (Hybrid mapper is a combination of global mapper and incremental mapper)",
         action="store_true",
-        default=False
+        default=False,
     )
     group.add_argument(
         "--leaf_max_num_images",
@@ -234,19 +236,13 @@ def parse_args():
         "--image_overlap",
         help="the number of overlapping images between child clusters. This option is only for hybrid mapper",
         type=int,
-        default=40
-    )
-    group.add_argument(
-        "--hierarchical_clustering",
-        help="Use hierarchical_clustering clustering instead of flat clustering",
-        action="store_true",
-        default=False
+        default=40,
     )
     group.add_argument(
         "--min_num_matches",
         help="The minimum number of matches for inlier matches to be considered.",
         type=int,
-        default=15
+        default=15,
     )
     group.add_argument(
         "--ba_local_num_images",
@@ -410,7 +406,6 @@ class COLMAPOpenMVSPipeline:
         self.hybrid_mapper: bool = args.hybrid_mapper
         self.leaf_max_num_images: int = args.leaf_max_num_images
         self.image_overlap: int = args.image_overlap
-        self.hierarchical_clustering: bool = args.hierarchical_clustering
 
         self.min_num_matches: int = args.min_num_matches
         self.ba_local_num_images: int = args.ba_local_num_images
@@ -427,7 +422,7 @@ class COLMAPOpenMVSPipeline:
         self.refine_all_after: int = args.ba_refine_all_after_num_images
         self.write_snapshot: bool = args.write_snapshot
         self.snapshot_images_freq: int = args.snapshot_images_freq
-        
+
         self.database_path: Path = self.output_path / "database.db"
         self.sparse_path: Path = self.exp_path / "sparse"
         if self.write_snapshot:
@@ -575,7 +570,7 @@ class COLMAPOpenMVSPipeline:
                 "--SiftExtraction.max_image_size",
                 f"{self.sparse_max_image_size}",
                 "--SiftExtraction.domain_size_pooling",
-                f"{self.use_domain_size_pooling}"
+                f"{self.use_domain_size_pooling}",
             ]
 
             if self.known_intrin:
@@ -654,8 +649,6 @@ class COLMAPOpenMVSPipeline:
                 f"{self.leaf_max_num_images}",
                 "--image_overlap",
                 f"{self.image_overlap}",
-                "--is_hierarchical",
-                "true" if self.hierarchical_clustering else "false"
             ]
         if self.fix_intrin:
             mapper_cmds += [
