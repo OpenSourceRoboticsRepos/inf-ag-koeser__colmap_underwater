@@ -237,6 +237,12 @@ def parse_args():
         default=40
     )
     group.add_argument(
+        "--hierarchical_clustering",
+        help="Use hierarchical_clustering clustering instead of flat clustering",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
         "--min_num_matches",
         help="The minimum number of matches for inlier matches to be considered.",
         type=int,
@@ -404,6 +410,7 @@ class COLMAPOpenMVSPipeline:
         self.hybrid_mapper: bool = args.hybrid_mapper
         self.leaf_max_num_images: int = args.leaf_max_num_images
         self.image_overlap: int = args.image_overlap
+        self.hierarchical_clustering: bool = args.hierarchical_clustering
 
         self.min_num_matches: int = args.min_num_matches
         self.ba_local_num_images: int = args.ba_local_num_images
@@ -646,7 +653,9 @@ class COLMAPOpenMVSPipeline:
                 "--leaf_max_num_images",
                 f"{self.leaf_max_num_images}",
                 "--image_overlap",
-                f"{self.image_overlap}"
+                f"{self.image_overlap}",
+                "--is_hierarchical",
+                "true" if self.hierarchical_clustering else "false"
             ]
         if self.fix_intrin:
             mapper_cmds += [

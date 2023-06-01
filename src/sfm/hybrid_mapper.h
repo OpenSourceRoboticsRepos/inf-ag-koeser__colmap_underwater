@@ -17,7 +17,7 @@ class HybridMapper {
 
   void BeginReconstruction(Reconstruction* reconstruction);
 
-  // Cleanup the mapper after the current reconstruction is done. 
+  // Cleanup the mapper after the current reconstruction is done.
   void EndReconstruction();
 
   const std::unordered_map<const SceneClustering::Cluster*,
@@ -44,6 +44,9 @@ class HybridMapper {
                           ReconstructionManager* reconstruction_manager,
                           const int init_num_trails,
                           const int num_threads_per_worker);
+
+  bool TriangulateTrack(const IncrementalTriangulator::Options& tri_options,
+                        const Track& track);
 
   void MergeClusters(const SceneClustering::Cluster& cluster);
 

@@ -204,11 +204,8 @@ class Reconstruction {
   // merging the two clouds and their tracks. The coordinate frames of the two
   // reconstructions are aligned using the projection centers of common
   // registered images. Return true if the two reconstructions could be merged.
-  //
-  // @param align: If align is false: then direct merge the given reconstruction
-  // without computing the similarity transform
   bool Merge(const Reconstruction& reconstruction,
-             const double max_reproj_error, const bool align = true);
+             const double max_reproj_error);
 
   // Align the given reconstruction with a set of pre-defined camera positions.
   // Assuming that locations[i] gives the 3D coordinates of the center

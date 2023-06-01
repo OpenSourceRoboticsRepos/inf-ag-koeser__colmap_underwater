@@ -1,6 +1,7 @@
 #include "hybrid_mapper.h"
 
 #include "base/pose.h"
+#include "estimators/triangulation.h"
 #include "optim/pose_graph_optimizer.h"
 #include "util/threading.h"
 
@@ -25,17 +26,17 @@ void HybridMapper::BeginReconstruction(Reconstruction* reconstruction) {
 
   // Initialize all camera poses as their pose priors.
   for (const auto& image_el : reconstruction_->Images()) {
-    Image& image = reconstruction->Image(image_el.first);
+    Image& image = reconstruction_->Image(image_el.first);
     Eigen::Vector4d qvec_p2c, qvec_w2c;
     Eigen::Vector3d tvec_p2c, tvec_w2c;
-    InvertPose(reconstruction->QvecCameraToPrior(),
-               reconstruction->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
+    InvertPose(reconstruction_->QvecCameraToPrior(),
+               reconstruction_->TvecCameraToPrior(), &qvec_p2c, &tvec_p2c);
     ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
                      &qvec_w2c, &tvec_w2c);
     image.SetQvec(qvec_w2c);
     image.SetTvec(tvec_w2c);
 
-    reconstruction->RegisterImage(image_el.first);
+    reconstruction_->RegisterImage(image_el.first);
 
     num_registrations_.emplace(image_el.first, 0);
   }
@@ -195,6 +196,20 @@ void HybridMapper::ExtractViewGraphStats() {
       }  // End for all reconstructions.
     }
   }  // End for all clusters.
+
+  for (const auto& image_pair : image_pair_stats_) {
+    size_t total_num_obs = 0;
+    image_t image_id1, image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+    if (upgraded_image_pair_stats_.count(image_pair.first) > 0) {
+      total_num_obs = upgraded_image_pair_stats_.at(image_pair.first);
+    }
+    if (total_num_obs < 10) {
+      std::cout << image_id1 << " -- " << image_id2 << " has " << total_num_obs
+                << " / " << image_pair.second << " correspondences"
+                << std::endl;
+    }
+  }
 }
 
 void HybridMapper::GlobalPoseGraphOptim() {
@@ -264,8 +279,8 @@ void HybridMapper::GlobalPoseGraphOptim() {
     Eigen::Vector3d tvec_measured;
     ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
                      &qvec_measured, &tvec_measured);
-    pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
-                              information, nullptr);
+    // pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
+    //                           information, nullptr);
     num_abs++;
   }
 
@@ -273,6 +288,48 @@ void HybridMapper::GlobalPoseGraphOptim() {
             << " absolute pose graph constraints" << std::endl;
 
   pgo_optim.Solve();
+}
+
+void HybridMapper::ReconstructInlierTracks() {
+  // First merge all sub-reconstructions to collect for all tracks.
+  MergeClusters();
+  // Collect for all inlier tracks and re-estimate them using the optimized
+  // poses.
+
+  const Reconstruction& merged_recon =
+      reconstruction_managers_.begin()->second.Get(0);
+
+  // Re-use some options from IncrementalTriangulator.
+  IncrementalTriangulator::Options tri_options =
+      mapper_options_.Triangulation();
+
+  const auto& points3Ds = merged_recon.Points3D();
+  for (const auto& point3D_el : points3Ds) {
+    if (point3D_el.second.Track().Length() < 2 ||
+        (point3D_el.second.Track().Length() == 2 &&
+         tri_options.ignore_two_view_tracks)) {
+      continue;
+    }
+    const Track& track = point3D_el.second.Track();
+    TriangulateTrack(tri_options, track);
+  }
+
+  // Bundle adjust the triangulated 3D points.
+  auto ba_options = mapper_options_.GlobalBundleAdjustment();
+  ba_options.refine_focal_length = false;
+  ba_options.refine_principal_point = false;
+  ba_options.refine_extra_params = false;
+  ba_options.refine_extrinsics = false;
+
+  // Configure bundle adjustment to adjust only 3D points.
+  BundleAdjustmentConfig ba_config;
+  for (const image_t image_id : reconstruction_->RegImageIds()) {
+    ba_config.AddImage(image_id);
+  }
+
+  reconstruction_->FilterObservationsWithNegativeDepth();
+  BundleAdjuster bundle_adjuster(ba_options, ba_config);
+  CHECK(bundle_adjuster.Solve(reconstruction_));
 }
 
 void HybridMapper::ReconstructCluster(
@@ -302,6 +359,65 @@ void HybridMapper::ReconstructCluster(
   mapper.Wait();
 }
 
+bool HybridMapper::TriangulateTrack(
+    const IncrementalTriangulator::Options& tri_options, const Track& track) {
+  // Setup data for triangulation estimation.
+  std::vector<TriangulationEstimator::PointData> point_data;
+  point_data.resize(track.Length());
+  std::vector<TriangulationEstimator::PoseData> pose_data;
+  pose_data.resize(track.Length());
+  for (size_t i = 0; i < track.Length(); i++) {
+    const TrackElement& track_el = track.Element(i);
+    const Image& image = reconstruction_->Image(track_el.image_id);
+    const Point2D& point2D = image.Point2D(track_el.point2D_idx);
+    const Camera& camera = reconstruction_->Camera(image.CameraId());
+
+    point_data[i].point = point2D.XY();
+    point_data[i].point_normalized = camera.ImageToWorld(point_data[i].point);
+    pose_data[i].proj_matrix = image.ProjectionMatrix();
+    pose_data[i].proj_center = image.ProjectionCenter();
+    pose_data[i].camera = &camera;
+  }
+
+  // Setup estimation options.
+  EstimateTriangulationOptions tri_est_options;
+  tri_est_options.min_tri_angle = DegToRad(tri_options.min_angle);
+  tri_est_options.residual_type =
+      TriangulationEstimator::ResidualType::ANGULAR_ERROR;
+  tri_est_options.ransac_options.max_error =
+      DegToRad(tri_options.create_max_angle_error);
+  tri_est_options.ransac_options.confidence = 0.9999;
+  tri_est_options.ransac_options.min_inlier_ratio = 0.02;
+  tri_est_options.ransac_options.max_num_trials = 10000;
+
+  // Enforce exhaustive sampling for small track lengths.
+  const size_t kExhaustiveSamplingThreshold = 15;
+  if (point_data.size() <= kExhaustiveSamplingThreshold) {
+    tri_est_options.ransac_options.min_num_trials =
+        NChooseK(point_data.size(), 2);
+  }
+
+  // Estimate triangulation.
+  Eigen::Vector3d xyz;
+  std::vector<char> inlier_mask;
+  if (!EstimateTriangulation(tri_est_options, point_data, pose_data,
+                             &inlier_mask, &xyz)) {
+    return 0;
+  }
+
+  Track new_track;
+  new_track.Reserve(track.Length());
+  for (size_t i = 0; i < inlier_mask.size(); ++i) {
+    if (inlier_mask[i]) {
+      new_track.AddElement(track.Element(i));
+    }
+  }
+
+  // Add estimated point to reconstruction.
+  reconstruction_->AddPoint3D(xyz, std::move(new_track));
+  return true;
+}
+
 void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
   // Extract all reconstructions from all child clusters.
   std::vector<Reconstruction*> reconstructions;
@@ -322,8 +438,7 @@ void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
     for (size_t i = 0; i < reconstructions.size(); ++i) {
       for (size_t j = 0; j < i; ++j) {
         const double kMaxReprojError = 8.0;
-        if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError,
-                                      false)) {
+        if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError)) {
           reconstructions.erase(reconstructions.begin() + j);
           merge_success = true;
           break;

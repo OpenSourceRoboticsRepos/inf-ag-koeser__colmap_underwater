@@ -730,6 +730,8 @@ int RunHybridMapper(int argc, char** argv) {
   options.AddDefaultOption("image_overlap", &clustering_options.image_overlap);
   options.AddDefaultOption("leaf_max_num_images",
                            &clustering_options.leaf_max_num_images);
+  options.AddDefaultOption("is_hierarchical",
+                           &clustering_options.is_hierarchical);
   options.AddMapperOptions();
   options.Parse(argc, argv);
 
