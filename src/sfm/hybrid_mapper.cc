@@ -63,14 +63,9 @@ void HybridMapper::EndReconstruction() {
   image_id_to_name_.clear();
 }
 
-const std::unordered_map<const SceneClustering::Cluster*,
-                         ReconstructionManager>&
-HybridMapper::GetReconstructionManagers() const {
-  return reconstruction_managers_;
-}
-std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>&
-HybridMapper::GetReconstructionManagers() {
-  return reconstruction_managers_;
+const Reconstruction& HybridMapper::GetReconstruction() const {
+  CHECK_NOTNULL(reconstruction_);
+  return *reconstruction_;
 }
 
 void HybridMapper::PartitionScene(
@@ -97,11 +92,6 @@ void HybridMapper::ReconstructClusters(const int num_workers,
     std::cout << StringPrintf("  Cluster %d with %d images", i + 1,
                               leaf_clusters[i]->image_ids.size())
               << std::endl;
-    std::cout << std::endl;
-    std::cout << "Image ids of cluster " << i << ":";
-    for (const image_t image_id : leaf_clusters[i]->image_ids) {
-      std::cout << " " << image_id;
-    }
     std::cout << std::endl;
   }
 
@@ -145,20 +135,15 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   }
   thread_pool.Wait();
 
-  // Extract upgraded view graph stats after reconstructing clusters.
-  std::cout << "  => Extracting the upgraded view graph" << std::endl;
-
   std::vector<const Reconstruction*> sub_recons;
   for (const auto& cluster_el : reconstruction_managers_) {
     if (cluster_el.second.Size() > 0) {
       for (size_t i = 0; i < cluster_el.second.Size(); i++) {
-        const Reconstruction& recon = cluster_el.second.Get(i);
-        sub_recons.push_back(&recon);
+        sub_recons.push_back(&cluster_el.second.Get(i));
       }
     }
   }
-  ExtractViewGraphStats(sub_recons, num_registrations_,
-                        upgraded_image_pair_stats_);
+  ExtractViewGraphStats(sub_recons);
 }
 
 void HybridMapper::ReconstructWeakArea(const int init_num_trials) {
@@ -204,7 +189,6 @@ void HybridMapper::ReconstructWeakArea(const int init_num_trials) {
   }
 
   std::vector<image_t> image_ids(weak_image_ids.begin(), weak_image_ids.end());
-  ReconstructionManager reconstruction_manager;
 
   IncrementalMapperOptions mapper_options = mapper_options_;
   mapper_options.multiple_models = true;
@@ -212,30 +196,18 @@ void HybridMapper::ReconstructWeakArea(const int init_num_trials) {
   mapper_options.min_model_size = 3;
   mapper_options.init_num_trials = init_num_trials;
 
-  ReconstructCluster(mapper_options, image_ids, &reconstruction_manager);
+  // ReconstructCluster(mapper_options, image_ids, &weak_area_reconstructions_);
 
-  std::vector<const Reconstruction*> sub_recons;
-  std::cout << "Number of reconstructions: " << reconstruction_manager.Size()
-            << std::endl;
-  for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
-    const Reconstruction& recon = reconstruction_manager.Get(i);
-    sub_recons.push_back(&recon);
-  }
-
-  std::unordered_map<image_pair_t, size_t> image_pair_stats;
-  std::unordered_map<image_t, size_t> num_registrations;
-  ExtractViewGraphStats(sub_recons, num_registrations, image_pair_stats);
-
-  // Add the new view graph to the current upgraded image pair stats
-  for (const auto& image : num_registrations) {
-    num_registrations[image.first] += image.second;
-  }
+  // std::vector<const Reconstruction*> sub_recons;
+  // for (size_t i = 0; i < weak_area_reconstructions_.Size(); i++) {
+  //   const Reconstruction& recon = weak_area_reconstructions_.Get(i);
+  //   sub_recons.push_back(&recon);
+  // }
+  // ExtractViewGraphStats(sub_recons);
 }
 
 void HybridMapper::ExtractViewGraphStats(
-    const std::vector<const Reconstruction*>& reconstructions,
-    std::unordered_map<image_t, size_t>& num_registrations,
-    std::unordered_map<image_pair_t, size_t>& image_pair_stats) {
+    const std::vector<const Reconstruction*>& reconstructions) {
   // After reconstructing clusters, collect for new image pair stats.
   const CorrespondenceGraph& correspondence_graph =
       database_cache_->CorrespondenceGraph();
@@ -246,7 +218,7 @@ void HybridMapper::ExtractViewGraphStats(
     for (const image_t image_id : reg_image_ids) {
       const Image& image = recon->Image(image_id);
 
-      num_registrations[image_id]++;
+      num_registrations_[image_id]++;
 
       for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
            ++point2D_idx) {
@@ -271,10 +243,10 @@ void HybridMapper::ExtractViewGraphStats(
                 image_id < corr.image_id) {
               const image_pair_t pair_id =
                   Database::ImagePairToPairId(image_id, corr.image_id);
-              if (image_pair_stats.count(pair_id) > 0) {
-                image_pair_stats.at(pair_id) += 1;
+              if (upgraded_image_pair_stats_.count(pair_id) > 0) {
+                upgraded_image_pair_stats_.at(pair_id) += 1;
               } else {
-                image_pair_stats.emplace(pair_id, 1);
+                upgraded_image_pair_stats_.emplace(pair_id, 1);
               }
             }
           }
@@ -403,6 +375,25 @@ void HybridMapper::ReconstructInlierTracks() {
   reconstruction_->FilterObservationsWithNegativeDepth();
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
   CHECK(bundle_adjuster.Solve(reconstruction_));
+}
+
+const std::unordered_map<const SceneClustering::Cluster*,
+                         ReconstructionManager>&
+HybridMapper::GetReconstructionManagers() const {
+  return reconstruction_managers_;
+}
+std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>&
+HybridMapper::GetReconstructionManagers() {
+  return reconstruction_managers_;
+}
+
+const std::unordered_map<image_pair_t, size_t>&
+HybridMapper::UpgradedImagePairStats() const {
+  return upgraded_image_pair_stats_;
+}
+const std::unordered_map<image_t, size_t>& HybridMapper::NumRegistrations()
+    const {
+  return num_registrations_;
 }
 
 void HybridMapper::ReconstructCluster(

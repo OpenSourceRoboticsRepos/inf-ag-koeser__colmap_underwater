@@ -20,11 +20,7 @@ class HybridMapper {
   // Cleanup the mapper after the current reconstruction is done.
   void EndReconstruction();
 
-  const std::unordered_map<const SceneClustering::Cluster*,
-                           ReconstructionManager>&
-  GetReconstructionManagers() const;
-  std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>&
-  GetReconstructionManagers();
+  const Reconstruction& GetReconstruction() const;
 
   void PartitionScene(const SceneClustering::Options& clustering_options,
                       const Database& database);
@@ -34,13 +30,21 @@ class HybridMapper {
   void ReconstructWeakArea(const int init_num_trials);
 
   void ExtractViewGraphStats(
-      const std::vector<const Reconstruction*>& reconstructions,
-      std::unordered_map<image_t, size_t>& num_registrations,
-      std::unordered_map<image_pair_t, size_t>& image_pair_stats);
+      const std::vector<const Reconstruction*>& reconstructions);
 
   void GlobalPoseGraphOptim();
 
   void ReconstructInlierTracks();
+
+  const std::unordered_map<const SceneClustering::Cluster*,
+                           ReconstructionManager>&
+  GetReconstructionManagers() const;
+  std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>&
+  GetReconstructionManagers();
+
+  const std::unordered_map<image_pair_t, size_t>& UpgradedImagePairStats()
+      const;
+  const std::unordered_map<image_t, size_t>& NumRegistrations() const;
 
  private:
   void ReconstructCluster(const IncrementalMapperOptions& mapper_options,
@@ -64,14 +68,12 @@ class HybridMapper {
   // Class that holds data of the reconstruction.
   Reconstruction* reconstruction_;
 
-  // Beginning Two-view stats.
-  std::unordered_map<image_pair_t, size_t> image_pair_stats_;
-
-  // Upgraded two-view stats.
-  std::unordered_map<image_pair_t, size_t> upgraded_image_pair_stats_;
-
-  // The number of reconstructions in which images are registered.
+  // Collect how many times an image is registered.
   std::unordered_map<image_t, size_t> num_registrations_;
+  // Image pair stats from the database.
+  std::unordered_map<image_pair_t, size_t> image_pair_stats_;
+  // Upgraded image pair stats.
+  std::unordered_map<image_pair_t, size_t> upgraded_image_pair_stats_;
 
   std::unique_ptr<SceneClustering> scene_clustering_;
 
@@ -79,6 +81,8 @@ class HybridMapper {
 
   std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
       reconstruction_managers_;
+
+  ReconstructionManager weak_area_reconstructions_;
 };
 }  // namespace colmap
 #endif

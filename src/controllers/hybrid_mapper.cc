@@ -116,8 +116,6 @@ void HybridMapperController::Run() {
                              options_.database_path, options_.image_path);
   hybrid_mapper.BeginReconstruction(&global_recon);
 
-  PrintHeading1("Partitioning the scene");
-
   //////////////////////////////////////////////////////////////////////////////
   // Cluster scene
   //////////////////////////////////////////////////////////////////////////////
@@ -133,11 +131,11 @@ void HybridMapperController::Run() {
   hybrid_mapper.ReconstructClusters(options_.num_workers,
                                     options_.init_num_trials);
 
-  PrintHeading1("Reconstructing weak areas");
-  hybrid_mapper.ReconstructWeakArea(options_.init_num_trials);
+  // PrintHeading1("Reconstructing weak areas");
+  // hybrid_mapper.ReconstructWeakArea(options_.init_num_trials);
 
-  // PrintHeading1("Global pose graph optimization");
-  // hybrid_mapper.GlobalPoseGraphOptim();
+  PrintHeading1("Global pose graph optimization");
+  hybrid_mapper.GlobalPoseGraphOptim();
 
   PrintHeading1("Reconstruct inlier tracks");
   hybrid_mapper.ReconstructInlierTracks();
@@ -150,9 +148,9 @@ void HybridMapperController::Run() {
 
   global_recon.TearDown();
 
-  // IncrementalMapper inc_mapper(&database_cache_);
-  // inc_mapper.BeginReconstruction(&global_recon);
-  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  IncrementalMapper inc_mapper(&database_cache_);
+  inc_mapper.BeginReconstruction(&global_recon);
+  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
   if (mapper_options_.extract_colors) {
     PrintHeading1("Extracting color");
@@ -179,81 +177,6 @@ void HybridMapperController::Run() {
   //     reconstruction_manager_->Get(idx) = recon;
   //   }
   // }
-
-  // std::unordered_map<const SceneClustering::Cluster*,
-  //                    std::vector<std::unordered_map<
-  //                        image_pair_t, Reconstruction::ImagePairStat>>>
-  //     image_pair_stats;
-
-  // ExtractImagePairStats(&reconstruction_managers, image_pair_stats,
-  //                       mapper_options_, database_path_, image_id_to_name);
-
-  // ////////////////////////////////////////////////////////////////////////////
-  // // Estimate global pose graph
-  // ////////////////////////////////////////////////////////////////////////////
-  // PrintHeading1("Estimating global pose graph");
-
-  // EstimateGlobalPoseGraph(&reconstruction_managers, &image_pair_stats,
-  //                         &global_recon);
-
-  /// Debug: This is to write out each sub-reconstruction from the clustewrs.
-  // for (const auto& cluster : leaf_clusters) {
-  //   auto& reconstruction_manager = reconstruction_managers.at(cluster);
-  //   for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
-  //     reconstruction_manager_->Add();
-  //     reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
-  //         reconstruction_manager.Get(i);
-  //   }
-  // }
-  // // Add the global reconstruction to the manager.
-  // reconstruction_manager_->Add();
-  // reconstruction_manager_->Get(reconstruction_manager_->Size() - 1) =
-  //     global_recon;
-
-  // PrintHeading1("Correct and refine 3D points");
-  // CorrectAndRefine3DPoints(&reconstruction_managers, global_recon,
-  //                          mapper_options_);
-
-  // PrintHeading1("Merging clusters");
-  // MergeClusters(*scene_clustering.GetRootCluster(),
-  // &reconstruction_managers);
-
-  // CHECK_EQ(reconstruction_managers.size(), 1);
-  // *reconstruction_manager_ =
-  // std::move(reconstruction_managers.begin()->second);
-
-  // Reconstruction& final_global_recon =
-  //     reconstruction_manager_->Get(reconstruction_manager_->Size() - 1);
-  // IncrementalMapper mapper(&database_cache_);
-  // mapper.BeginReconstruction(&final_global_recon);
-
-  // std::cout << "  => Merged reconstruction, "
-  //           << final_global_recon.NumRegImages() << " / "
-  //           << global_recon.NumRegImages() << " images registered" <<
-  //           std::endl;
-
-  // ReconstructMissingImages(mapper_options_, global_recon, &mapper,
-  //                          final_global_recon);
-
-  // // Now, delete the global recon and swtich to the final global recon
-  // global_recon.TearDown();
-
-  // //////////////////////////////////////////////////////////////////////////////
-  // // Bundle adjustment
-  // //////////////////////////////////////////////////////////////////////////////
-
-  // PrintHeading1("Final global bundle adjustment");
-  // IterativeGlobalRefinement(mapper_options_, &mapper);
-
-  // if (mapper_options_.extract_colors) {
-  //   PrintHeading1("Extracting color");
-  //   final_global_recon.ExtractColorsForAllImages(image_path_);
-  // }
-
-  // Also output the old global recon where the pose graph results are stored.
-  // size_t idx = reconstruction_manager_->Add();
-  // reconstruction_manager_->Get(idx) = global_recon;
-
   std::cout << std::endl;
   GetTimer().PrintMinutes();
 }
