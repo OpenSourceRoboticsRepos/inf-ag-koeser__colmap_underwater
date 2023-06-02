@@ -133,7 +133,7 @@ int main(int argc, char* argv[]) {
     recon.Read(recon_path);
   }
 
-  if (true) {
+  if (false) {
     const std::string recon_path =
         "/data2/mshe/omv_src/colmap-project/dataset/AL548_003_Anton_mission116/"
         "subset/result/hybrid_sfm/sparse/0/";
@@ -184,26 +184,21 @@ int main(int argc, char* argv[]) {
     const CorrespondenceGraph& correspondence_graph =
         database_cache.CorrespondenceGraph();
     for (const auto image_id : reg_image_ids) {
-
       const Image& image = recon.Image(image_id);
 
       for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
            ++point2D_idx) {
         if (image.Point2D(point2D_idx).HasPoint3D()) {
-
           const Point2D& point2D = image.Point2D(point2D_idx);
           const std::vector<CorrespondenceGraph::Correspondence>& corrs =
-              correspondence_graph.FindCorrespondences(image_id,
-              point2D_idx);
+              correspondence_graph.FindCorrespondences(image_id, point2D_idx);
 
           for (const auto& corr : corrs) {
-
             class Image& corr_image = recon.Image(corr.image_id);
-            const Point2D& corr_point2D =
-            corr_image.Point2D(corr.point2D_idx);
-            //corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
+            const Point2D& corr_point2D = corr_image.Point2D(corr.point2D_idx);
+            // corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
             //
-            //corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
+            // corr_image.IncrementCorrespondenceHasPoint3D(corr.point2D_idx);
             //  Update number of shared 3D points between image pairs and make
             //  sure to only count the correspondences once (not twice forward
             //  and backward).
@@ -232,6 +227,24 @@ int main(int argc, char* argv[]) {
     // for(const auto& image_pair: upgraded_image_pair_stats){
     //   std::cout << "Total: " << image_pair.second << std::endl;
     // }
+  }
+
+  if (true) {
+    const std::string database_path =
+        "/data/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/"
+        "munition_data/AL548_003_Anton_mission116/Anton_116_reconstruction/"
+        "subset/result/database.db";
+    Database database(database_path);
+
+    DatabaseCache database_cache;
+    database_cache.Load(database, 15, true, {});
+
+    const CorrespondenceGraph& correspondence_graph =
+        database_cache.CorrespondenceGraph();
+
+    std::unordered_set<image_t> image_ids = {171, 82};
+
+    database_cache.Images();
   }
   return true;
 }

@@ -27,7 +27,7 @@ class HybridMapper {
 
   void ReconstructClusters(const int num_workers, const int init_num_trials);
 
-  void ReconstructWeakArea(const int init_num_trials);
+  void ReconstructWeakArea(const int num_workers, const int init_num_trials);
 
   void ExtractViewGraphStats(
       const std::vector<const Reconstruction*>& reconstructions);
@@ -54,7 +54,11 @@ class HybridMapper {
   bool TriangulateTrack(const IncrementalTriangulator::Options& tri_options,
                         const Track& track);
 
+  std::vector<std::vector<image_t>> FindLocalAreas(
+      const std::unordered_set<image_t>& image_ids, const size_t max_num_images, const double max_distance) const;
+
   void MergeClusters();
+
   void MergeClusters(const SceneClustering::Cluster& cluster);
 
   // Class that holds options for incremental mapping.
@@ -82,7 +86,7 @@ class HybridMapper {
   std::unordered_map<const SceneClustering::Cluster*, ReconstructionManager>
       reconstruction_managers_;
 
-  ReconstructionManager weak_area_reconstructions_;
+  std::vector<ReconstructionManager> weak_area_reconstructions_;
 };
 }  // namespace colmap
 #endif
