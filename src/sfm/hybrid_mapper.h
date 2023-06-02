@@ -31,25 +31,26 @@ class HybridMapper {
 
   void ReconstructClusters(const int num_workers, const int init_num_trials);
 
-  void ReconstructMissingImages(const int num_workers, const int init_num_trials);
+  void ReconstructWeakArea(const int init_num_trials);
 
-  void MergeClusters();
-
-  void ExtractViewGraphStats();
+  void ExtractViewGraphStats(
+      const std::vector<const Reconstruction*>& reconstructions,
+      std::unordered_map<image_t, size_t>& num_registrations,
+      std::unordered_map<image_pair_t, size_t>& image_pair_stats);
 
   void GlobalPoseGraphOptim();
 
   void ReconstructInlierTracks();
 
  private:
-  void ReconstructCluster(const std::vector<image_t>& image_ids,
-                          ReconstructionManager* reconstruction_manager,
-                          const int init_num_trails,
-                          const int num_threads_per_worker);
+  void ReconstructCluster(const IncrementalMapperOptions& mapper_options,
+                          const std::vector<image_t>& image_ids,
+                          ReconstructionManager* reconstruction_manager);
 
   bool TriangulateTrack(const IncrementalTriangulator::Options& tri_options,
                         const Track& track);
 
+  void MergeClusters();
   void MergeClusters(const SceneClustering::Cluster& cluster);
 
   // Class that holds options for incremental mapping.

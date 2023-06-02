@@ -97,6 +97,12 @@ void HybridMapper::ReconstructClusters(const int num_workers,
     std::cout << StringPrintf("  Cluster %d with %d images", i + 1,
                               leaf_clusters[i]->image_ids.size())
               << std::endl;
+    std::cout << std::endl;
+    std::cout << "Image ids of cluster " << i << ":";
+    for (const image_t image_id : leaf_clusters[i]->image_ids) {
+      std::cout << " " << image_id;
+    }
+    std::cout << std::endl;
   }
 
   std::cout << StringPrintf("Clusters have %d images", total_num_images)
@@ -113,6 +119,15 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   const int num_threads_per_worker =
       std::max(1, num_eff_threads / num_eff_workers);
 
+  IncrementalMapperOptions mapper_options = mapper_options_;
+  // Allow multiple models in a cluster to be reconstructed.
+  mapper_options.multiple_models = true;
+  mapper_options.max_model_overlap = 3;
+  mapper_options.init_num_trials = init_num_trials;
+  if (mapper_options.num_threads < 0) {
+    mapper_options.num_threads = num_threads_per_worker;
+  }
+
   // Start reconstructing the bigger clusters first for resource usage.
   std::sort(leaf_clusters.begin(), leaf_clusters.end(),
             [](const SceneClustering::Cluster* cluster1,
@@ -125,98 +140,149 @@ void HybridMapper::ReconstructClusters(const int num_workers,
 
   ThreadPool thread_pool(num_eff_workers);
   for (const auto& cluster : leaf_clusters) {
-    thread_pool.AddTask(&HybridMapper::ReconstructCluster, this,
-                        cluster->image_ids, &reconstruction_managers_[cluster],
-                        init_num_trials, num_threads_per_worker);
+    thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
+                        cluster->image_ids, &reconstruction_managers_[cluster]);
   }
   thread_pool.Wait();
 
   // Extract upgraded view graph stats after reconstructing clusters.
-  std::cout << "  => Extracting upgraded view graph" << std::endl;
-  ExtractViewGraphStats();
+  std::cout << "  => Extracting the upgraded view graph" << std::endl;
 
-  std::cout << "Un-registered images: " << std::endl;
-  for (const auto& image : num_registrations_) {
-    if (image.second == 0) {
-      std::cout << "image " << image.first << " is not registered" << std::endl;
-    }
-  }
-}
-
-void HybridMapper::MergeClusters() {
-  MergeClusters(*scene_clustering_->GetRootCluster());
-}
-
-void HybridMapper::ExtractViewGraphStats() {
-  // After reconstructing clusters, collect for new image pair stats.
-  const CorrespondenceGraph& correspondence_graph =
-      database_cache_->CorrespondenceGraph();
-
+  std::vector<const Reconstruction*> sub_recons;
   for (const auto& cluster_el : reconstruction_managers_) {
     if (cluster_el.second.Size() > 0) {
       for (size_t i = 0; i < cluster_el.second.Size(); i++) {
         const Reconstruction& recon = cluster_el.second.Get(i);
+        sub_recons.push_back(&recon);
+      }
+    }
+  }
+  ExtractViewGraphStats(sub_recons, num_registrations_,
+                        upgraded_image_pair_stats_);
+}
 
-        const std::vector<image_t>& reg_image_ids = recon.RegImageIds();
+void HybridMapper::ReconstructWeakArea(const int init_num_trials) {
+  // Collect for weakly reconstructed iamges.
+  std::unordered_set<image_t> weak_image_ids;
+  for (const auto& image : num_registrations_) {
+    if (image.second == 0) {
+      weak_image_ids.insert(image.first);
+      std::cout << "Image " << image.first
+                << " is not registered in any clusters" << std::endl;
+    }
+  }
 
-        for (const image_t image_id : reg_image_ids) {
-          const Image& image = recon.Image(image_id);
+  // Find image pairs who have sufficient amount of inlier correspondences,
+  // however no shared observations.
+  const size_t kMinNumMatchesAsWeak =
+      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
+  const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
+  for (const auto& image_pair : image_pair_stats_) {
+    size_t num_shared_observations = 0;
+    if (upgraded_image_pair_stats_.count(image_pair.first)) {
+      num_shared_observations = upgraded_image_pair_stats_.at(image_pair.first);
+    }
+    const double tri_ratio = static_cast<double>(num_shared_observations) /
+                             static_cast<double>(image_pair.second);
+    if (tri_ratio > re_min_ratio || image_pair.second < kMinNumMatchesAsWeak) {
+      continue;
+    }
+    image_t image_id1, image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+    weak_image_ids.insert(image_id1);
+    weak_image_ids.insert(image_id2);
 
-          num_registrations_[image_id]++;
+    std::cout << "image pair " << image_id1 << " -- " << image_id2
+              << " is weak, " << num_shared_observations << " / "
+              << image_pair.second << std::endl;
+  }
 
-          for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
-               ++point2D_idx) {
-            if (image.Point2D(point2D_idx).HasPoint3D()) {
-              const Point2D& point2D = image.Point2D(point2D_idx);
-              const std::vector<CorrespondenceGraph::Correspondence>& corrs =
-                  correspondence_graph.FindCorrespondences(image_id,
-                                                           point2D_idx);
+  std::cout << "Total number of weakly reconstructed images: "
+            << weak_image_ids.size() << std::endl;
+  for (const image_t image_id : weak_image_ids) {
+    std::cout << "image " << image_id << " is weak" << std::endl;
+  }
 
-              for (const auto& corr : corrs) {
-                if (!recon.ExistsImage(corr.image_id) ||
-                    !recon.IsImageRegistered(corr.image_id)) {
-                  continue;
-                }
-                const Image& corr_image = recon.Image(corr.image_id);
-                const Point2D& corr_point2D =
-                    corr_image.Point2D(corr.point2D_idx);
-                corr_image.Point2D(corr.point2D_idx);
+  std::vector<image_t> image_ids(weak_image_ids.begin(), weak_image_ids.end());
+  ReconstructionManager reconstruction_manager;
 
-                // Update number of shared 3D points between image pairs and
-                // make sure to only count the correspondences once (not twice
-                // forward and backward).
-                if (point2D.Point3DId() == corr_point2D.Point3DId() &&
-                    image_id < corr.image_id) {
-                  const image_pair_t pair_id =
-                      Database::ImagePairToPairId(image_id, corr.image_id);
-                  if (upgraded_image_pair_stats_.count(pair_id) > 0) {
-                    upgraded_image_pair_stats_.at(pair_id) += 1;
-                  } else {
-                    upgraded_image_pair_stats_.emplace(pair_id, 1);
-                  }
-                }
+  IncrementalMapperOptions mapper_options = mapper_options_;
+  mapper_options.multiple_models = true;
+  mapper_options.max_model_overlap = 3;
+  mapper_options.min_model_size = 3;
+  mapper_options.init_num_trials = init_num_trials;
+
+  ReconstructCluster(mapper_options, image_ids, &reconstruction_manager);
+
+  std::vector<const Reconstruction*> sub_recons;
+  std::cout << "Number of reconstructions: " << reconstruction_manager.Size()
+            << std::endl;
+  for (size_t i = 0; i < reconstruction_manager.Size(); i++) {
+    const Reconstruction& recon = reconstruction_manager.Get(i);
+    sub_recons.push_back(&recon);
+  }
+
+  std::unordered_map<image_pair_t, size_t> image_pair_stats;
+  std::unordered_map<image_t, size_t> num_registrations;
+  ExtractViewGraphStats(sub_recons, num_registrations, image_pair_stats);
+
+  // Add the new view graph to the current upgraded image pair stats
+  for (const auto& image : num_registrations) {
+    num_registrations[image.first] += image.second;
+  }
+}
+
+void HybridMapper::ExtractViewGraphStats(
+    const std::vector<const Reconstruction*>& reconstructions,
+    std::unordered_map<image_t, size_t>& num_registrations,
+    std::unordered_map<image_pair_t, size_t>& image_pair_stats) {
+  // After reconstructing clusters, collect for new image pair stats.
+  const CorrespondenceGraph& correspondence_graph =
+      database_cache_->CorrespondenceGraph();
+
+  for (const Reconstruction* recon : reconstructions) {
+    const std::vector<image_t>& reg_image_ids = recon->RegImageIds();
+
+    for (const image_t image_id : reg_image_ids) {
+      const Image& image = recon->Image(image_id);
+
+      num_registrations[image_id]++;
+
+      for (point2D_t point2D_idx = 0; point2D_idx < image.NumPoints2D();
+           ++point2D_idx) {
+        if (image.Point2D(point2D_idx).HasPoint3D()) {
+          const Point2D& point2D = image.Point2D(point2D_idx);
+          const std::vector<CorrespondenceGraph::Correspondence>& corrs =
+              correspondence_graph.FindCorrespondences(image_id, point2D_idx);
+
+          for (const auto& corr : corrs) {
+            if (!recon->ExistsImage(corr.image_id) ||
+                !recon->IsImageRegistered(corr.image_id)) {
+              continue;
+            }
+            const Image& corr_image = recon->Image(corr.image_id);
+            const Point2D& corr_point2D = corr_image.Point2D(corr.point2D_idx);
+            corr_image.Point2D(corr.point2D_idx);
+
+            // Update number of shared 3D points between image pairs and
+            // make sure to only count the correspondences once (not twice
+            // forward and backward).
+            if (point2D.Point3DId() == corr_point2D.Point3DId() &&
+                image_id < corr.image_id) {
+              const image_pair_t pair_id =
+                  Database::ImagePairToPairId(image_id, corr.image_id);
+              if (image_pair_stats.count(pair_id) > 0) {
+                image_pair_stats.at(pair_id) += 1;
+              } else {
+                image_pair_stats.emplace(pair_id, 1);
               }
             }
           }
-        }  // End for all images.
+        }
+      }
+    }  // End for all images.
 
-      }  // End for all reconstructions.
-    }
-  }  // End for all clusters.
-
-  for (const auto& image_pair : image_pair_stats_) {
-    size_t total_num_obs = 0;
-    image_t image_id1, image_id2;
-    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-    if (upgraded_image_pair_stats_.count(image_pair.first) > 0) {
-      total_num_obs = upgraded_image_pair_stats_.at(image_pair.first);
-    }
-    if (total_num_obs < 10) {
-      std::cout << image_id1 << " -- " << image_id2 << " has " << total_num_obs
-                << " / " << image_pair.second << " correspondences"
-                << std::endl;
-    }
-  }
+  }  // End for all reconstructions.
 }
 
 void HybridMapper::GlobalPoseGraphOptim() {
@@ -340,22 +406,14 @@ void HybridMapper::ReconstructInlierTracks() {
 }
 
 void HybridMapper::ReconstructCluster(
+    const IncrementalMapperOptions& mapper_options,
     const std::vector<image_t>& image_ids,
-    ReconstructionManager* reconstruction_manager, const int init_num_trials,
-    const int num_threads_per_worker) {
+    ReconstructionManager* reconstruction_manager) {
   if (image_ids.empty()) {
     return;
   }
 
-  IncrementalMapperOptions custom_options = mapper_options_;
-  // Allow multiple models in a cluster to be reconstructed.
-  custom_options.multiple_models = true;
-  custom_options.max_model_overlap = 3;
-  custom_options.init_num_trials = init_num_trials;
-  if (custom_options.num_threads < 0) {
-    custom_options.num_threads = num_threads_per_worker;
-  }
-
+  IncrementalMapperOptions custom_options = mapper_options;
   for (const auto image_id : image_ids) {
     custom_options.image_names.insert(image_id_to_name_.at(image_id));
   }
@@ -423,6 +481,10 @@ bool HybridMapper::TriangulateTrack(
   // Add estimated point to reconstruction.
   reconstruction_->AddPoint3D(xyz, std::move(new_track));
   return true;
+}
+
+void HybridMapper::MergeClusters() {
+  MergeClusters(*scene_clustering_->GetRootCluster());
 }
 
 void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
