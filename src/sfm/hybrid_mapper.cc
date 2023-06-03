@@ -215,23 +215,23 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
               return cluster1.size() > cluster2.size();
             });
 
-  weak_area_reconstructions_.resize(weak_area_clusters.size());
+  // weak_area_reconstructions_.resize(weak_area_clusters.size());
 
-  ThreadPool thread_pool(num_eff_workers);
-  for (size_t i = 0; i < weak_area_clusters.size(); i++) {
-    thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
-                        weak_area_clusters[i], &weak_area_reconstructions_[i]);
-  }
-  thread_pool.Wait();
+  // ThreadPool thread_pool(num_eff_workers);
+  // for (size_t i = 0; i < weak_area_clusters.size(); i++) {
+  //   thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
+  //                       weak_area_clusters[i], &weak_area_reconstructions_[i]);
+  // }
+  // thread_pool.Wait();
 
-  std::vector<const Reconstruction*> sub_recons;
-  for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
-    for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
-      const Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
-      sub_recons.push_back(&recon);
-    }
-  }
-  ExtractViewGraphStats(sub_recons);
+  // std::vector<const Reconstruction*> sub_recons;
+  // for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
+  //   for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
+  //     const Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
+  //     sub_recons.push_back(&recon);
+  //   }
+  // }
+  // ExtractViewGraphStats(sub_recons);
 }
 
 void HybridMapper::ExtractViewGraphStats(
