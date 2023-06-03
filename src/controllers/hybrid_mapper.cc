@@ -135,15 +135,6 @@ void HybridMapperController::Run() {
   hybrid_mapper.ReconstructWeakArea(options_.num_workers,
                                     options_.init_num_trials);
 
-  // Finally check the number of registrations.
-  const std::unordered_map<image_t, size_t>& num_registrations =
-      hybrid_mapper.NumRegistrations();
-  for (const auto& image : num_registrations) {
-    if (image.second == 0) {
-      std::cout << "Image " << image.first
-                << " is not registered in any clusters" << std::endl;
-    }
-  }
   PrintHeading1("Global pose graph optimization");
   hybrid_mapper.GlobalPoseGraphOptim();
 
@@ -154,18 +145,18 @@ void HybridMapperController::Run() {
   // Bundle adjustment
   //////////////////////////////////////////////////////////////////////////////
 
-  // PrintHeading1("Final global bundle adjustment");
+  PrintHeading1("Final global bundle adjustment");
 
-  // global_recon.TearDown();
+  global_recon.TearDown();
 
-  // IncrementalMapper inc_mapper(&database_cache_);
-  // inc_mapper.BeginReconstruction(&global_recon);
-  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  IncrementalMapper inc_mapper(&database_cache_);
+  inc_mapper.BeginReconstruction(&global_recon);
+  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
-  // if (mapper_options_.extract_colors) {
-  //   PrintHeading1("Extracting color");
-  //   global_recon.ExtractColorsForAllImages(options_.image_path);
-  // }
+  if (mapper_options_.extract_colors) {
+    PrintHeading1("Extracting color");
+    global_recon.ExtractColorsForAllImages(options_.image_path);
+  }
 
   hybrid_mapper.EndReconstruction();
 

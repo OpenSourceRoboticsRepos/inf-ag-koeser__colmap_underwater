@@ -46,7 +46,7 @@ class HybridMapper {
       const;
   const std::unordered_map<image_t, size_t>& NumRegistrations() const;
 
- private:
+ public:
   void ReconstructCluster(const IncrementalMapperOptions& mapper_options,
                           const std::vector<image_t>& image_ids,
                           ReconstructionManager* reconstruction_manager);

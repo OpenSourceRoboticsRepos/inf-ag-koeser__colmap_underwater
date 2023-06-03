@@ -137,10 +137,8 @@ void HybridMapper::ReconstructClusters(const int num_workers,
 
   std::vector<const Reconstruction*> sub_recons;
   for (const auto& cluster_el : reconstruction_managers_) {
-    if (cluster_el.second.Size() > 0) {
-      for (size_t i = 0; i < cluster_el.second.Size(); i++) {
-        sub_recons.push_back(&cluster_el.second.Get(i));
-      }
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      sub_recons.push_back(&cluster_el.second.Get(i));
     }
   }
   ExtractViewGraphStats(sub_recons);
@@ -228,16 +226,9 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
 
   std::vector<const Reconstruction*> sub_recons;
   for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
-    std::cout << "weak area: " << i << " has " << weak_area_reconstructions_[i].Size() << " reconstructions" << std::endl;
     for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
       const Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
       sub_recons.push_back(&recon);
-      
-      std::cout << "sub recon has images: " << recon.NumRegImages() << std::endl;
-      for(const image_t image_id: recon.RegImageIds()){
-        std::cout << image_id << " ";
-      }
-      std::cout << std::endl;
     }
   }
   ExtractViewGraphStats(sub_recons);
@@ -315,36 +306,50 @@ void HybridMapper::GlobalPoseGraphOptim() {
 
   size_t num_rel = 0, num_abs = 0;
 
+  // Collect for all sub-reconstructions.
+  std::vector<const Reconstruction*> sub_recons;
   for (const auto& cluster_el : reconstruction_managers_) {
     for (size_t i = 0; i < cluster_el.second.Size(); i++) {
       const Reconstruction& recon = cluster_el.second.Get(i);
+      sub_recons.push_back(&recon);
+    }
+  }
 
-      for (const auto& image_pair : upgraded_image_pair_stats_) {
-        image_t image_id1;
-        image_t image_id2;
-        Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+  // Collect for new sub-recons from weak area reconstructions.
+  for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
+    const auto& recons = weak_area_reconstructions_[i];
+    for (size_t j = 0; j < recons.Size(); j++) {
+      const Reconstruction& recon = recons.Get(j);
+      sub_recons.push_back(&recon);
+    }
+  }
 
-        if (!recon.ExistsImage(image_id1) || !recon.ExistsImage(image_id2) ||
-            !recon.IsImageRegistered(image_id1) ||
-            !recon.IsImageRegistered(image_id2)) {
-          continue;
-        }
+  for (const Reconstruction* recon : sub_recons) {
+    for (const auto& image_pair : upgraded_image_pair_stats_) {
+      image_t image_id1;
+      image_t image_id2;
+      Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
 
-        const Image& image1 = recon.Image(image_id1);
-        const Image& image2 = recon.Image(image_id2);
-
-        const Eigen::Vector4d& qvec1 = image1.Qvec();
-        const Eigen::Vector3d& tvec1 = image1.Tvec();
-        const Eigen::Vector4d& qvec2 = image2.Qvec();
-        const Eigen::Vector3d& tvec2 = image2.Tvec();
-
-        Eigen::Vector4d qvec12;
-        Eigen::Vector3d tvec12;
-        ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
-        pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
-                                  information, nullptr);
-        num_rel++;
+      if (!recon->ExistsImage(image_id1) || !recon->ExistsImage(image_id2) ||
+          !recon->IsImageRegistered(image_id1) ||
+          !recon->IsImageRegistered(image_id2)) {
+        continue;
       }
+
+      const Image& image1 = recon->Image(image_id1);
+      const Image& image2 = recon->Image(image_id2);
+
+      const Eigen::Vector4d& qvec1 = image1.Qvec();
+      const Eigen::Vector3d& tvec1 = image1.Tvec();
+      const Eigen::Vector4d& qvec2 = image2.Qvec();
+      const Eigen::Vector3d& tvec2 = image2.Tvec();
+
+      Eigen::Vector4d qvec12;
+      Eigen::Vector3d tvec12;
+      ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
+      pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
+                                information, nullptr);
+      num_rel++;
     }
   }
 
@@ -571,13 +576,7 @@ std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
               [](const ImageInfo& image1, const ImageInfo& image2) {
                 return image1.distance < image2.distance;
               });
-
-    std::cout << "Center image " << image_id << " has ";
-    for (const auto& image : local_images) {
-      std::cout << image.image_id << ", distance " << image.distance
-                << std::endl;
-    }
-
+              
     for (size_t i = 0; i < local_images.size(); i++) {
       if (i >= max_num_images) {
         break;
