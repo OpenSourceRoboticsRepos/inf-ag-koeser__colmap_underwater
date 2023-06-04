@@ -151,8 +151,6 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
   for (const auto& image : num_registrations_) {
     if (image.second == 0) {
       weak_image_ids.insert(image.first);
-      std::cout << "Image " << image.first
-                << " is not registered in any clusters" << std::endl;
     }
   }
 
@@ -215,23 +213,23 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
               return cluster1.size() > cluster2.size();
             });
 
-  // weak_area_reconstructions_.resize(weak_area_clusters.size());
+  weak_area_reconstructions_.resize(weak_area_clusters.size());
 
-  // ThreadPool thread_pool(num_eff_workers);
-  // for (size_t i = 0; i < weak_area_clusters.size(); i++) {
-  //   thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
-  //                       weak_area_clusters[i], &weak_area_reconstructions_[i]);
-  // }
-  // thread_pool.Wait();
+  ThreadPool thread_pool(num_eff_workers);
+  for (size_t i = 0; i < weak_area_clusters.size(); i++) {
+    thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
+                        weak_area_clusters[i], &weak_area_reconstructions_[i]);
+  }
+  thread_pool.Wait();
 
-  // std::vector<const Reconstruction*> sub_recons;
-  // for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
-  //   for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
-  //     const Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
-  //     sub_recons.push_back(&recon);
-  //   }
-  // }
-  // ExtractViewGraphStats(sub_recons);
+  std::vector<const Reconstruction*> sub_recons;
+  for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
+    for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
+      const Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
+      sub_recons.push_back(&recon);
+    }
+  }
+  ExtractViewGraphStats(sub_recons);
 }
 
 void HybridMapper::ExtractViewGraphStats(
@@ -304,7 +302,7 @@ void HybridMapper::GlobalPoseGraphOptim() {
   information.block<3, 3>(0, 0) = cov_rot.inverse();
   information.block<3, 3>(3, 3) = cov_tvec.inverse();
 
-  size_t num_rel = 0, num_abs = 0;
+  size_t num_rel = 0, num_abs = 0, num_smooth = 0;
 
   // Collect for all sub-reconstructions.
   std::vector<const Reconstruction*> sub_recons;
@@ -368,12 +366,114 @@ void HybridMapper::GlobalPoseGraphOptim() {
                      &qvec_measured, &tvec_measured);
     // pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
     //                           information, nullptr);
-    num_abs++;
+    // num_abs++;
   }
 
-  std::cout << "  => Added " << num_rel << " relative and " << num_abs
-            << " absolute pose graph constraints" << std::endl;
+  // For images that have no constraint at all, i.e. not registered in any of
+  // the clsuters. Add a smoothness contraint and a relative motion from the
+  // navigation data.
+  std::unordered_set<image_t> weak_image_ids;
+  for (const auto& image : num_registrations_) {
+    if (image.second == 0) {
+      weak_image_ids.insert(image.first);
+    }
+  }
 
+  // Sort input images by their names.
+  std::vector<image_t> ordered_image_ids = reg_image_ids;
+  std::sort(ordered_image_ids.begin(), ordered_image_ids.end(),
+            [&](const image_t image_id1, const image_t image_id2) {
+              const Image& image1 = reconstruction_->Image(image_id1);
+              const Image& image2 = reconstruction_->Image(image_id2);
+              return image1.Name() < image2.Name();
+            });
+
+  for (const image_t image_id : weak_image_ids) {
+    // Look for its previous image and its next image.
+    size_t pos = 0;
+    for (size_t i = 0; i < ordered_image_ids.size(); i++) {
+      if (ordered_image_ids[i] == image_id) {
+        pos = i;
+      }
+      if (pos == 0) {
+        // The first image in the list.
+        image_t image_id_next = ordered_image_ids[pos + 1];
+
+        const Image& image = reconstruction_->Image(image_id);
+        const Image& image_next = reconstruction_->Image(image_id_next);
+
+        const Eigen::Vector4d& qvec = image.QvecPrior();
+        const Eigen::Vector3d& tvec = image.TvecPrior();
+
+        const Eigen::Vector4d& qvec_next = image_next.QvecPrior();
+        const Eigen::Vector3d& tvec_next = image_next.TvecPrior();
+
+        Eigen::Vector4d qvec_measured;
+        Eigen::Vector3d tvec_measured;
+        ComputeRelativePose(qvec, tvec, qvec_next, tvec_next, &qvec_measured,
+                            &tvec_measured);
+        pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured,
+                                  tvec_measured, information, nullptr);
+      } else if (pos == ordered_image_ids.size() - 1) {
+        image_t image_id_prev = ordered_image_ids[pos - 1];
+        const Image& image = reconstruction_->Image(image_id);
+        const Image& image_prev = reconstruction_->Image(image_id_prev);
+
+        const Eigen::Vector4d& qvec = image.QvecPrior();
+        const Eigen::Vector3d& tvec = image.TvecPrior();
+
+        const Eigen::Vector4d& qvec_prev = image_prev.QvecPrior();
+        const Eigen::Vector3d& tvec_prev = image_prev.TvecPrior();
+
+        Eigen::Vector4d qvec_measured;
+        Eigen::Vector3d tvec_measured;
+        ComputeRelativePose(qvec_prev, tvec_prev, qvec, tvec, &qvec_measured,
+                            &tvec_measured);
+        pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured,
+                                  tvec_measured, information, nullptr);
+      } else {
+        image_t image_id_prev = ordered_image_ids[pos - 1];
+        image_t image_id_next = ordered_image_ids[pos + 1];
+
+        const Image& image_prev = reconstruction_->Image(image_id_prev);
+        const Image& image = reconstruction_->Image(image_id);
+        const Image& image_next = reconstruction_->Image(image_id_next);
+
+        const Eigen::Vector4d& qvec = image.QvecPrior();
+        const Eigen::Vector3d& tvec = image.TvecPrior();
+
+        const Eigen::Vector4d& qvec_prev = image_prev.QvecPrior();
+        const Eigen::Vector3d& tvec_prev = image_prev.TvecPrior();
+        const Eigen::Vector4d& qvec_next = image_next.QvecPrior();
+        const Eigen::Vector3d& tvec_next = image_next.TvecPrior();
+
+        Eigen::Vector4d qvec_measured_prev;
+        Eigen::Vector3d tvec_measured_prev;
+        Eigen::Vector4d qvec_measured_next;
+        Eigen::Vector3d tvec_measured_next;
+
+        ComputeRelativePose(qvec_prev, tvec_prev, qvec, tvec,
+                            &qvec_measured_prev, &tvec_measured_prev);
+        ComputeRelativePose(qvec, tvec, qvec_next, tvec_next,
+                            &qvec_measured_next, &tvec_measured_next);
+
+        pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured_prev,
+                                  tvec_measured_prev, information, nullptr);
+        pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured_next,
+                                  tvec_measured_next, information, nullptr);
+
+        // And additionally add smooth motion term.
+        pgo_optim.AddSmoothMotion(image_id_prev, image_id, image_id_next,
+                                  information, nullptr);
+        num_smooth++;
+      }
+    }
+  }
+
+  std::cout << "  => Pose graph constraints:\n"
+            << "Relative pose: " << num_rel << "\n"
+            << "Absolute pose: " << num_abs << "\n"
+            << "Smooth motion: " << num_smooth << std::endl;
   pgo_optim.Solve();
 }
 
@@ -436,6 +536,41 @@ HybridMapper::UpgradedImagePairStats() const {
 const std::unordered_map<image_t, size_t>& HybridMapper::NumRegistrations()
     const {
   return num_registrations_;
+}
+
+void HybridMapper::PrintViewGraphStats() const {
+  std::unordered_set<image_t> un_registered_image_ids;
+
+  for (const auto& image : num_registrations_) {
+    if (image.second == 0) {
+      un_registered_image_ids.insert(image.first);
+      std::cout << "Image " << image.first
+                << " is not registered in any clusters" << std::endl;
+    }
+  }
+  std::cout << "Number of un-registered images: "
+            << un_registered_image_ids.size() << std::endl;
+  // Find image pairs who have sufficient amount of inlier correspondences,
+  // however no shared observations.
+  const size_t kMinNumMatchesAsWeak =
+      static_cast<size_t>(4.0 * mapper_options_.min_num_matches);
+  const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
+  for (const auto& image_pair : image_pair_stats_) {
+    size_t num_shared_observations = 0;
+    if (upgraded_image_pair_stats_.count(image_pair.first)) {
+      num_shared_observations = upgraded_image_pair_stats_.at(image_pair.first);
+    }
+    const double tri_ratio = static_cast<double>(num_shared_observations) /
+                             static_cast<double>(image_pair.second);
+    if (tri_ratio > re_min_ratio || image_pair.second < kMinNumMatchesAsWeak) {
+      continue;
+    }
+    image_t image_id1, image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+    std::cout << "Image pair: " << image_id1 << " -- " << image_id2
+              << " is weak, " << num_shared_observations << " / "
+              << image_pair.second << std::endl;
+  }
 }
 
 void HybridMapper::ReconstructCluster(
@@ -576,7 +711,7 @@ std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
               [](const ImageInfo& image1, const ImageInfo& image2) {
                 return image1.distance < image2.distance;
               });
-              
+
     for (size_t i = 0; i < local_images.size(); i++) {
       if (i >= max_num_images) {
         break;
@@ -593,6 +728,17 @@ std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
 
 void HybridMapper::MergeClusters() {
   MergeClusters(*scene_clustering_->GetRootCluster());
+
+  // Also merge weak area reconstructions if they are any.
+  Reconstruction& merged_recon =
+      reconstruction_managers_.begin()->second.Get(0);
+  const double kMaxReprojError = 64.0;
+  for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
+    for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
+      Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
+      merged_recon.Merge(recon, kMaxReprojError);
+    }
+  }
 }
 
 void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
@@ -614,7 +760,7 @@ void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
     bool merge_success = false;
     for (size_t i = 0; i < reconstructions.size(); ++i) {
       for (size_t j = 0; j < i; ++j) {
-        const double kMaxReprojError = 8.0;
+        const double kMaxReprojError = 64.0;
         if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError)) {
           reconstructions.erase(reconstructions.begin() + j);
           merge_success = true;

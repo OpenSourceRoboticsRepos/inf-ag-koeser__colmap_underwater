@@ -459,6 +459,58 @@ class RelativePose6DoFCostFunction {
   const Eigen::Matrix6d sqrt_information_;
 };
 
+class SmoothMotionCostFunction {
+ public:
+  SmoothMotionCostFunction(const Eigen::Matrix6d& sqrt_information)
+      : sqrt_information_(sqrt_information) {}
+
+  static ceres::CostFunction* Create(const Eigen::Matrix6d& sqrt_information) {
+    return new ceres::AutoDiffCostFunction<SmoothMotionCostFunction, 6, 4, 3, 4,
+                                           3, 4, 3>(
+        new SmoothMotionCostFunction(sqrt_information));
+  }
+
+  template <typename T>
+  bool operator()(const T* const qvec1, const T* const tvec1,
+                  const T* const qvec2, const T* const tvec2,
+                  const T* const qvec3, const T* const tvec3,
+                  T* residuals) const {
+    // Compute relative transformation from 1 to 2.
+    const T inv_qvec1[4] = {qvec1[0], -qvec1[1], -qvec1[2], -qvec1[3]};
+
+    T qvec12[4];
+    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
+    T tvec12[3];
+    ceres::UnitQuaternionRotatePoint(qvec12, tvec1, tvec12);
+    tvec12[0] = tvec2[0] - tvec12[0];
+    tvec12[1] = tvec2[1] - tvec12[1];
+    tvec12[2] = tvec2[2] - tvec12[2];
+
+    // Compute relative transformation from 2 to 3.
+    const T inv_qvec2[4] = {qvec2[0], -qvec2[1], -qvec2[2], -qvec2[3]};
+
+    T qvec23[4];
+    ceres::QuaternionProduct(qvec3, inv_qvec2, qvec23);
+    T tvec23[3];
+    ceres::UnitQuaternionRotatePoint(qvec23, tvec2, tvec23);
+    tvec23[0] = tvec3[0] - tvec23[0];
+    tvec23[1] = tvec3[1] - tvec23[1];
+    tvec23[2] = tvec3[2] - tvec23[2];
+
+    // Compute residuals such that the relative transformation from 1 to 2
+    // should be similar to relative transformation from 2 to 3.
+    ComputePoseError(qvec12, tvec12, qvec23, tvec23, residuals);
+    Eigen::Map<Eigen::Matrix<T, 6, 1>> residuals_map(residuals);
+    // Scale the residuals by the measurement uncertainty.
+    residuals_map.applyOnTheLeft(sqrt_information_.template cast<T>());
+
+    return true;
+  }
+
+ private:
+  const Eigen::Matrix6d sqrt_information_;
+};
+
 inline void SetQuaternionManifold(ceres::Problem* problem, double* qvec) {
 #if CERES_VERSION_MAJOR >= 2 && CERES_VERSION_MINOR >= 1
   problem->SetManifold(qvec, new ceres::QuaternionManifold);

@@ -135,6 +135,9 @@ void HybridMapperController::Run() {
   hybrid_mapper.ReconstructWeakArea(options_.num_workers,
                                     options_.init_num_trials);
 
+  PrintHeading1("Print view graph stats");
+  hybrid_mapper.PrintViewGraphStats();
+
   PrintHeading1("Global pose graph optimization");
   hybrid_mapper.GlobalPoseGraphOptim();
 

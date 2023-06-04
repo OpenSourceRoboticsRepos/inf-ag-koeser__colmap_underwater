@@ -68,6 +68,44 @@ void PoseGraphOptimizer::AddRelativePose(const image_t image_id1,
   SetQuaternionManifold(problem_.get(), qvec2_data);
 }
 
+void PoseGraphOptimizer::AddSmoothMotion(const image_t image_id_prev,
+                                         const image_t image_id,
+                                         const image_t image_id_next,
+                                         const Eigen::Matrix6d& information,
+                                         ceres::LossFunction* loss_function) {
+  CHECK(reconstruction_->IsImageRegistered(image_id_prev) &&
+        reconstruction_->IsImageRegistered(image_id) &&
+        reconstruction_->IsImageRegistered(image_id_next));
+
+  const Eigen::Matrix6d sqrt_information = information.llt().matrixL();
+
+  Image& image_prev = reconstruction_->Image(image_id_prev);
+  Image& image = reconstruction_->Image(image_id);
+  Image& image_next = reconstruction_->Image(image_id_next);
+
+  image_prev.NormalizeQvec();
+  image.NormalizeQvec();
+  image_next.NormalizeQvec();
+
+  double* qvec_prev_data = image_prev.Qvec().data();
+  double* tvec_prev_data = image_prev.Tvec().data();
+  double* qvec_data = image.Qvec().data();
+  double* tvec_data = image.Tvec().data();
+  double* qvec_next_data = image_next.Qvec().data();
+  double* tvec_next_data = image_next.Tvec().data();
+
+  ceres::CostFunction* cost_function =
+      SmoothMotionCostFunction::Create(sqrt_information);
+
+  problem_->AddResidualBlock(cost_function, loss_function, qvec_prev_data,
+                             tvec_prev_data, qvec_data, tvec_data,
+                             qvec_next_data, tvec_next_data);
+
+  SetQuaternionManifold(problem_.get(), qvec_prev_data);
+  SetQuaternionManifold(problem_.get(), qvec_data);
+  SetQuaternionManifold(problem_.get(), qvec_next_data);
+}
+
 bool PoseGraphOptimizer::Solve() {
   if (problem_->NumResiduals() == 0) {
     return false;

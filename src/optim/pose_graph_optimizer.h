@@ -29,6 +29,10 @@ class PoseGraphOptimizer {
                        const Eigen::Matrix6d& information,
                        ceres::LossFunction* loss_function);
 
+  void AddSmoothMotion(const image_t image_id_prev, const image_t image_id,
+                       const image_t image_id_next,
+                       const Eigen::Matrix6d& information,
+                       ceres::LossFunction* loss_function);
   bool Solve();
 
  protected:

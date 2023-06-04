@@ -46,6 +46,8 @@ class HybridMapper {
       const;
   const std::unordered_map<image_t, size_t>& NumRegistrations() const;
 
+  void PrintViewGraphStats() const;
+
  public:
   void ReconstructCluster(const IncrementalMapperOptions& mapper_options,
                           const std::vector<image_t>& image_ids,
@@ -74,6 +76,7 @@ class HybridMapper {
 
   // Collect how many times an image is registered.
   std::unordered_map<image_t, size_t> num_registrations_;
+
   // Image pair stats from the database.
   std::unordered_map<image_pair_t, size_t> image_pair_stats_;
   // Upgraded image pair stats.
