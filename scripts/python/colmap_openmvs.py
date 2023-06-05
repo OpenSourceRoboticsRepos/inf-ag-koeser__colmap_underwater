@@ -630,6 +630,8 @@ class COLMAPOpenMVSPipeline:
             "0",
             "--Mapper.min_num_matches",
             f"{self.min_num_matches}",
+            "--Mapper.ignore_watermarks",
+            "true",
             "--Mapper.abs_pose_min_num_inliers",
             "6",
             "--Mapper.tri_re_max_trials",

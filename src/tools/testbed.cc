@@ -6,6 +6,7 @@
 #include "base/database_cache.h"
 #include "base/pose.h"
 #include "base/reconstruction.h"
+#include "optim/pose_graph_optimizer.h"
 #include "sfm/incremental_mapper.h"
 #include "util/math.h"
 #include "util/pose_prior_utils.h"
@@ -231,20 +232,192 @@ int main(int argc, char* argv[]) {
 
   if (true) {
     const std::string database_path =
-        "/data/MyFile/GEOMAR/projects/omv_src/colmap-project/dataset/"
-        "munition_data/AL548_003_Anton_mission116/Anton_116_reconstruction/"
-        "subset/result/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/seagrass_data/Anton_131/"
+        "reconstruction/result/database.db";
+    const std::string output_path =
+        "/data2/mshe/omv_src/colmap-project/dataset/seagrass_data/Anton_131/"
+        "reconstruction/result/debug";
+    Reconstruction recon;
+    const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141, 0.690895);
+    const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
+
+    recon.QvecCameraToPrior() = qvec_c2p;
+    recon.TvecCameraToPrior() = tvec_c2p;
+
     Database database(database_path);
-
     DatabaseCache database_cache;
-    database_cache.Load(database, 15, true, {});
+    database_cache.Load(database, 15, false, {});
+    recon.Load(database_cache);
+    recon.SetUp(&database_cache.CorrespondenceGraph());
 
-    const CorrespondenceGraph& correspondence_graph =
-        database_cache.CorrespondenceGraph();
+    // Initialize all camera poses as their pose priors.
+    for (const auto& image_el : recon.Images()) {
+      Image& image = recon.Image(image_el.first);
+      Eigen::Vector4d qvec_p2c, qvec_w2c;
+      Eigen::Vector3d tvec_p2c, tvec_w2c;
+      InvertPose(recon.QvecCameraToPrior(), recon.TvecCameraToPrior(),
+                 &qvec_p2c, &tvec_p2c);
+      ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                       &qvec_w2c, &tvec_w2c);
+      image.SetQvec(qvec_w2c);
+      image.SetTvec(tvec_w2c);
 
-    std::unordered_set<image_t> image_ids = {171, 82};
+      recon.RegisterImage(image_el.first);
+    }
 
-    database_cache.Images();
+    PoseGraphOptimizer pgo_optim(&recon);
+    Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
+
+    const std::vector<image_t>& reg_image_ids = recon.RegImageIds();
+    Eigen::Vector4d qvec_p2c;
+    Eigen::Vector3d tvec_p2c;
+    InvertPose(recon.QvecCameraToPrior(), recon.TvecCameraToPrior(), &qvec_p2c,
+               &tvec_p2c);
+
+    size_t num_abs = 0;
+    size_t num_smooth = 0;
+
+    for (const image_t image_id : reg_image_ids) {
+      Image& image = recon.Image(image_id);
+
+      Eigen::Vector4d qvec_measured;
+      Eigen::Vector3d tvec_measured;
+      ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
+                       &qvec_measured, &tvec_measured);
+      pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
+                                information, nullptr);
+      num_abs++;
+    }
+
+    // Sort input images by their names.
+    std::vector<image_t> ordered_image_ids = reg_image_ids;
+    std::sort(ordered_image_ids.begin(), ordered_image_ids.end(),
+              [&](const image_t image_id1, const image_t image_id2) {
+                const Image& image1 = recon.Image(image_id1);
+                const Image& image2 = recon.Image(image_id2);
+                return image1.Name() < image2.Name();
+              });
+
+    // for (size_t i = 0; i < ordered_image_ids.size(); i++) {
+    //   std::cout << "Image id: " << ordered_image_ids[i] << " -- "
+    //             << recon.Image(ordered_image_ids[i]).Name() << std::endl;
+    // }
+
+    std::cout << "Number of registered images: " << reg_image_ids.size()
+              << std::endl;
+
+    std::unordered_set<image_t> weak_image_ids = {2943, 2938, 1797, 1799, 1801};
+    for (const image_t image_id : weak_image_ids) {
+      // Look for its previous image and its next image.
+      size_t pos = 0;
+      for (size_t i = 0; i < ordered_image_ids.size(); i++) {
+        if (ordered_image_ids[i] == image_id) {
+          pos = i;
+          break;
+        }
+      }
+      if (pos == 0) {
+        // The first image in the list.
+        image_t image_id_next = ordered_image_ids[pos + 1];
+
+        const Image& image = recon.Image(image_id);
+        const Image& image_next = recon.Image(image_id_next);
+
+        Eigen::Vector4d qvec_w2c, qvec_w2c_next;
+        Eigen::Vector3d tvec_w2c, tvec_w2c_next;
+        const Eigen::Vector4d& qvec_w2p = image.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p = image.TvecPrior();
+
+        ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_w2c,
+                         &tvec_w2c);
+
+        const Eigen::Vector4d& qvec_w2p_next = image_next.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p_next = image_next.TvecPrior();
+
+        ConcatenatePoses(qvec_w2p_next, tvec_w2p_next, qvec_p2c, tvec_p2c,
+                         &qvec_w2c_next, &tvec_w2c_next);
+
+        Eigen::Vector4d qvec_measured;
+        Eigen::Vector3d tvec_measured;
+        ComputeRelativePose(qvec_w2c, tvec_w2c, qvec_w2c_next, tvec_w2c_next,
+                            &qvec_measured, &tvec_measured);
+        pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured,
+                                  tvec_measured, information, nullptr);
+      } else if (pos == ordered_image_ids.size() - 1) {
+        // The last image in the list.
+        image_t image_id_prev = ordered_image_ids[pos - 1];
+
+        const Image& image_prev = recon.Image(image_id_prev);
+        const Image& image = recon.Image(image_id);
+
+        Eigen::Vector4d qvec_w2c_prev, qvec_w2c;
+        Eigen::Vector3d tvec_w2c_prev, tvec_w2c;
+
+        const Eigen::Vector4d& qvec_w2p_prev = image_prev.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p_prev = image_prev.TvecPrior();
+        ConcatenatePoses(qvec_w2p_prev, tvec_w2p_prev, qvec_p2c, tvec_p2c,
+                         &qvec_w2c_prev, &tvec_w2c_prev);
+
+        const Eigen::Vector4d& qvec_w2p = image.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p = image.TvecPrior();
+        ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_w2c,
+                         &tvec_w2c);
+
+        Eigen::Vector4d qvec_measured;
+        Eigen::Vector3d tvec_measured;
+        ComputeRelativePose(qvec_w2c_prev, tvec_w2c_prev, qvec_w2c, tvec_w2c,
+                            &qvec_measured, &tvec_measured);
+        pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured,
+                                  tvec_measured, information, nullptr);
+      } else {
+        image_t image_id_prev = ordered_image_ids[pos - 1];
+        image_t image_id_next = ordered_image_ids[pos + 1];
+
+        const Image& image_prev = recon.Image(image_id_prev);
+        const Image& image = recon.Image(image_id);
+        const Image& image_next = recon.Image(image_id_next);
+
+        Eigen::Vector4d qvec_w2c_prev, qvec_w2c, qvec_w2c_next;
+        Eigen::Vector3d tvec_w2c_prev, tvec_w2c, tvec_w2c_next;
+
+        const Eigen::Vector4d& qvec_w2p_prev = image_prev.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p_prev = image_prev.TvecPrior();
+        const Eigen::Vector4d& qvec_w2p = image.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p = image.TvecPrior();
+        const Eigen::Vector4d& qvec_w2p_next = image_next.QvecPrior();
+        const Eigen::Vector3d& tvec_w2p_next = image_next.TvecPrior();
+
+        ConcatenatePoses(qvec_w2p_prev, tvec_w2p_prev, qvec_p2c, tvec_p2c,
+                         &qvec_w2c_prev, &tvec_w2c_prev);
+        ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_w2c,
+                         &tvec_w2c);
+        ConcatenatePoses(qvec_w2p_next, tvec_w2p_next, qvec_p2c, tvec_p2c,
+                         &qvec_w2c_next, &tvec_w2c_next);
+
+        Eigen::Vector4d qvec_measured_prev;
+        Eigen::Vector3d tvec_measured_prev;
+        Eigen::Vector4d qvec_measured_next;
+        Eigen::Vector3d tvec_measured_next;
+
+        ComputeRelativePose(qvec_w2c_prev, tvec_w2c_prev, qvec_w2c, tvec_w2c,
+                            &qvec_measured_prev, &tvec_measured_prev);
+        ComputeRelativePose(qvec_w2c, tvec_w2c, qvec_w2c_next, tvec_w2c_next,
+                            &qvec_measured_next, &tvec_measured_next);
+
+        pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured_prev,
+                                  tvec_measured_prev, information, nullptr);
+        pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured_next,
+                                  tvec_measured_next, information, nullptr);
+
+        // And additionally add smooth motion term.
+        pgo_optim.AddSmoothMotion(image_id_prev, image_id, image_id_next,
+                                  information, nullptr);
+        num_smooth++;
+      }
+    }
+    pgo_optim.Solve();
+
+    recon.Write(output_path);
   }
   return true;
 }

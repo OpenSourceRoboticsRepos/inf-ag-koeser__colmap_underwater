@@ -476,26 +476,14 @@ class SmoothMotionCostFunction {
                   const T* const qvec3, const T* const tvec3,
                   T* residuals) const {
     // Compute relative transformation from 1 to 2.
-    const T inv_qvec1[4] = {qvec1[0], -qvec1[1], -qvec1[2], -qvec1[3]};
-
     T qvec12[4];
-    ceres::QuaternionProduct(qvec2, inv_qvec1, qvec12);
     T tvec12[3];
-    ceres::UnitQuaternionRotatePoint(qvec12, tvec1, tvec12);
-    tvec12[0] = tvec2[0] - tvec12[0];
-    tvec12[1] = tvec2[1] - tvec12[1];
-    tvec12[2] = tvec2[2] - tvec12[2];
+    ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, qvec12, tvec12);
 
     // Compute relative transformation from 2 to 3.
-    const T inv_qvec2[4] = {qvec2[0], -qvec2[1], -qvec2[2], -qvec2[3]};
-
     T qvec23[4];
-    ceres::QuaternionProduct(qvec3, inv_qvec2, qvec23);
-    T tvec23[3];
-    ceres::UnitQuaternionRotatePoint(qvec23, tvec2, tvec23);
-    tvec23[0] = tvec3[0] - tvec23[0];
-    tvec23[1] = tvec3[1] - tvec23[1];
-    tvec23[2] = tvec3[2] - tvec23[2];
+    T tvec23[4];
+    ComputeRelativePose(qvec2, tvec2, qvec3, tvec3, qvec23, tvec23);
 
     // Compute residuals such that the relative transformation from 1 to 2
     // should be similar to relative transformation from 2 to 3.
