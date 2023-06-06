@@ -22,8 +22,7 @@ class HybridMapper {
 
   const Reconstruction& GetReconstruction() const;
 
-  void PartitionScene(const SceneClustering::Options& clustering_options,
-                      const Database& database);
+  void PartitionScene(const SceneClustering::Options& clustering_options);
 
   void ReconstructClusters(const int num_workers, const int init_num_trials);
 

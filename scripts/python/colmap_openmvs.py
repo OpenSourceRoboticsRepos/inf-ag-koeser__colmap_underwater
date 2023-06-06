@@ -204,7 +204,7 @@ def parse_args():
     ),
     group.add_argument(
         "--sparse_max_image_size",
-        help="Maximum image size, otherwise image will be down-scaled.",
+        help="maximum image size, otherwise image will be down-scaled.",
         type=int,
         default=3200,
     )
@@ -215,8 +215,20 @@ def parse_args():
         default=False,
     )
     group.add_argument(
+        "--camera_mask_path",
+        help="path to an image file specifying a mask for all images. No features will be extracted in regions where the mask is black (pixel intensity value 0 in grayscale).",
+        type=str,
+        default="",
+    )
+    group.add_argument(
+        "--use_color_norm_in_features",
+        help="use color normalized images for feature extraction. Otherwise use original color images.",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
         "--fix_intrin",
-        help="Fix the input intrinsic parameters in the reconstruction",
+        help="fix the input intrinsic parameters in the reconstruction",
         action="store_true",
         default=False,
     )
@@ -240,7 +252,7 @@ def parse_args():
     )
     group.add_argument(
         "--min_num_matches",
-        help="The minimum number of matches for inlier matches to be considered.",
+        help="the minimum number of matches for inlier matches to be considered.",
         type=int,
         default=15,
     )
@@ -273,19 +285,19 @@ def parse_args():
     )
     group.add_argument(
         "--T_camera_to_prior",
-        help="Transform from camera to prior if using pose prior in reconstruction",
+        help="transform from camera to prior if using pose prior in reconstruction",
         type=str,
         default="1, 0, 0, 0, 0, 0, 0",
     )
     group.add_argument(
         "--not-use_global_pose_prior_std",
-        help="Wheter to use global pose prior weight in bundle adjustment",
+        help="wheter to use global pose prior weight in bundle adjustment",
         action="store_true",
         default=False,
     )
     group.add_argument(
         "--ba_pose_prior_std",
-        help="Pose prior standard deviation when using pose prior constraint in bundle adjustment. First 3 components: standard deviation of 3D rotation, Last 3 components: standard deviation of translation in [meter]",
+        help="pose prior standard deviation when using pose prior constraint in bundle adjustment. First 3 components: standard deviation of 3D rotation, Last 3 components: standard deviation of translation in [meter]",
         type=str,
         default="0.1, 0.1, 0.1, 0.1, 0.1, 0.1",
     )
@@ -303,7 +315,7 @@ def parse_args():
     )
     group.add_argument(
         "--write_snapshot",
-        help="For every [snapshot_images_freq] it will write out a snapshot of the current reconstruction, useful feature for debugging",
+        help="for every [snapshot_images_freq] it will write out a snapshot of the current reconstruction, useful feature for debugging",
         action="store_true",
         default=False,
     )
@@ -402,6 +414,9 @@ class COLMAPOpenMVSPipeline:
         self.camera_params: str = args.camera_params
         self.sparse_max_image_size: int = args.sparse_max_image_size
         self.use_domain_size_pooling: bool = args.use_domain_size_pooling
+        self.camera_mask_path: str = args.camera_mask_path
+        self.use_color_norm_in_features: bool = args.use_color_norm_in_features
+
         self.fix_intrin: bool = args.fix_intrin
         self.hybrid_mapper: bool = args.hybrid_mapper
         self.leaf_max_num_images: int = args.leaf_max_num_images
@@ -560,7 +575,7 @@ class COLMAPOpenMVSPipeline:
                 "--database_path",
                 self.database_path.as_posix(),
                 "--image_path",
-                self.image_path.as_posix(),
+                self.image_path_color_norm.as_posix() if self.use_color_norm_in_features else self.image_path.as_posix(),
                 "--camera_mode",
                 "1",
                 "--ImageReader.camera_model",
@@ -571,6 +586,8 @@ class COLMAPOpenMVSPipeline:
                 f"{self.sparse_max_image_size}",
                 "--SiftExtraction.domain_size_pooling",
                 f"{self.use_domain_size_pooling}",
+                "--ImageReader.camera_mask_path",
+                self.camera_mask_path,
             ]
 
             if self.known_intrin:
@@ -623,7 +640,7 @@ class COLMAPOpenMVSPipeline:
             "--database_path",
             self.database_path.as_posix(),
             "--image_path",
-            self.image_path.as_posix(),
+            self.image_path_color_norm.as_posix() if self.use_color_norm_in_features else self.image_path.as_posix(),
             "--output_path",
             self.sparse_path.as_posix(),
             "--Mapper.multiple_models",

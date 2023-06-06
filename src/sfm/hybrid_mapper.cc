@@ -69,8 +69,8 @@ const Reconstruction& HybridMapper::GetReconstruction() const {
 }
 
 void HybridMapper::PartitionScene(
-    const SceneClustering::Options& clustering_options,
-    const Database& database) {
+    const SceneClustering::Options& clustering_options) {
+  Database database(database_path_);
   scene_clustering_ = std::make_unique<SceneClustering>(
       SceneClustering::Create(clustering_options, database));
 

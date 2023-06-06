@@ -120,8 +120,7 @@ void HybridMapperController::Run() {
   // Cluster scene
   //////////////////////////////////////////////////////////////////////////////
 
-  Database database(options_.database_path);
-  hybrid_mapper.PartitionScene(clustering_options_, database);
+  hybrid_mapper.PartitionScene(clustering_options_);
 
   //////////////////////////////////////////////////////////////////////////////
   // Reconstruct clusters
