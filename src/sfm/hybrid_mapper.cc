@@ -69,8 +69,8 @@ const Reconstruction& HybridMapper::GetReconstruction() const {
 }
 
 void HybridMapper::PartitionScene(
-    const SceneClustering::Options& clustering_options) {
-  Database database(database_path_);
+    const SceneClustering::Options& clustering_options,
+    const Database& database) {
   scene_clustering_ = std::make_unique<SceneClustering>(
       SceneClustering::Create(clustering_options, database));
 
@@ -175,11 +175,17 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
     weak_image_ids.insert(image_id2);
   }
 
-  std::cout << "  => Identified ";
-  for (const image_t image_id : weak_image_ids) {
-    std::cout << " " << image_id;
+  if (weak_image_ids.size() > 0) {
+    std::cout << "  => Identified ";
+    for (const image_t image_id : weak_image_ids) {
+      std::cout << " " << image_id;
+    }
+    std::cout << " as weak areas, and try to revisit these areas" << std::endl;
+  } else {
+    std::cout << "  => No weak area identified, continue reconstruction"
+              << std::endl;
+    return;
   }
-  std::cout << " as weak areas, and try to revisit these areas" << std::endl;
 
   std::vector<std::vector<image_t>> weak_area_clusters =
       FindLocalAreas(weak_image_ids, 30, 2.5);

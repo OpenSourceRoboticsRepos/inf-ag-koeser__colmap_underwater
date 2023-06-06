@@ -22,7 +22,8 @@ class HybridMapper {
 
   const Reconstruction& GetReconstruction() const;
 
-  void PartitionScene(const SceneClustering::Options& clustering_options);
+  void PartitionScene(const SceneClustering::Options& clustering_options,
+                      const Database& database);
 
   void ReconstructClusters(const int num_workers, const int init_num_trials);
 
@@ -56,7 +57,8 @@ class HybridMapper {
                         const Track& track);
 
   std::vector<std::vector<image_t>> FindLocalAreas(
-      const std::unordered_set<image_t>& image_ids, const size_t max_num_images, const double max_distance) const;
+      const std::unordered_set<image_t>& image_ids, const size_t max_num_images,
+      const double max_distance) const;
 
   void MergeClusters();
 
