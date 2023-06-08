@@ -131,9 +131,12 @@ void HybridMapperController::Run() {
   hybrid_mapper.ReconstructClusters(options_.num_workers,
                                     options_.init_num_trials);
 
-  PrintHeading1("Reconstructing weak areas");
-  hybrid_mapper.ReconstructWeakArea(options_.num_workers,
-                                    options_.init_num_trials);
+  const size_t kNumWeakAreaRevisit = 2;
+  for (size_t i = 0; i < kNumWeakAreaRevisit; i++) {
+    PrintHeading1("Reconstructing weak areas");
+    hybrid_mapper.ReconstructWeakArea(options_.num_workers,
+                                      options_.init_num_trials);
+  }
 
   PrintHeading1("Print view graph stats");
   hybrid_mapper.PrintViewGraphStats();

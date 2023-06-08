@@ -420,46 +420,5 @@ int main(int argc, char* argv[]) {
 
     recon.Write(output_path);
   }
-
-  if (true) {
-    const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "default_colmap/sparse/0";
-    const std::string ref_pos_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "default_colmap/ref_positions.txt";
-    const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "database.db";
-
-    Database database(database_path);
-    DatabaseCache database_cache;
-    database_cache.Load(database, 15, true, {});
-
-    Reconstruction recon;
-    recon.Read(recon_path);
-
-    const std::vector<image_t>& reg_image_ids = recon.RegImageIds();
-
-    std::ofstream file(ref_pos_path, std::ios_base::out);
-
-    for (const image_t image_id : reg_image_ids) {
-      const Image& image = database_cache.Image(image_id);
-
-      const Eigen::Vector4d& qvec_prior = image.QvecPrior();
-      const Eigen::Vector3d& tvec_prior = image.TvecPrior();
-
-      const Eigen::Vector3d pos_prior =
-          ProjectionCenterFromPose(qvec_prior, tvec_prior);
-
-      file << image.Name() << " " << pos_prior(0) << " " << pos_prior(1) << " "
-           << pos_prior(2) << std::endl;
-    }
-
-    file.close();
-  }
   return true;
 }
