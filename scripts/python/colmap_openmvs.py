@@ -281,6 +281,12 @@ def parse_args():
         default=50,
     )
     group.add_argument(
+        "--use_pose_prior",
+        help="whether to use prior poses in the reconstruction process",
+        action="store_true",
+        default=False
+    )
+    group.add_argument(
         "--pose_prior_path", help="path to pose priors", type=str, default=""
     )
     group.add_argument(
@@ -428,7 +434,7 @@ class COLMAPOpenMVSPipeline:
         self.ba_local_max_refinements: int = args.ba_local_max_refinements
         self.ba_global_max_num_iterations: int = args.ba_global_max_num_iterations
 
-        self.use_pose_prior: bool = False if args.pose_prior_path == "" else True
+        self.use_pose_prior: bool = args.use_pose_prior
         self.pose_prior_path: str = args.pose_prior_path
         self.T_c2p: str = args.T_camera_to_prior
         self.ba_use_global_pose_prior_std: bool = not args.not_use_global_pose_prior_std
