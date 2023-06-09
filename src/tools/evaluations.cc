@@ -12,21 +12,22 @@ using namespace colmap;
 int main(int argc, char* argv[]) {
   if (false) {
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "default_colmap/sparse/0";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/use_dsp_sift/default_colmap/sparse/0";
     const std::string ref_pos_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "default_colmap/ref_positions.txt";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/use_dsp_sift/default_colmap/ref_positions.txt";
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/use_dsp_sift/database.db";
 
     Database database(database_path);
     DatabaseCache database_cache;
     database_cache.Load(database, 15, true, {});
+
+    const Eigen::Vector4d qvec_c2p(0.714768, -0.000529979, -0.014816, 0.699204);
+    const Eigen::Vector3d tvec_c2p(0.0218732, -0.0400355, 1.07331);
+
+    Eigen::Vector4d qvec_p2c;
+    Eigen::Vector3d tvec_p2c;
+    InvertPose(qvec_c2p, tvec_c2p, &qvec_p2c, &tvec_p2c);
 
     Reconstruction recon;
     recon.Read(recon_path);
@@ -38,11 +39,16 @@ int main(int argc, char* argv[]) {
     for (const image_t image_id : reg_image_ids) {
       const Image& image = database_cache.Image(image_id);
 
-      const Eigen::Vector4d& qvec_prior = image.QvecPrior();
-      const Eigen::Vector3d& tvec_prior = image.TvecPrior();
+      const Eigen::Vector4d& qvec_w2p = image.QvecPrior();
+      const Eigen::Vector3d& tvec_w2p = image.TvecPrior();
+
+      Eigen::Vector4d qvec_prior_w2c;
+      Eigen::Vector3d tvec_prior_w2c;
+
+      ConcatenatePoses(qvec_w2p, tvec_w2p, qvec_p2c, tvec_p2c, &qvec_prior_w2c, &tvec_prior_w2c);
 
       const Eigen::Vector3d pos_prior =
-          ProjectionCenterFromPose(qvec_prior, tvec_prior);
+          ProjectionCenterFromPose(qvec_prior_w2c, tvec_prior_w2c);
 
       file << image.Name() << " " << pos_prior(0) << " " << pos_prior(1) << " "
            << pos_prior(2) << std::endl;
@@ -54,14 +60,16 @@ int main(int argc, char* argv[]) {
     // Evaluate position errors between the given reconstruction with the
     // database.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/use_dsp_sift/database.db";
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_default/hybrid_sfm/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/use_dsp_sift/default_colmap/sparse_aligned/0/";
 
-    const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141,   0.690895);
-    const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
+    // const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141,   0.690895);
+    // const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
+
+    // Anton 248
+    const Eigen::Vector4d qvec_c2p(0.714768, -0.000529979, -0.014816, 0.699204);
+    const Eigen::Vector3d tvec_c2p(0.0218732, -0.0400355, 1.07331);
 
     Eigen::Vector4d qvec_p2c;
     Eigen::Vector3d tvec_p2c;
