@@ -25,9 +25,9 @@ class HybridMapper {
   void PartitionScene(const SceneClustering::Options& clustering_options,
                       const Database& database);
 
-  void ReconstructClusters(const int num_workers, const int init_num_trials);
+  void ReconstructClusters(const int num_workers);
 
-  void ReconstructWeakArea(const int num_workers, const int init_num_trials);
+  void ReconstructWeakArea(const int num_workers);
 
   void ExtractViewGraphStats(
       const std::vector<const Reconstruction*>& reconstructions);

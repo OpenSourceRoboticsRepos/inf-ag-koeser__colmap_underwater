@@ -82,8 +82,7 @@ void HybridMapper::PartitionScene(
   }
 }
 
-void HybridMapper::ReconstructClusters(const int num_workers,
-                                       const int init_num_trials) {
+void HybridMapper::ReconstructClusters(const int num_workers) {
   auto leaf_clusters = scene_clustering_->GetLeafClusters();
 
   size_t total_num_images = 0;
@@ -113,7 +112,6 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   // Allow multiple models in a cluster to be reconstructed.
   mapper_options.multiple_models = true;
   mapper_options.max_model_overlap = 3;
-  mapper_options.init_num_trials = init_num_trials;
   if (mapper_options.num_threads < 0) {
     mapper_options.num_threads = num_threads_per_worker;
   }
@@ -144,8 +142,7 @@ void HybridMapper::ReconstructClusters(const int num_workers,
   ExtractViewGraphStats(sub_recons);
 }
 
-void HybridMapper::ReconstructWeakArea(const int num_workers,
-                                       const int init_num_trials) {
+void HybridMapper::ReconstructWeakArea(const int num_workers) {
   // Collect for weakly reconstructed iamges.
   std::unordered_set<image_t> weak_image_ids;
   for (const auto& image : num_registrations_) {
@@ -207,7 +204,6 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
   IncrementalMapperOptions mapper_options = mapper_options_;
   mapper_options.multiple_models = true;
   mapper_options.max_model_overlap = 3;
-  mapper_options.init_num_trials = init_num_trials;
   if (mapper_options.num_threads < 0) {
     mapper_options.num_threads = num_threads_per_worker;
   }
@@ -240,7 +236,8 @@ void HybridMapper::ReconstructWeakArea(const int num_workers,
 
   // Save the reconstruction results.
   for (size_t i = 0; i < weak_area_reconstructions.size(); i++) {
-    weak_area_reconstructions_.emplace_back(std::move(weak_area_reconstructions[i]));
+    weak_area_reconstructions_.emplace_back(
+        std::move(weak_area_reconstructions[i]));
   }
 }
 

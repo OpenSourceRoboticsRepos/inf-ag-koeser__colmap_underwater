@@ -18,9 +18,6 @@ class HybridMapperController : public Thread {
     // The path to the database file which is used as input.
     std::string database_path;
 
-    // The maximum number of trials to initialize a cluster.
-    int init_num_trials = 10;
-
     // The number of workers used to reconstruct clusters in parallel.
     int num_workers = -1;
 

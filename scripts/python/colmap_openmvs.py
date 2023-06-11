@@ -203,14 +203,14 @@ def parse_args():
         default="",
     ),
     group.add_argument(
-        "--sparse_max_image_size",
-        help="maximum image size, otherwise image will be down-scaled.",
+        "--max_image_size",
+        help="maximum image size for feature extraction, otherwise image will be down-scaled.",
         type=int,
         default=3200,
     )
     group.add_argument(
-        "--use_domain_size_pooling",
-        help="whether to use domain size pooling in feature extraction. (This helps to increase number of features, however it runs on CPU, so it is slow)",
+        "--domain_size_pooling",
+        help="whether to use domain size pooling in feature extraction. (This helps to increase number of features, however it is slow as it only runs on CPU)",
         action="store_true",
         default=False,
     )
@@ -224,7 +224,7 @@ def parse_args():
         "--use_color_norm_in_features",
         help="use color normalized images for feature extraction. Otherwise use original color images.",
         action="store_true",
-        default=False
+        default=False,
     )
     group.add_argument(
         "--fix_intrin",
@@ -284,7 +284,7 @@ def parse_args():
         "--use_pose_prior",
         help="whether to use prior poses in the reconstruction process",
         action="store_true",
-        default=False
+        default=False,
     )
     group.add_argument(
         "--pose_prior_path", help="path to pose priors", type=str, default=""
@@ -418,8 +418,8 @@ class COLMAPOpenMVSPipeline:
         self.camera_model: str = args.camera_model
         self.known_intrin: bool = False if args.camera_params == "" else True
         self.camera_params: str = args.camera_params
-        self.sparse_max_image_size: int = args.sparse_max_image_size
-        self.use_domain_size_pooling: bool = args.use_domain_size_pooling
+        self.max_image_size: int = args.max_image_size
+        self.domain_size_pooling: bool = args.domain_size_pooling
         self.camera_mask_path: str = args.camera_mask_path
         self.use_color_norm_in_features: bool = args.use_color_norm_in_features
 
@@ -582,7 +582,9 @@ class COLMAPOpenMVSPipeline:
                 "--database_path",
                 self.database_path.as_posix(),
                 "--image_path",
-                self.image_path_color_norm.as_posix() if self.use_color_norm_in_features else self.image_path.as_posix(),
+                self.image_path_color_norm.as_posix()
+                if self.use_color_norm_in_features
+                else self.image_path.as_posix(),
                 "--camera_mode",
                 "1",
                 "--ImageReader.camera_model",
@@ -590,9 +592,9 @@ class COLMAPOpenMVSPipeline:
                 "--SiftExtraction.gpu_index",
                 f"{self.gpu_index}",
                 "--SiftExtraction.max_image_size",
-                f"{self.sparse_max_image_size}",
+                f"{self.max_image_size}",
                 "--SiftExtraction.domain_size_pooling",
-                f"{self.use_domain_size_pooling}",
+                f"{self.domain_size_pooling}",
                 "--ImageReader.camera_mask_path",
                 self.camera_mask_path,
             ]
@@ -647,7 +649,9 @@ class COLMAPOpenMVSPipeline:
             "--database_path",
             self.database_path.as_posix(),
             "--image_path",
-            self.image_path_color_norm.as_posix() if self.use_color_norm_in_features else self.image_path.as_posix(),
+            self.image_path_color_norm.as_posix()
+            if self.use_color_norm_in_features
+            else self.image_path.as_posix(),
             "--output_path",
             self.sparse_path.as_posix(),
             "--Mapper.multiple_models",

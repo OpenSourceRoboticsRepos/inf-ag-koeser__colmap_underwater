@@ -72,7 +72,6 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
 }  // namespace
 
 bool HybridMapperController::Options::Check() const {
-  CHECK_OPTION_GT(init_num_trials, -1);
   CHECK_OPTION_GE(num_workers, -1);
   return true;
 }
@@ -128,14 +127,12 @@ void HybridMapperController::Run() {
   //////////////////////////////////////////////////////////////////////////////
 
   PrintHeading1("Reconstructing clusters");
-  hybrid_mapper.ReconstructClusters(options_.num_workers,
-                                    options_.init_num_trials);
+  hybrid_mapper.ReconstructClusters(options_.num_workers);
 
   const size_t kNumWeakAreaRevisit = 2;
   for (size_t i = 0; i < kNumWeakAreaRevisit; i++) {
     PrintHeading1("Reconstructing weak areas");
-    hybrid_mapper.ReconstructWeakArea(options_.num_workers,
-                                      options_.init_num_trials);
+    hybrid_mapper.ReconstructWeakArea(options_.num_workers);
   }
 
   PrintHeading1("Print view graph stats");
