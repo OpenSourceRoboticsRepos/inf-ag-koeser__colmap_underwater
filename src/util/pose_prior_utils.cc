@@ -70,15 +70,15 @@ bool PosePrior::Read(const std::string& path, Eigen::Vector4d* qvec_prior,
   auto iter_yaw =
       std::distance(csv_header_values.begin(),
                     std::find(csv_header_values.begin(),
-                              csv_header_values.end(), "Yaw [rad]"));
+                              csv_header_values.end(), "yaw [rad]"));
   auto iter_pitch =
       std::distance(csv_header_values.begin(),
                     std::find(csv_header_values.begin(),
-                              csv_header_values.end(), "Pitch [rad]"));
+                              csv_header_values.end(), "pitch [rad]"));
   auto iter_roll =
       std::distance(csv_header_values.begin(),
                     std::find(csv_header_values.begin(),
-                              csv_header_values.end(), "Roll [rad]"));
+                              csv_header_values.end(), "roll [rad]"));
 
   // Particularly, GEOMAR's robots measure position covariance in NED coordinate
   // system.

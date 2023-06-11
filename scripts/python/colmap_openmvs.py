@@ -436,6 +436,7 @@ class COLMAPOpenMVSPipeline:
 
         self.use_pose_prior: bool = args.use_pose_prior
         self.pose_prior_path: str = args.pose_prior_path
+        self.have_pose_prior: bool = not args.pose_prior_path == ""
         self.T_c2p: str = args.T_camera_to_prior
         self.ba_use_global_pose_prior_std: bool = not args.not_use_global_pose_prior_std
         self.ba_pose_prior_std: str = args.ba_pose_prior_std
@@ -599,7 +600,7 @@ class COLMAPOpenMVSPipeline:
             if self.known_intrin:
                 extractor_cmds += ["--ImageReader.camera_params", self.camera_params]
 
-            if self.use_pose_prior:
+            if self.have_pose_prior:
                 extractor_cmds += [
                     "--ImageReader.pose_prior_path",
                     self.pose_prior_path,
@@ -612,7 +613,7 @@ class COLMAPOpenMVSPipeline:
             # Feature matcher
             matcher_cmds = [
                 self.colmap_bin,
-                "spatial_matcher" if self.use_pose_prior else "exhaustive_matcher",
+                "spatial_matcher" if self.have_pose_prior else "exhaustive_matcher",
                 "--database_path",
                 self.database_path.as_posix(),
                 "--SiftMatching.gpu_index",
@@ -620,7 +621,7 @@ class COLMAPOpenMVSPipeline:
                 "--SiftMatching.multiple_models",
                 "0",
             ]
-            if self.use_pose_prior:
+            if self.have_pose_prior:
                 matcher_cmds += [
                     "--SpatialMatching.is_gps",
                     "0",
@@ -656,9 +657,9 @@ class COLMAPOpenMVSPipeline:
             "--Mapper.ignore_watermarks",
             "true",
             "--Mapper.abs_pose_min_num_inliers",
-            "6",
+            "30",
             "--Mapper.tri_re_max_trials",
-            "5",
+            "1",
             "--Mapper.ba_refine_all_after_num_images",
             f"{self.refine_all_after}",
             "--Mapper.ba_local_num_images",
