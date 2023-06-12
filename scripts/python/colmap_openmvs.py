@@ -630,7 +630,7 @@ class COLMAPOpenMVSPipeline:
                     "--SpatialMatching.ignore_z",
                     "0",
                     "--SpatialMatching.max_num_neighbors",
-                    "50",
+                    "40",
                     "--SpatialMatching.max_distance",
                     "10",
                 ]
