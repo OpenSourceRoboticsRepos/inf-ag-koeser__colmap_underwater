@@ -630,9 +630,9 @@ class COLMAPOpenMVSPipeline:
                     "--SpatialMatching.ignore_z",
                     "0",
                     "--SpatialMatching.max_num_neighbors",
-                    "20",
+                    "50",
                     "--SpatialMatching.max_distance",
-                    "30",
+                    "10",
                 ]
 
             print_heading1("Running feature matcher")
