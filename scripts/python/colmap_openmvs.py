@@ -661,7 +661,7 @@ class COLMAPOpenMVSPipeline:
             "--Mapper.ignore_watermarks",
             "true",
             "--Mapper.abs_pose_min_num_inliers",
-            "30",
+            "6",
             "--Mapper.tri_re_max_trials",
             "1",
             "--Mapper.ba_refine_all_after_num_images",
