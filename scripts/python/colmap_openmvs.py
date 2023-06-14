@@ -663,7 +663,7 @@ class COLMAPOpenMVSPipeline:
             "--Mapper.abs_pose_min_num_inliers",
             "6",
             "--Mapper.tri_re_max_trials",
-            "1",
+            "5",
             "--Mapper.ba_refine_all_after_num_images",
             f"{self.refine_all_after}",
             "--Mapper.ba_local_num_images",
