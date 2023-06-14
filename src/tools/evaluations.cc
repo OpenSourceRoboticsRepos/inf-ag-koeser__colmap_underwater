@@ -57,12 +57,12 @@ int main(int argc, char* argv[]) {
     // Evaluate position errors between the given reconstruction with the
     // database.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_dsp/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/sift_dsp/database.db";
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_dsp/incremental_with_nav/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_248/result/sift_dsp/hybrid_sfm/sparse/0/";
 
-    const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141, 0.690895);
-    const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
+    const Eigen::Vector4d qvec_c2p(0.701885, 0.00168045, -0.0128244, 0.712173);
+    const Eigen::Vector3d tvec_c2p(0.253986, -0.0109357, 0.73615);
 
     // Anton 248
     // const Eigen::Vector4d qvec_c2p(0.714768, -0.000529979, -0.014816,
