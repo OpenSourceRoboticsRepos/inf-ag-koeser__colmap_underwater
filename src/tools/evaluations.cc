@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
 
     file.close();
   }
-  if (true) {
+  if (false) {
     bool align = true;
 
     // Evaluate position errors between the given reconstruction with the
@@ -113,18 +113,14 @@ int main(int argc, char* argv[]) {
               << rmse << std::endl;
   }
 
-  if (false) {
+  if (true) {
     // This is to create a reconstruction using poses directly from the
     // navigation.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/M182/result/sift_dsp_final/database.db";
 
     const std::string output_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/"
-        "auv_mapping_paper_evaluation/Anton_131/result/sift_default/"
-        "direct_triangulation/init";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/M182/result/sift_dsp_final/direct_triangulation/init/";
 
     const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141, 0.690895);
     const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
