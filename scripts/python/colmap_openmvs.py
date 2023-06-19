@@ -251,6 +251,36 @@ def parse_args():
         default=40,
     )
     group.add_argument(
+        "--re_max_num_images",
+        help="the maximum number of images for weak area revisit",
+        type=int,
+        default=30,
+    )
+    group.add_argument(
+        "--re_max_distance",
+        help="how large the radius is when selecting a weak area to revisit",
+        type=float,
+        default=2.5
+    )
+    group.add_argument(
+        "--pgo_rel_pose_multi",
+        help="the multiplier factor for the relative pose term in pose graph optimization",
+        type=float,
+        default=1.0
+    )
+    group.add_argument(
+        "--pgo_abs_pose_multi",
+        help="the multiplier factor for the absolute pose term in pose graph optimization",
+        type=float,
+        default=0.1
+    )
+    group.add_argument(
+        "--pgo_smooth_multi",
+        help="the multiplier factor for the motion smoothness term in pose graph optimization",
+        type=float,
+        default=100
+    )
+    group.add_argument(
         "--min_num_matches",
         help="the minimum number of matches for inlier matches to be considered.",
         type=int,
@@ -314,8 +344,14 @@ def parse_args():
         default=False,
     )
     group.add_argument(
-        "--ba_refine_all_after_num_images",
-        help="refine all parameters after registering some number of images",
+        "--ba_refine_camera_to_prior_after_num_images",
+        help="refine T_camera_to_prior after registering a certain number of images",
+        type=int,
+        default=800
+    )
+    group.add_argument(
+        "--ba_refine_intrin_after_num_images",
+        help="refine camera intrinsics after registering a certain number of images",
         type=int,
         default=-1,
     )
@@ -427,6 +463,11 @@ class COLMAPOpenMVSPipeline:
         self.hybrid_mapper: bool = args.hybrid_mapper
         self.leaf_max_num_images: int = args.leaf_max_num_images
         self.image_overlap: int = args.image_overlap
+        self.re_max_num_images: int = args.re_max_num_images
+        self.re_max_distance: float = args.re_max_distance
+        self.pgo_rel_pose_multi: float = args.pgo_rel_pose_multi
+        self.pgo_abs_pose_multi: float = args.pgo_abs_pose_multi
+        self.pgo_smooth_multi: float = args.pgo_smooth_multi
 
         self.min_num_matches: int = args.min_num_matches
         self.ba_local_num_images: int = args.ba_local_num_images
@@ -441,7 +482,8 @@ class COLMAPOpenMVSPipeline:
         self.ba_use_global_pose_prior_std: bool = not args.not_use_global_pose_prior_std
         self.ba_pose_prior_std: str = args.ba_pose_prior_std
         self.refine_T_c2p: bool = args.ba_refine_camera_to_prior
-        self.refine_all_after: int = args.ba_refine_all_after_num_images
+        self.refine_T_c2p_after: int = args.ba_refine_camera_to_prior_after_num_images
+        self.refine_intrin_after: int = args.ba_refine_intrin_after_num_images
         self.write_snapshot: bool = args.write_snapshot
         self.snapshot_images_freq: int = args.snapshot_images_freq
 
@@ -664,8 +706,8 @@ class COLMAPOpenMVSPipeline:
             "6",
             "--Mapper.tri_re_max_trials",
             "5",
-            "--Mapper.ba_refine_all_after_num_images",
-            f"{self.refine_all_after}",
+            "--Mapper.ba_refine_intrin_after_num_images",
+            f"{self.refine_intrin_after}",
             "--Mapper.ba_local_num_images",
             f"{self.ba_local_num_images}",
             "--Mapper.ba_local_max_num_iterations",
@@ -681,6 +723,18 @@ class COLMAPOpenMVSPipeline:
                 f"{self.leaf_max_num_images}",
                 "--image_overlap",
                 f"{self.image_overlap}",
+                "--max_num_weak_area_revisit",
+                "2",
+                "--re_max_num_images",
+                f"{self.re_max_num_images}",
+                "--re_max_distance",
+                f"{self.re_max_distance}",
+                "--pgo_rel_pose_multi",
+                f"{self.pgo_rel_pose_multi}",
+                "--pgo_abs_pose_multi",
+                f"{self.pgo_abs_pose_multi}",
+                "--pgo_smooth_multi",
+                f"{self.pgo_smooth_multi}"
             ]
         if self.fix_intrin:
             mapper_cmds += [
@@ -704,7 +758,12 @@ class COLMAPOpenMVSPipeline:
                 self.ba_pose_prior_std,
             ]
             if self.refine_T_c2p:
-                mapper_cmds += ["--Mapper.ba_refine_camera_to_prior", "1"]
+                mapper_cmds += [
+                    "--Mapper.ba_refine_camera_to_prior", 
+                    "1",
+                    "--Mapper.ba_refine_camera_to_prior_after_num_images",
+                    f"{self.ba_refine_camera_to_prior_after_num_images}"
+                ]
 
         if self.write_snapshot and not self.hybrid_mapper:
             mapper_cmds += [

@@ -7,6 +7,15 @@
 
 namespace colmap {
 
+bool HybridMapper::Options::Check() const {
+  CHECK_OPTION_GT(re_max_num_images, 0);
+  CHECK_OPTION_GT(re_max_distance, 0);
+  CHECK_OPTION_GE(pgo_rel_pose_multi, 0);
+  CHECK_OPTION_GE(pgo_abs_pose_multi, 0);
+  CHECK_OPTION_GE(pgo_smooth_multi, 0);
+  return true;
+}
+
 HybridMapper::HybridMapper(const IncrementalMapperOptions& mapper_options,
                            const DatabaseCache* database_cache,
                            const std::string& database_path,
@@ -82,7 +91,7 @@ void HybridMapper::PartitionScene(
   }
 }
 
-void HybridMapper::ReconstructClusters(const int num_workers) {
+void HybridMapper::ReconstructClusters(const Options& options) {
   auto leaf_clusters = scene_clustering_->GetLeafClusters();
 
   size_t total_num_images = 0;
@@ -102,9 +111,10 @@ void HybridMapper::ReconstructClusters(const int num_workers) {
   const int num_eff_threads = GetEffectiveNumThreads(kMaxNumThreads);
   const int kDefaultNumWorkers = 8;
   const int num_eff_workers =
-      num_workers < 1 ? std::min(static_cast<int>(leaf_clusters.size()),
-                                 std::min(kDefaultNumWorkers, num_eff_threads))
-                      : num_workers;
+      options.num_workers < 1
+          ? std::min(static_cast<int>(leaf_clusters.size()),
+                     std::min(kDefaultNumWorkers, num_eff_threads))
+          : options.num_workers;
   const int num_threads_per_worker =
       std::max(1, num_eff_threads / num_eff_workers);
 
@@ -142,7 +152,7 @@ void HybridMapper::ReconstructClusters(const int num_workers) {
   ExtractViewGraphStats(sub_recons);
 }
 
-void HybridMapper::ReconstructWeakArea(const int num_workers) {
+void HybridMapper::ReconstructWeakArea(const Options& options) {
   // Collect for weakly reconstructed iamges.
   std::unordered_set<image_t> weak_image_ids;
   for (const auto& image : num_registrations_) {
@@ -154,7 +164,7 @@ void HybridMapper::ReconstructWeakArea(const int num_workers) {
   // Find image pairs who have sufficient amount of inlier correspondences,
   // however no shared observations.
   const size_t kMinNumMatchesAsWeak =
-      static_cast<size_t>(4.0 * mapper_options_.min_num_matches);
+      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
   const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
   for (const auto& image_pair : image_pair_stats_) {
     size_t num_shared_observations = 0;
@@ -184,8 +194,8 @@ void HybridMapper::ReconstructWeakArea(const int num_workers) {
     return;
   }
 
-  std::vector<std::vector<image_t>> weak_area_clusters =
-      FindLocalAreas(weak_image_ids, 30, 2.5);
+  std::vector<std::vector<image_t>> weak_area_clusters = FindLocalAreas(
+      weak_image_ids, options.re_max_num_images, options.re_max_distance);
 
   std::cout << "  => Searched " << weak_area_clusters.size()
             << " clusters of images to revisit" << std::endl;
@@ -195,9 +205,10 @@ void HybridMapper::ReconstructWeakArea(const int num_workers) {
   const int num_eff_threads = GetEffectiveNumThreads(kMaxNumThreads);
   const int kDefaultNumWorkers = 8;
   const int num_eff_workers =
-      num_workers < 1 ? std::min(static_cast<int>(weak_area_clusters.size()),
-                                 std::min(kDefaultNumWorkers, num_eff_threads))
-                      : num_workers;
+      options.num_workers < 1
+          ? std::min(static_cast<int>(weak_area_clusters.size()),
+                     std::min(kDefaultNumWorkers, num_eff_threads))
+          : options.num_workers;
   const int num_threads_per_worker =
       std::max(1, num_eff_threads / num_eff_workers);
 
@@ -292,28 +303,13 @@ void HybridMapper::ExtractViewGraphStats(
   }  // End for all reconstructions.
 }
 
-void HybridMapper::GlobalPoseGraphOptim() {
-  const double kSmoothTermMulti = 100;
-  const double kAbsPoseTermMulti = 0.1;
-
+void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
   PoseGraphOptimizer pgo_optim(reconstruction_);
 
   // Reuse some of the options from BundleAdjustment.
   BundleAdjustmentOptions ba_options = mapper_options_.GlobalBundleAdjustment();
 
   Eigen::Matrix6d information = Eigen::Matrix6d::Identity();
-
-  Eigen::Matrix3d cov_rot = Eigen::Matrix3d::Identity();
-  Eigen::Matrix3d cov_tvec = Eigen::Matrix3d::Identity();
-  cov_rot(0, 0) = std::pow(ba_options.pose_prior_std[0], 2);
-  cov_rot(1, 1) = std::pow(ba_options.pose_prior_std[1], 2);
-  cov_rot(2, 2) = std::pow(ba_options.pose_prior_std[2], 2);
-  cov_tvec(0, 0) = std::pow(ba_options.pose_prior_std[3], 2);
-  cov_tvec(1, 1) = std::pow(ba_options.pose_prior_std[4], 2);
-  cov_tvec(2, 2) = std::pow(ba_options.pose_prior_std[5], 2);
-  information.block<3, 3>(0, 0) = cov_rot.inverse();
-  information.block<3, 3>(3, 3) = cov_tvec.inverse();
-
   size_t num_rel = 0, num_abs = 0, num_smooth = 0;
 
   // Collect for all sub-reconstructions.
@@ -358,7 +354,8 @@ void HybridMapper::GlobalPoseGraphOptim() {
       Eigen::Vector3d tvec12;
       ComputeRelativePose(qvec1, tvec1, qvec2, tvec2, &qvec12, &tvec12);
       pgo_optim.AddRelativePose(image_id1, image_id2, qvec12, tvec12,
-                                information, nullptr);
+                                information * options.pgo_rel_pose_multi,
+                                nullptr);
       num_rel++;
     }
   }
@@ -377,18 +374,54 @@ void HybridMapper::GlobalPoseGraphOptim() {
     ConcatenatePoses(image.QvecPrior(), image.TvecPrior(), qvec_p2c, tvec_p2c,
                      &qvec_measured, &tvec_measured);
     pgo_optim.AddAbsolutePose(image_id, qvec_measured, tvec_measured,
-                              information * kAbsPoseTermMulti, nullptr);
+                              information * options.pgo_abs_pose_multi,
+                              nullptr);
     num_abs++;
   }
 
   // For images that have no constraint at all, i.e. not registered in any of
-  // the clsuters. Add a smoothness contraint and a relative motion from the
+  // the clsuters. Also for image pairs if they are still considered as a weak
+  // image pair, add a smoothness contraint and a relative motion from the
   // navigation data.
   std::unordered_set<image_t> weak_image_ids;
   for (const auto& image : num_registrations_) {
     if (image.second == 0) {
       weak_image_ids.insert(image.first);
     }
+  }
+
+  // Find image pairs who have sufficient amount of inlier correspondences,
+  // however no shared observations.
+  const size_t kMinNumMatchesAsWeak =
+      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
+  const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
+  for (const auto& image_pair : image_pair_stats_) {
+    size_t num_shared_observations = 0;
+    if (upgraded_image_pair_stats_.count(image_pair.first)) {
+      num_shared_observations = upgraded_image_pair_stats_.at(image_pair.first);
+    }
+    const double tri_ratio = static_cast<double>(num_shared_observations) /
+                             static_cast<double>(image_pair.second);
+    if (tri_ratio > re_min_ratio || image_pair.second < kMinNumMatchesAsWeak) {
+      continue;
+    }
+    image_t image_id1, image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+    weak_image_ids.insert(image_id1);
+    weak_image_ids.insert(image_id2);
+  }
+
+  if (weak_image_ids.size() > 0) {
+    std::cout << "  => Identified ";
+    for (const image_t image_id : weak_image_ids) {
+      std::cout << " " << image_id;
+    }
+    std::cout
+        << " as weak images, add smooth motion constraints to these images"
+        << std::endl;
+  } else {
+    std::cout << "  => No weak area identified" << std::endl;
+    return;
   }
 
   // Sort input images by their names.
@@ -434,8 +467,9 @@ void HybridMapper::GlobalPoseGraphOptim() {
       Eigen::Vector3d tvec_measured;
       ComputeRelativePose(qvec_w2c, tvec_w2c, qvec_w2c_next, tvec_w2c_next,
                           &qvec_measured, &tvec_measured);
-      pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured,
-                                tvec_measured, information, nullptr);
+      pgo_optim.AddRelativePose(
+          image_id, image_id_next, qvec_measured, tvec_measured,
+          information * options.pgo_smooth_multi, nullptr);
     } else if (pos == ordered_image_ids.size() - 1) {
       // The last image in the list.
       image_t image_id_prev = ordered_image_ids[pos - 1];
@@ -460,8 +494,9 @@ void HybridMapper::GlobalPoseGraphOptim() {
       Eigen::Vector3d tvec_measured;
       ComputeRelativePose(qvec_w2c_prev, tvec_w2c_prev, qvec_w2c, tvec_w2c,
                           &qvec_measured, &tvec_measured);
-      pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured,
-                                tvec_measured, information, nullptr);
+      pgo_optim.AddRelativePose(
+          image_id_prev, image_id, qvec_measured, tvec_measured,
+          information * options.pgo_smooth_multi, nullptr);
     } else {
       image_t image_id_prev = ordered_image_ids[pos - 1];
       image_t image_id_next = ordered_image_ids[pos + 1];
@@ -504,7 +539,8 @@ void HybridMapper::GlobalPoseGraphOptim() {
 
       // And additionally add smooth motion term.
       pgo_optim.AddSmoothMotion(image_id_prev, image_id, image_id_next,
-                                information * kSmoothTermMulti, nullptr);
+                                information * options.pgo_smooth_multi,
+                                nullptr);
       num_smooth++;
     }
   }
@@ -516,7 +552,8 @@ void HybridMapper::GlobalPoseGraphOptim() {
   pgo_optim.Solve();
 }
 
-void HybridMapper::ReconstructInlierTracks() {
+void HybridMapper::ReconstructInlierTracks(
+    const HybridMapper::Options& options) {
   // First merge all sub-reconstructions to collect for all tracks.
   MergeClusters();
   // Collect for all inlier tracks and re-estimate them using the optimized

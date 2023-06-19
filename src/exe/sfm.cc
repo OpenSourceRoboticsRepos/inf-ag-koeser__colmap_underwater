@@ -726,10 +726,21 @@ int RunHybridMapper(int argc, char** argv) {
   options.AddDatabaseOptions();
   options.AddImageOptions();
   options.AddRequiredOption("output_path", &output_path);
-  options.AddDefaultOption("num_workers", &hybrid_options.num_workers);
   options.AddDefaultOption("image_overlap", &clustering_options.image_overlap);
   options.AddDefaultOption("leaf_max_num_images",
                            &clustering_options.leaf_max_num_images);
+  options.AddDefaultOption("num_workers", &hybrid_options.num_workers);
+  options.AddDefaultOption("max_num_weak_area_revisit",
+                           &hybrid_options.max_num_weak_area_revisit);
+  options.AddDefaultOption("re_max_num_images",
+                           &hybrid_options.re_max_num_images);
+  options.AddDefaultOption("re_max_distance", &hybrid_options.re_max_distance);
+  options.AddDefaultOption("pgo_rel_pose_multi",
+                           &hybrid_options.pgo_rel_pose_multi);
+  options.AddDefaultOption("pgo_abs_pose_multi",
+                           &hybrid_options.pgo_abs_pose_multi);
+  options.AddDefaultOption("pgo_smooth_multi",
+                           &hybrid_options.pgo_smooth_multi);
   options.AddMapperOptions();
   options.Parse(argc, argv);
 

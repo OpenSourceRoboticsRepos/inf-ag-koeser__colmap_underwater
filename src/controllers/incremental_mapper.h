@@ -158,8 +158,12 @@ struct IncrementalMapperOptions {
   // Whether to optimize T_camera_to_prior during bundle adjustment.
   bool ba_refine_camera_to_prior = false;
 
-  // Whether to refine all parameters after registering some number of images.
-  int ba_refine_all_after_num_images = -1;
+  // Refine T_camera_to_prior after registering a certain number of images.
+  int ba_refine_camera_to_prior_after_num_images = 800;
+
+  // Whether to refine all intrinsic parameters after registering a certain
+  // number of images.
+  int ba_refine_intrin_after_num_images = -1;
 
   IncrementalMapper::Options Mapper() const;
   IncrementalTriangulator::Options Triangulation() const;

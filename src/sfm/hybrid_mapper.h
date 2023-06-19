@@ -10,6 +10,31 @@
 namespace colmap {
 class HybridMapper {
  public:
+  struct Options {
+    // The number of workers used to reconstruct clusters in parallel.
+    int num_workers = -1;
+
+    // The maximum number of images for weak area revisit.
+    size_t re_max_num_images = 30;
+
+    // How large the radius is when selecting a weak area to revisit.
+    double re_max_distance = 2.5;
+
+    // The multiplier factor for the relative pose term in pose graph
+    // optimization.
+    double pgo_rel_pose_multi = 1.0;
+
+    // The multiplier factor for the absolute pose prior term in pose graph
+    // optimization.
+    double pgo_abs_pose_multi = 0.1;
+
+    // The multiplier factor for the motion smoothness term in pose graph
+    // optimization.
+    double pgo_smooth_multi = 100.0;
+
+    bool Check() const;
+  };
+
   explicit HybridMapper(const IncrementalMapperOptions& mapper_options,
                         const DatabaseCache* database_cache,
                         const std::string& database_path,
@@ -25,16 +50,16 @@ class HybridMapper {
   void PartitionScene(const SceneClustering::Options& clustering_options,
                       const Database& database);
 
-  void ReconstructClusters(const int num_workers);
+  void ReconstructClusters(const Options& options);
 
-  void ReconstructWeakArea(const int num_workers);
+  void ReconstructWeakArea(const Options& options);
 
   void ExtractViewGraphStats(
       const std::vector<const Reconstruction*>& reconstructions);
 
-  void GlobalPoseGraphOptim();
+  void GlobalPoseGraphOptim(const Options& options);
 
-  void ReconstructInlierTracks();
+  void ReconstructInlierTracks(const Options& options);
 
   const std::unordered_map<const SceneClustering::Cluster*,
                            ReconstructionManager>&

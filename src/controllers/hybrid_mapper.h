@@ -21,6 +21,29 @@ class HybridMapperController : public Thread {
     // The number of workers used to reconstruct clusters in parallel.
     int num_workers = -1;
 
+    // The maxinum number of weak area revists.
+    size_t max_num_weak_area_revisit = 2;
+
+    // The maximum number of images for weak area revisit.
+    size_t re_max_num_images = 30;
+
+    // How large the radius is when selecting a weak area to revisit.
+    double re_max_distance = 2.5;
+
+    // The multiplier factor for the relative pose term in pose graph
+    // optimization.
+    double pgo_rel_pose_multi = 1.0;
+
+    // The multiplier factor for the absolute pose prior term in pose graph
+    // optimization.
+    double pgo_abs_pose_multi = 0.1;
+
+    // The multiplier factor for the motion smoothness term in pose graph
+    // optimization.
+    double pgo_smooth_multi = 100.0;
+
+    HybridMapper::Options Mapper() const;
+
     bool Check() const;
   };
   HybridMapperController(const Options& options,

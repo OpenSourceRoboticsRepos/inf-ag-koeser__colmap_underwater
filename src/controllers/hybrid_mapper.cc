@@ -23,17 +23,16 @@ void AdjustGlobalBundle(const IncrementalMapperOptions& options,
     custom_ba_options.solver_options.max_linear_solver_iterations = 200;
   }
 
-  if (options.ba_refine_all_after_num_images > 0 &&
+  if (options.ba_refine_intrin_after_num_images > 0 &&
       num_reg_images >
-          static_cast<size_t>(options.ba_refine_all_after_num_images)) {
+          static_cast<size_t>(options.ba_refine_intrin_after_num_images)) {
     custom_ba_options.refine_focal_length = true;
     custom_ba_options.refine_principal_point = true;
     custom_ba_options.refine_extra_params = true;
-    custom_ba_options.refine_camera_to_prior = true;
   }
 
-  const size_t kMinNumRegImagesForCam2PriorRefine = 200;
-  if (num_reg_images < kMinNumRegImagesForCam2PriorRefine) {
+  if (num_reg_images <
+      static_cast<size_t>(options.ba_refine_camera_to_prior_after_num_images)) {
     custom_ba_options.refine_camera_to_prior = false;
   }
 
@@ -71,8 +70,25 @@ void IterativeGlobalRefinement(const IncrementalMapperOptions& options,
 
 }  // namespace
 
+HybridMapper::Options HybridMapperController::Options::Mapper() const {
+  HybridMapper::Options options;
+  options.num_workers = num_workers;
+  options.re_max_num_images = re_max_num_images;
+  options.re_max_distance = re_max_distance;
+  options.pgo_rel_pose_multi = pgo_rel_pose_multi;
+  options.pgo_abs_pose_multi = pgo_abs_pose_multi;
+  options.pgo_smooth_multi = pgo_smooth_multi;
+  return options;
+}
+
 bool HybridMapperController::Options::Check() const {
   CHECK_OPTION_GE(num_workers, -1);
+  CHECK_OPTION_GE(max_num_weak_area_revisit, 0);
+  CHECK_OPTION_GT(re_max_num_images, 0);
+  CHECK_OPTION_GT(re_max_distance, 0);
+  CHECK_OPTION_GE(pgo_rel_pose_multi, 0);
+  CHECK_OPTION_GE(pgo_abs_pose_multi, 0);
+  CHECK_OPTION_GE(pgo_smooth_multi, 0);
   return true;
 }
 
@@ -127,22 +143,21 @@ void HybridMapperController::Run() {
   //////////////////////////////////////////////////////////////////////////////
 
   PrintHeading1("Reconstructing clusters");
-  hybrid_mapper.ReconstructClusters(options_.num_workers);
+  hybrid_mapper.ReconstructClusters(options_.Mapper());
 
-  const size_t kNumWeakAreaRevisit = 2;
-  for (size_t i = 0; i < kNumWeakAreaRevisit; i++) {
+  for (size_t i = 0; i < options_.max_num_weak_area_revisit; i++) {
     PrintHeading1("Reconstructing weak areas");
-    hybrid_mapper.ReconstructWeakArea(options_.num_workers);
+    hybrid_mapper.ReconstructWeakArea(options_.Mapper());
   }
 
   PrintHeading1("Print view graph stats");
   hybrid_mapper.PrintViewGraphStats();
 
   PrintHeading1("Global pose graph optimization");
-  hybrid_mapper.GlobalPoseGraphOptim();
+  hybrid_mapper.GlobalPoseGraphOptim(options_.Mapper());
 
   PrintHeading1("Reconstruct inlier tracks");
-  hybrid_mapper.ReconstructInlierTracks();
+  hybrid_mapper.ReconstructInlierTracks(options_.Mapper());
 
   //////////////////////////////////////////////////////////////////////////////
   // Bundle adjustment
@@ -152,9 +167,9 @@ void HybridMapperController::Run() {
 
   global_recon.TearDown();
 
-  IncrementalMapper inc_mapper(&database_cache_);
-  inc_mapper.BeginReconstruction(&global_recon);
-  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  // IncrementalMapper inc_mapper(&database_cache_);
+  // inc_mapper.BeginReconstruction(&global_recon);
+  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
   if (mapper_options_.extract_colors) {
     PrintHeading1("Extracting color");
