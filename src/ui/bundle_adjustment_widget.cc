@@ -69,6 +69,7 @@ BundleAdjustmentWidget::BundleAdjustmentWidget(MainWindow* main_window,
                 "refine_extra_params");
   AddOptionBool(&options->bundle_adjustment->refine_extrinsics,
                 "refine_extrinsics");
+  AddOptionBool(&keep_scale_, "keep_scale");
 
   QPushButton* run_button = new QPushButton(tr("Run"), this);
   grid_layout_->addWidget(run_button, grid_layout_->rowCount(), 1);
@@ -98,7 +99,9 @@ void BundleAdjustmentWidget::Run() {
 
   // Normalize scene for numerical stability and
   // to avoid large scale changes in viewer.
-  reconstruction_->Normalize();
+  if (!keep_scale_) {
+    reconstruction_->Normalize();
+  }
 
   thread_control_widget_->StartThread("Bundle adjusting...", true,
                                       std::move(thread));

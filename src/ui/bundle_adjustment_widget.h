@@ -59,6 +59,7 @@ class BundleAdjustmentWidget : public OptionsWidget {
   Reconstruction* reconstruction_;
   ThreadControlWidget* thread_control_widget_;
   QAction* render_action_;
+  bool keep_scale_ = true;
 };
 
 }  // namespace colmap

@@ -33,6 +33,7 @@
 
 #include <ceres/ceres.h>
 
+#include "controllers/incremental_mapper.h"
 #include "optim/bundle_adjustment.h"
 #include "util/misc.h"
 
@@ -98,6 +99,30 @@ void BundleAdjustmentController::Run() {
   // Run bundle adjustment.
   BundleAdjuster bundle_adjuster(ba_options, ba_config);
   bundle_adjuster.Solve(reconstruction_);
+
+  // Filter points to update the reprojection error.
+  const IncrementalMapperOptions& mapper_options = *options_.mapper.get();
+
+  DatabaseCache database_cache;
+  {
+    Timer timer;
+    timer.Start();
+
+    Database database(*options_.database_path);
+
+    const size_t min_num_matches =
+        static_cast<size_t>(mapper_options.min_num_matches);
+    database_cache.Load(database, min_num_matches,
+                        mapper_options.ignore_watermarks,
+                        mapper_options.image_names);
+
+    std::cout << std::endl;
+    timer.PrintMinutes();
+  }
+
+  IncrementalMapper mapper(&database_cache);
+  mapper.BeginReconstruction(reconstruction_);
+  FilterPoints(mapper_options, &mapper);
 
   GetTimer().PrintMinutes();
 }

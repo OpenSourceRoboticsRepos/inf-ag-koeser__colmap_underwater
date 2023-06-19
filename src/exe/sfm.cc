@@ -140,7 +140,9 @@ int RunBundleAdjuster(int argc, char** argv) {
   OptionManager options;
   options.AddRequiredOption("input_path", &input_path);
   options.AddRequiredOption("output_path", &output_path);
+  options.AddDatabaseOptions();
   options.AddBundleAdjustmentOptions();
+  options.AddMapperOptions();
   options.Parse(argc, argv);
 
   if (!ExistsDir(input_path)) {
