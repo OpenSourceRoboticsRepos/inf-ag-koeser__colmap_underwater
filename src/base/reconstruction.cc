@@ -467,14 +467,19 @@ Reconstruction Reconstruction::Crop(
 }
 
 bool Reconstruction::Merge(const Reconstruction& reconstruction,
-                           const double max_reproj_error) {
+                           const double max_reproj_error, const bool align) {
   const double kMinInlierObservations = 0.3;
 
   Eigen::Matrix3x4d alignment;
-  if (!ComputeAlignmentBetweenReconstructions(reconstruction, *this,
-                                              kMinInlierObservations,
-                                              max_reproj_error, &alignment)) {
-    return false;
+  if (align) {
+    if (!ComputeAlignmentBetweenReconstructions(reconstruction, *this,
+                                                kMinInlierObservations,
+                                                max_reproj_error, &alignment)) {
+      return false;
+    }
+  } else {
+    alignment = ComposeProjectionMatrix(Eigen::Vector4d(1, 0, 0, 0),
+                                        Eigen::Vector3d::Zero());
   }
 
   const SimilarityTransform3 tform(alignment);

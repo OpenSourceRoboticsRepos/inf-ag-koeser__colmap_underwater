@@ -419,9 +419,6 @@ void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
     std::cout
         << " as weak images, add smooth motion constraints to these images"
         << std::endl;
-  } else {
-    std::cout << "  => No weak area identified" << std::endl;
-    return;
   }
 
   // Sort input images by their names.
@@ -812,7 +809,7 @@ void HybridMapper::MergeClusters() {
   for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
     for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
       Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
-      merged_recon.Merge(recon, kMaxReprojError);
+      merged_recon.Merge(recon, kMaxReprojError, false);
     }
   }
 }
@@ -837,7 +834,8 @@ void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
     for (size_t i = 0; i < reconstructions.size(); ++i) {
       for (size_t j = 0; j < i; ++j) {
         const double kMaxReprojError = 64.0;
-        if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError)) {
+        if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError,
+                                      false)) {
           reconstructions.erase(reconstructions.begin() + j);
           merge_success = true;
           break;
