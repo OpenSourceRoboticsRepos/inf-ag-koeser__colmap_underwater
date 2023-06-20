@@ -762,7 +762,7 @@ class COLMAPOpenMVSPipeline:
                     "--Mapper.ba_refine_camera_to_prior", 
                     "1",
                     "--Mapper.ba_refine_camera_to_prior_after_num_images",
-                    f"{self.ba_refine_camera_to_prior_after_num_images}"
+                    f"{self.refine_T_c2p_after}"
                 ]
 
         if self.write_snapshot and not self.hybrid_mapper:
