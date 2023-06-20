@@ -549,6 +549,91 @@ void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
   pgo_optim.Solve();
 }
 
+void HybridMapper::UpdateSubReconstructions() {
+  // Collect for all sub-reconstructions.
+  std::vector<Reconstruction*> sub_recons;
+  for (auto& cluster_el : reconstruction_managers_) {
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      Reconstruction& recon = cluster_el.second.Get(i);
+      sub_recons.push_back(&recon);
+    }
+  }
+
+  // Collect for new sub-recons from weak area reconstructions.
+  for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
+    auto& recons = weak_area_reconstructions_[i];
+    for (size_t j = 0; j < recons.Size(); j++) {
+      Reconstruction& recon = recons.Get(j);
+      sub_recons.push_back(&recon);
+    }
+  }
+
+  for (Reconstruction* recon : sub_recons) {
+    const std::vector<image_t>& reg_image_ids = recon->RegImageIds();
+
+    std::unordered_set<point3D_t> updated_point3D_ids;
+
+    for (const image_t image_id : reg_image_ids) {
+      if (!reconstruction_->IsImageRegistered(image_id)) {
+        continue;
+      }
+
+      Image& image = recon->Image(image_id);
+      const Eigen::Vector4d qvec_old = image.Qvec();
+      const Eigen::Vector3d tvec_old = image.Tvec();
+
+      const Eigen::Vector4d qvec_new = reconstruction_->Image(image_id).Qvec();
+      const Eigen::Vector3d tvec_new = reconstruction_->Image(image_id).Tvec();
+
+      Eigen::Vector4d qvec_new2world;
+      Eigen::Vector3d tvec_new2world;
+      InvertPose(qvec_new, tvec_new, &qvec_new2world, &tvec_new2world);
+
+      // Eigen::Vector4d qvec_update;
+      // Eigen::Vector3d tvec_update;
+      // ConcatenatePoses(qvec_new_inv, tvec_new_inv, qvec_old, tvec_old,
+      //                  &qvec_update, &tvec_update);
+
+      for (const Point2D& point2D : image.Points2D()) {
+        if (point2D.HasPoint3D() &&
+            updated_point3D_ids.count(point2D.Point3DId()) == 0) {
+          Point3D& point3D = recon->Point3D(point2D.Point3DId());
+          Eigen::Vector3d xyz_local =
+              QuaternionRotatePoint(qvec_old, point3D.XYZ());
+          xyz_local += tvec_old;
+          Eigen::Vector3d xyz_new =
+              QuaternionRotatePoint(qvec_new2world, xyz_local);
+          xyz_new += tvec_new2world;
+          point3D.SetXYZ(xyz_new);
+          updated_point3D_ids.insert(point2D.Point3DId());
+        }
+      }
+
+      // Update the image pose.
+      image.SetQvec(qvec_new);
+      image.SetTvec(tvec_new);
+    }
+
+    std::cout << "  => Refine updated 3D points" << std::endl;
+    // Refine all 3D points of this sub-reconstruction.
+    auto ba_options = mapper_options_.GlobalBundleAdjustment();
+    ba_options.refine_focal_length = false;
+    ba_options.refine_principal_point = false;
+    ba_options.refine_extra_params = false;
+    ba_options.refine_extrinsics = false;
+
+    // Configure bundle adjustment to adjust only 3D points.
+    BundleAdjustmentConfig ba_config;
+    for (const image_t image_id : reg_image_ids) {
+      ba_config.AddImage(image_id);
+    }
+
+    recon->FilterObservationsWithNegativeDepth();
+    BundleAdjuster bundle_adjuster(ba_options, ba_config);
+    CHECK(bundle_adjuster.Solve(recon));
+  }
+}
+
 void HybridMapper::ReconstructInlierTracks(
     const HybridMapper::Options& options) {
   // First merge all sub-reconstructions to collect for all tracks.
@@ -626,7 +711,7 @@ void HybridMapper::PrintViewGraphStats() const {
   // Find image pairs who have sufficient amount of inlier correspondences,
   // however no shared observations.
   const size_t kMinNumMatchesAsWeak =
-      static_cast<size_t>(4.0 * mapper_options_.min_num_matches);
+      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
   const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
   for (const auto& image_pair : image_pair_stats_) {
     size_t num_shared_observations = 0;
@@ -800,6 +885,11 @@ std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
 }
 
 void HybridMapper::MergeClusters() {
+  // Update sub-reconstructions and then try to merge them. Since we have
+  // updated camera poses and 3D points. There is no need to perform similarity
+  // transformation to align them when merging.
+  UpdateSubReconstructions();
+
   MergeClusters(*scene_clustering_->GetRootCluster());
 
   // Also merge weak area reconstructions if they are any.

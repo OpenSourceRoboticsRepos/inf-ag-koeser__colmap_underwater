@@ -59,6 +59,8 @@ class HybridMapper {
 
   void GlobalPoseGraphOptim(const Options& options);
 
+  void UpdateSubReconstructions();
+
   void ReconstructInlierTracks(const Options& options);
 
   const std::unordered_map<const SceneClustering::Cluster*,

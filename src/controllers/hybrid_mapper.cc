@@ -167,9 +167,9 @@ void HybridMapperController::Run() {
 
   global_recon.TearDown();
 
-  // IncrementalMapper inc_mapper(&database_cache_);
-  // inc_mapper.BeginReconstruction(&global_recon);
-  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  IncrementalMapper inc_mapper(&database_cache_);
+  inc_mapper.BeginReconstruction(&global_recon);
+  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
   if (mapper_options_.extract_colors) {
     PrintHeading1("Extracting color");

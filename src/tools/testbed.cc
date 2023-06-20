@@ -420,5 +420,48 @@ int main(int argc, char* argv[]) {
 
     recon.Write(output_path);
   }
+
+  if(true){
+    Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
+    Eigen::Vector3d tvec(0.0, 0.0, 0.0);
+
+    Eigen::Vector3d point(0.0, 0.0, 2.5);
+
+    Camera camera;
+    camera.SetWidth(1000);
+    camera.SetHeight(1000);
+    camera.SetModelIdFromName("SIMPLE_PINHOLE");
+    camera.SetParams({1000.0, 500.0, 500.0});
+
+    Eigen::Vector3d point_local = QuaternionRotatePoint(qvec, point);
+    point_local += tvec;
+
+    Eigen::Vector2d proj = camera.WorldToImage(Eigen::Vector2d(point_local[0] / point_local[2], point_local[1] / point_local[2]));
+
+    std::cout << "proj: " << proj.transpose() << std::endl;
+
+    Eigen::Vector4d qvec_new(0.76, 0.0, 0.003, 0.0);
+    qvec_new.normalize();
+    Eigen::Vector3d tvec_new(-2.5, 3.0, 2.4);
+
+    Eigen::Vector4d qvec_new_inv;
+    Eigen::Vector3d tvec_new_inv;
+    InvertPose(qvec_new, tvec_new, &qvec_new_inv, &tvec_new_inv);
+
+    Eigen::Vector4d qvec_update;
+    Eigen::Vector3d tvec_update;
+
+    ConcatenatePoses(qvec_new_inv, tvec_new_inv, qvec, tvec, &qvec_update, &tvec_update);
+
+    Eigen::Vector3d point_new = QuaternionRotatePoint(qvec_update, point);
+    point_new += tvec_update;
+
+    point_local = QuaternionRotatePoint(qvec_new, point);
+    point_local += tvec_new;
+
+    proj = camera.WorldToImage(Eigen::Vector2d(point_local[0] / point_local[2], point_local[1] / point_local[2]));
+
+    std::cout << "proj new: " << proj.transpose() << std::endl;
+  }
   return true;
 }
