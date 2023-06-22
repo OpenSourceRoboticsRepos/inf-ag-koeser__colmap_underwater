@@ -46,19 +46,19 @@ int main(int argc, char* argv[]) {
 
     file.close();
   }
-  if (false) {
+  if (true) {
     bool align = true;
 
     // Evaluate position errors between the given reconstruction with the
     // database.
      const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/M182/result/sift_dsp/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/incremental_sfm_with_nav/database.db";
 
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/M182/result/sift_dsp/hybrid_sfm/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/incremental_sfm_with_nav/sparse/";
 
-    const Eigen::Vector4d qvec_c2p( 0.706581, 0.00307224, -0.0139869, 0.707487);
-    const Eigen::Vector3d tvec_c2p(-0.0649699, -0.00368901, 1.16798);
+    const Eigen::Vector4d qvec_c2p(0.711987, -0.00218027, -0.00757204 ,   0.702149);
+    const Eigen::Vector3d tvec_c2p(0.347714, 0.0330715, -0.529309);
 
     // Anton 248
     // const Eigen::Vector4d qvec_c2p(0.714768, -0.000529979, -0.014816,
@@ -113,7 +113,7 @@ int main(int argc, char* argv[]) {
               << rmse << std::endl;
   }
 
-  if (true) {
+  if (false) {
     // This is to create a reconstruction using poses directly from the
     // navigation.
     const std::string database_path =

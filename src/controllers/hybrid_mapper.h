@@ -59,6 +59,7 @@ class HybridMapperController : public Thread {
   const SceneClustering::Options clustering_options_;
   const IncrementalMapperOptions mapper_options_;
   ReconstructionManager* reconstruction_manager_;
+  Database database_;
   DatabaseCache database_cache_;
 };
 

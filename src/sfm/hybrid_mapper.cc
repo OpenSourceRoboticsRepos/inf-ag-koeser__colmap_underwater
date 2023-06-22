@@ -888,7 +888,7 @@ void HybridMapper::MergeClusters() {
   // Update sub-reconstructions and then try to merge them. Since we have
   // updated camera poses and 3D points. There is no need to perform similarity
   // transformation to align them when merging.
-  //UpdateSubReconstructions();
+  // UpdateSubReconstructions();
 
   MergeClusters(*scene_clustering_->GetRootCluster());
 
