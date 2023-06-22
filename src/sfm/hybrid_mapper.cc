@@ -888,7 +888,7 @@ void HybridMapper::MergeClusters() {
   // Update sub-reconstructions and then try to merge them. Since we have
   // updated camera poses and 3D points. There is no need to perform similarity
   // transformation to align them when merging.
-  UpdateSubReconstructions();
+  //UpdateSubReconstructions();
 
   MergeClusters(*scene_clustering_->GetRootCluster());
 
@@ -899,7 +899,7 @@ void HybridMapper::MergeClusters() {
   for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
     for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
       Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
-      merged_recon.Merge(recon, kMaxReprojError, false);
+      merged_recon.Merge(recon, kMaxReprojError, true);
     }
   }
 }
@@ -925,7 +925,7 @@ void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
       for (size_t j = 0; j < i; ++j) {
         const double kMaxReprojError = 64.0;
         if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError,
-                                      false)) {
+                                      true)) {
           reconstructions.erase(reconstructions.begin() + j);
           merge_success = true;
           break;
