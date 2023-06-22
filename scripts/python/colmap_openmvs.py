@@ -260,25 +260,25 @@ def parse_args():
         "--re_max_distance",
         help="how large the radius is when selecting a weak area to revisit",
         type=float,
-        default=2.5
+        default=2.5,
     )
     group.add_argument(
         "--pgo_rel_pose_multi",
         help="the multiplier factor for the relative pose term in pose graph optimization",
         type=float,
-        default=1.0
+        default=1.0,
     )
     group.add_argument(
         "--pgo_abs_pose_multi",
         help="the multiplier factor for the absolute pose term in pose graph optimization",
         type=float,
-        default=0.1
+        default=0.1,
     )
     group.add_argument(
         "--pgo_smooth_multi",
         help="the multiplier factor for the motion smoothness term in pose graph optimization",
         type=float,
-        default=100
+        default=100,
     )
     group.add_argument(
         "--min_num_matches",
@@ -347,7 +347,7 @@ def parse_args():
         "--ba_refine_camera_to_prior_after_num_images",
         help="refine T_camera_to_prior after registering a certain number of images",
         type=int,
-        default=800
+        default=800,
     )
     group.add_argument(
         "--ba_refine_intrin_after_num_images",
@@ -593,8 +593,8 @@ class COLMAPOpenMVSPipeline:
             f"There are {len(image_paths)} images and {len(image_paths_color_norm)} left after color normalization"
         )
 
-        image_names_color_norm = [item.name for item in image_paths_color_norm]
-        diff = [item for item in image_paths if item.name not in image_names_color_norm]
+        image_names_color_norm = [item.stem for item in image_paths_color_norm]
+        diff = [item for item in image_paths if item.stem not in image_names_color_norm]
 
         # Remove the head and tail of the original image sequence such that the original images and the color normalized images are consistent
         for p in diff:
@@ -734,7 +734,7 @@ class COLMAPOpenMVSPipeline:
                 "--pgo_abs_pose_multi",
                 f"{self.pgo_abs_pose_multi}",
                 "--pgo_smooth_multi",
-                f"{self.pgo_smooth_multi}"
+                f"{self.pgo_smooth_multi}",
             ]
         if self.fix_intrin:
             mapper_cmds += [
@@ -759,10 +759,10 @@ class COLMAPOpenMVSPipeline:
             ]
             if self.refine_T_c2p:
                 mapper_cmds += [
-                    "--Mapper.ba_refine_camera_to_prior", 
+                    "--Mapper.ba_refine_camera_to_prior",
                     "1",
                     "--Mapper.ba_refine_camera_to_prior_after_num_images",
-                    f"{self.refine_T_c2p_after}"
+                    f"{self.refine_T_c2p_after}",
                 ]
 
         if self.write_snapshot and not self.hybrid_mapper:
