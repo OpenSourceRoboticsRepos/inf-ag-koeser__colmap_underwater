@@ -75,7 +75,7 @@ class HybridMapper {
 
   void PrintViewGraphStats() const;
 
- public:
+ protected:
   void ReconstructCluster(const IncrementalMapperOptions& mapper_options,
                           const std::vector<image_t>& image_ids,
                           ReconstructionManager* reconstruction_manager);
@@ -98,6 +98,7 @@ class HybridMapper {
 
   const std::string database_path_;
   const std::string image_path_;
+  Database database_;
 
   // Class that holds data of the reconstruction.
   Reconstruction* reconstruction_;

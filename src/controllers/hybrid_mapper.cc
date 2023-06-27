@@ -134,9 +134,10 @@ void HybridMapperController::Run() {
   //////////////////////////////////////////////////////////////////////////////
   // Cluster scene
   //////////////////////////////////////////////////////////////////////////////
-
-  hybrid_mapper.PartitionScene(clustering_options_, database_);
-
+  {
+    Database database(options_.database_path);
+    hybrid_mapper.PartitionScene(clustering_options_, database);
+  }
   //////////////////////////////////////////////////////////////////////////////
   // Reconstruct clusters
   //////////////////////////////////////////////////////////////////////////////
@@ -162,18 +163,18 @@ void HybridMapperController::Run() {
   // Bundle adjustment
   //////////////////////////////////////////////////////////////////////////////
 
-  PrintHeading1("Final global bundle adjustment");
+  // PrintHeading1("Final global bundle adjustment");
 
-  global_recon.TearDown();
+  // global_recon.TearDown();
 
-  IncrementalMapper inc_mapper(&database_cache_);
-  inc_mapper.BeginReconstruction(&global_recon);
-  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  // IncrementalMapper inc_mapper(&database_cache_);
+  // inc_mapper.BeginReconstruction(&global_recon);
+  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
-  if (mapper_options_.extract_colors) {
-    PrintHeading1("Extracting color");
-    global_recon.ExtractColorsForAllImages(options_.image_path);
-  }
+  // if (mapper_options_.extract_colors) {
+  //   PrintHeading1("Extracting color");
+  //   global_recon.ExtractColorsForAllImages(options_.image_path);
+  // }
 
   hybrid_mapper.EndReconstruction();
 
@@ -195,7 +196,6 @@ void HybridMapperController::Run() {
   //     reconstruction_manager_->Get(idx) = recon;
   //   }
   // }
-  database_.Close();
   std::cout << std::endl;
   GetTimer().PrintMinutes();
 }
@@ -204,10 +204,10 @@ bool HybridMapperController::LoadDatabase() {
   PrintHeading1("Loading database");
 
   std::unordered_set<std::string> image_names;
-  database_.Open(options_.database_path);
+  Database database(options_.database_path);
   Timer timer;
   timer.Start();
-  database_cache_.Load(database_, mapper_options_.min_num_matches,
+  database_cache_.Load(database, mapper_options_.min_num_matches,
                        mapper_options_.ignore_watermarks, image_names);
   std::cout << std::endl;
   timer.PrintMinutes();

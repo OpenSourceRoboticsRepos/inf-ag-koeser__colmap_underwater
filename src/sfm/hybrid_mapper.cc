@@ -136,12 +136,17 @@ void HybridMapper::ReconstructClusters(const Options& options) {
   // Start the reconstruction workers.
   reconstruction_managers_.reserve(leaf_clusters.size());
 
-  ThreadPool thread_pool(num_eff_workers);
-  for (const auto& cluster : leaf_clusters) {
-    thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
-                        cluster->image_ids, &reconstruction_managers_[cluster]);
+  {
+    database_.Open(database_path_);
+    ThreadPool thread_pool(num_eff_workers);
+    for (const auto& cluster : leaf_clusters) {
+      thread_pool.AddTask(&HybridMapper::ReconstructCluster, this,
+                          mapper_options, cluster->image_ids,
+                          &reconstruction_managers_[cluster]);
+    }
+    thread_pool.Wait();
+    database_.Close();
   }
-  thread_pool.Wait();
 
   std::vector<const Reconstruction*> sub_recons;
   for (const auto& cluster_el : reconstruction_managers_) {
@@ -164,7 +169,7 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
   // Find image pairs who have sufficient amount of inlier correspondences,
   // however no shared observations.
   const size_t kMinNumMatchesAsWeak =
-      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
+      static_cast<size_t>(4.0 * mapper_options_.min_num_matches);
   const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
   for (const auto& image_pair : image_pair_stats_) {
     size_t num_shared_observations = 0;
@@ -229,12 +234,17 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
   std::vector<ReconstructionManager> weak_area_reconstructions;
   weak_area_reconstructions.resize(weak_area_clusters.size());
 
-  ThreadPool thread_pool(num_eff_workers);
-  for (size_t i = 0; i < weak_area_clusters.size(); i++) {
-    thread_pool.AddTask(&HybridMapper::ReconstructCluster, this, mapper_options,
-                        weak_area_clusters[i], &weak_area_reconstructions[i]);
+  {
+    database_.Open(database_path_);
+    ThreadPool thread_pool(num_eff_workers);
+    for (size_t i = 0; i < weak_area_clusters.size(); i++) {
+      thread_pool.AddTask(&HybridMapper::ReconstructCluster, this,
+                          mapper_options, weak_area_clusters[i],
+                          &weak_area_reconstructions[i]);
+    }
+    thread_pool.Wait();
+    database_.Close();
   }
-  thread_pool.Wait();
 
   std::vector<const Reconstruction*> sub_recons;
   for (size_t i = 0; i < weak_area_reconstructions.size(); i++) {
@@ -589,11 +599,6 @@ void HybridMapper::UpdateSubReconstructions() {
       Eigen::Vector3d tvec_new2world;
       InvertPose(qvec_new, tvec_new, &qvec_new2world, &tvec_new2world);
 
-      // Eigen::Vector4d qvec_update;
-      // Eigen::Vector3d tvec_update;
-      // ConcatenatePoses(qvec_new_inv, tvec_new_inv, qvec_old, tvec_old,
-      //                  &qvec_update, &tvec_update);
-
       for (const Point2D& point2D : image.Points2D()) {
         if (point2D.HasPoint3D() &&
             updated_point3D_ids.count(point2D.Point3DId()) == 0) {
@@ -649,6 +654,9 @@ void HybridMapper::ReconstructInlierTracks(
       mapper_options_.Triangulation();
 
   const auto& points3Ds = merged_recon.Points3D();
+  std::cout << "  => " << points3Ds.size() << " 3D points to be re-triangulated"
+            << std::endl;
+
   for (const auto& point3D_el : points3Ds) {
     if (point3D_el.second.Track().Length() < 2 ||
         (point3D_el.second.Track().Length() == 2 &&
@@ -888,7 +896,7 @@ void HybridMapper::MergeClusters() {
   // Update sub-reconstructions and then try to merge them. Since we have
   // updated camera poses and 3D points. There is no need to perform similarity
   // transformation to align them when merging.
-  // UpdateSubReconstructions();
+  UpdateSubReconstructions();
 
   MergeClusters(*scene_clustering_->GetRootCluster());
 
@@ -899,7 +907,7 @@ void HybridMapper::MergeClusters() {
   for (size_t i = 0; i < weak_area_reconstructions_.size(); i++) {
     for (size_t j = 0; j < weak_area_reconstructions_[i].Size(); j++) {
       Reconstruction& recon = weak_area_reconstructions_[i].Get(j);
-      merged_recon.Merge(recon, kMaxReprojError, true);
+      merged_recon.Merge(recon, kMaxReprojError, false);
     }
   }
 }
@@ -925,7 +933,7 @@ void HybridMapper::MergeClusters(const SceneClustering::Cluster& cluster) {
       for (size_t j = 0; j < i; ++j) {
         const double kMaxReprojError = 64.0;
         if (reconstructions[i]->Merge(*reconstructions[j], kMaxReprojError,
-                                      true)) {
+                                      false)) {
           reconstructions.erase(reconstructions.begin() + j);
           merge_success = true;
           break;
