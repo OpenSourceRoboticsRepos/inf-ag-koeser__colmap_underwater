@@ -36,7 +36,7 @@ class HybridMapperController : public Thread {
 
     // The multiplier factor for the absolute pose prior term in pose graph
     // optimization.
-    double pgo_abs_pose_multi = 0.1;
+    double pgo_abs_pose_multi = 0.01;
 
     // The multiplier factor for the motion smoothness term in pose graph
     // optimization.

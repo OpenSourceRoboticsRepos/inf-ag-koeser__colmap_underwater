@@ -14,11 +14,11 @@ int main(int argc, char* argv[]) {
     // This is to create a reference trajectory file for aligning the sparse
     // reconstruction created by COLMAP without navigation
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/colmap_expert/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/colmap_default/sparse/0/";
     const std::string ref_pos_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/colmap_expert/ref_positions.txt";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/colmap_default/ref_positions.txt";
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/database.db";
 
     Database database(database_path);
     DatabaseCache database_cache;
@@ -46,18 +46,18 @@ int main(int argc, char* argv[]) {
 
     file.close();
   }
-  if (false) {
+  if (true) {
     bool align = true;
 
     // Evaluate position errors between the given reconstruction with the
     // database.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_dsp/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/database.db";
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_dsp/hybrid_sfm_final/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/hybrid_sfm_abs_0.01/sparse/0/";
 
-    const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141,   0.690895);
-    const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
+    const Eigen::Vector4d qvec_c2p(0.711356, -0.00213023, 0.000952777, 0.702828);
+    const Eigen::Vector3d tvec_c2p(-0.992284, 0.00769469, 0.000267698);
 
     // Anton 248
     // const Eigen::Vector4d qvec_c2p(0.714768, -0.000529979, -0.014816,
@@ -112,7 +112,7 @@ int main(int argc, char* argv[]) {
               << rmse << std::endl;
   }
 
-  if (true) {
+  if (false) {
     // This is to create a reconstruction using poses directly from the
     // navigation.
     const std::string database_path =

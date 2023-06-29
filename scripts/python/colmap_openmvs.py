@@ -272,7 +272,7 @@ def parse_args():
         "--pgo_abs_pose_multi",
         help="the multiplier factor for the absolute pose term in pose graph optimization",
         type=float,
-        default=0.1,
+        default=0.01,
     )
     group.add_argument(
         "--pgo_smooth_multi",
