@@ -13,12 +13,12 @@ int main(int argc, char* argv[]) {
   if (false) {
     // This is to create a reference trajectory file for aligning the sparse
     // reconstruction created by COLMAP without navigation
-    const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/colmap_default/sparse/0/";
-    const std::string ref_pos_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/colmap_default/ref_positions.txt";
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_116/result/sift_default_old_runs_but_worked/database.db";
+    const std::string recon_path =
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_116/result/sift_default_old_runs_but_worked/colmap_expert/sparse/0/";
+    const std::string ref_pos_path =
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_116/result/sift_default_old_runs_but_worked/colmap_expert/ref_positions.txt";
 
     Database database(database_path);
     DatabaseCache database_cache;
@@ -52,17 +52,25 @@ int main(int argc, char* argv[]) {
     // Evaluate position errors between the given reconstruction with the
     // database.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_116/result/sift_default/database.db";
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/hybrid_sfm_abs_0.01/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_116/result/sift_default/incremental_sfm_with_nav/sparse/0/";
 
-    const Eigen::Vector4d qvec_c2p(0.711356, -0.00213023, 0.000952777, 0.702828);
-    const Eigen::Vector3d tvec_c2p(-0.992284, 0.00769469, 0.000267698);
+    // Sonne
+    // const Eigen::Vector4d qvec_c2p(0.711356, -0.00213023, 0.000952777, 0.702828);
+    // const Eigen::Vector3d tvec_c2p(-0.992284, 0.00769469, 0.000267698);
 
     // Anton 248
-    // const Eigen::Vector4d qvec_c2p(0.714768, -0.000529979, -0.014816,
-    // 0.699204); const Eigen::Vector3d tvec_c2p(0.0218732,
-    // -0.0400355, 1.07331);
+    // const Eigen::Vector4d qvec_c2p(0.701907, 0.00164981, -0.0127812, 0.712152); 
+    // const Eigen::Vector3d tvec_c2p(0.244342, -0.0150547, 0.862312);
+
+    // Anton131
+    // const Eigen::Vector4d qvec_c2p(0.722767, 0.00166579, -0.0164141,   0.690895);
+    // const Eigen::Vector3d tvec_c2p(0.1147, -0.0719943, 1.19599);
+
+    // Anton116
+    const Eigen::Vector4d qvec_c2p(0.715397, 0.000108674,  -0.0125687,   0.698605);
+    const Eigen::Vector3d tvec_c2p(0.00180199, -0.0179057, 1.24016);
 
     Eigen::Vector4d qvec_p2c;
     Eigen::Vector3d tvec_p2c;
@@ -116,13 +124,13 @@ int main(int argc, char* argv[]) {
     // This is to create a reconstruction using poses directly from the
     // navigation.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/database.db";
 
     const std::string output_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/direct_triangulation/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/direct_triangulation/init/";
 
-    const Eigen::Vector4d qvec_c2p(0.711356, -0.00213023, 0.000952777, 0.702828);
-    const Eigen::Vector3d tvec_c2p(-0.992284, 0.00769469, 0.000267698);
+    const Eigen::Vector4d qvec_c2p(0.711987, -0.00218027, -0.00757204, 0.702149);
+    const Eigen::Vector3d tvec_c2p(0.347714, 0.0330715, -0.529309);
 
     Eigen::Vector4d qvec_p2c;
     Eigen::Vector3d tvec_p2c;

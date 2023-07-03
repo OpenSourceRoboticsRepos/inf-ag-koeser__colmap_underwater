@@ -403,7 +403,7 @@ void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
   // Find image pairs who have sufficient amount of inlier correspondences,
   // however no shared observations.
   const size_t kMinNumMatchesAsWeak =
-      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
+      static_cast<size_t>(4.0 * mapper_options_.min_num_matches);
   const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
   for (const auto& image_pair : image_pair_stats_) {
     size_t num_shared_observations = 0;
@@ -539,10 +539,10 @@ void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
       ComputeRelativePose(qvec_w2c, tvec_w2c, qvec_w2c_next, tvec_w2c_next,
                           &qvec_measured_next, &tvec_measured_next);
 
-      pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured_prev,
-                                tvec_measured_prev, information, nullptr);
-      pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured_next,
-                                tvec_measured_next, information, nullptr);
+      // pgo_optim.AddRelativePose(image_id_prev, image_id, qvec_measured_prev,
+      //                           tvec_measured_prev, information, nullptr);
+      // pgo_optim.AddRelativePose(image_id, image_id_next, qvec_measured_next,
+      //                           tvec_measured_next, information, nullptr);
 
       // And additionally add smooth motion term.
       pgo_optim.AddSmoothMotion(image_id_prev, image_id, image_id_next,
@@ -619,14 +619,15 @@ void HybridMapper::UpdateSubReconstructions() {
       image.SetTvec(tvec_new);
     }
 
-    std::cout << "  => Refine updated 3D points" << std::endl;
     // Refine all 3D points of this sub-reconstruction.
     auto ba_options = mapper_options_.GlobalBundleAdjustment();
     ba_options.refine_focal_length = false;
     ba_options.refine_principal_point = false;
     ba_options.refine_extra_params = false;
     ba_options.refine_extrinsics = false;
-
+    ba_options.solver_options.minimizer_progress_to_stdout = false;
+    ba_options.print_summary = false;
+    
     // Configure bundle adjustment to adjust only 3D points.
     BundleAdjustmentConfig ba_config;
     for (const image_t image_id : reg_image_ids) {
@@ -654,8 +655,7 @@ void HybridMapper::ReconstructInlierTracks(
       mapper_options_.Triangulation();
 
   const auto& points3Ds = merged_recon.Points3D();
-  std::cout << "  => " << points3Ds.size() << " 3D points to be re-triangulated"
-            << std::endl;
+  std::cout << "  => Re-triangulating " << points3Ds.size() << " 3D points" << std::endl;
 
   for (const auto& point3D_el : points3Ds) {
     if (point3D_el.second.Track().Length() < 2 ||
