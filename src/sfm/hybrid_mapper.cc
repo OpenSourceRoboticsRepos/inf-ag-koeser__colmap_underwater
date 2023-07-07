@@ -627,7 +627,7 @@ void HybridMapper::UpdateSubReconstructions() {
     ba_options.refine_extrinsics = false;
     ba_options.solver_options.minimizer_progress_to_stdout = false;
     ba_options.print_summary = false;
-    
+
     // Configure bundle adjustment to adjust only 3D points.
     BundleAdjustmentConfig ba_config;
     for (const image_t image_id : reg_image_ids) {
@@ -655,7 +655,8 @@ void HybridMapper::ReconstructInlierTracks(
       mapper_options_.Triangulation();
 
   const auto& points3Ds = merged_recon.Points3D();
-  std::cout << "  => Re-triangulating " << points3Ds.size() << " 3D points" << std::endl;
+  std::cout << "  => Re-triangulating " << points3Ds.size() << " 3D points"
+            << std::endl;
 
   for (const auto& point3D_el : points3Ds) {
     if (point3D_el.second.Track().Length() < 2 ||
@@ -714,8 +715,7 @@ void HybridMapper::PrintViewGraphStats() const {
                 << " is not registered in any clusters" << std::endl;
     }
   }
-  std::cout << "Number of un-registered images: "
-            << un_registered_image_ids.size() << std::endl;
+
   // Find image pairs who have sufficient amount of inlier correspondences,
   // however no shared observations.
   const size_t kMinNumMatchesAsWeak =
@@ -737,6 +737,8 @@ void HybridMapper::PrintViewGraphStats() const {
               << " is weak, " << num_shared_observations << " / "
               << image_pair.second << std::endl;
   }
+  std::cout << "Number of un-registered images: "
+            << un_registered_image_ids.size() << std::endl;
 }
 
 void HybridMapper::ReconstructCluster(
