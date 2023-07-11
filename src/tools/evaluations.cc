@@ -52,9 +52,9 @@ int main(int argc, char* argv[]) {
     // Evaluate position errors between the given reconstruction with the
     // database.
     const std::string database_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_default/database.db";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/database.db";
     const std::string recon_path =
-        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Anton_131/result/sift_default/hybrid_sfm/sparse/0/";
+        "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/Luise_258/result/sift_default/incremental_sfm_wtih_nav/sparse/0/";
     // Sonne
     // const Eigen::Vector4d qvec_c2p(0.711356, -0.00213023, 0.000952777, 0.702828);
     // const Eigen::Vector3d tvec_c2p(-0.992284, 0.00769469, 0.000267698);
@@ -64,12 +64,17 @@ int main(int argc, char* argv[]) {
     // const Eigen::Vector3d tvec_c2p(0.244342, -0.0150547, 0.862312);
 
     // Anton131
-    const Eigen::Vector4d qvec_c2p(0.716153, 0.000502198, -0.0153616, 0.697774);
-    const Eigen::Vector3d tvec_c2p(0.109142, -0.0665987, 1.18781);
+    // const Eigen::Vector4d qvec_c2p(0.716153, 0.000502198, -0.0153616, 0.697774);
+    // const Eigen::Vector3d tvec_c2p(0.109142, -0.0665987, 1.18781);
 
     // Anton116
     // const Eigen::Vector4d qvec_c2p(0.711987, -0.00218027, -0.00757204,  0.702149);
     // const Eigen::Vector3d tvec_c2p(0.347714, 0.0330715, -0.529309);
+    
+    // Luise 258
+    const Eigen::Vector4d qvec_c2p(0.711987, -0.00218027, -0.00757204,  0.702149);
+    const Eigen::Vector3d tvec_c2p(0.347714, 0.0330715, -0.529309);
+    
 
     Eigen::Vector4d qvec_p2c;
     Eigen::Vector3d tvec_p2c;

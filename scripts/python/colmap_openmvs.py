@@ -810,6 +810,10 @@ class COLMAPOpenMVSPipeline:
                     chunk.as_posix(),
                     "--output_path",
                     (chunk / "mvs" / "undistortion").as_posix(),
+                    "--min_scale",
+                    "0.8",
+                    "--max_scale",
+                    "1.2"
                 ]
                 print_heading1(f"Run image undistortion for chunk {chunk.name}")
                 exec_cmd(undistort_cmds)
@@ -831,6 +835,10 @@ class COLMAPOpenMVSPipeline:
                 (self.sparse_path / "0").as_posix(),
                 "--output_path",
                 (self.dense_path / "0" / "mvs" / "undistortion").as_posix(),
+                "--min_scale",
+                "0.8",
+                "--max_scale",
+                "1.2"
             ]
             print_heading1("Running image undistortion for chunk 0")
             exec_cmd(undistort_cmds)
