@@ -150,31 +150,35 @@ void HybridMapperController::Run() {
     hybrid_mapper.ReconstructWeakArea(options_.Mapper());
   }
 
-  PrintHeading1("Print view graph stats");
-  hybrid_mapper.PrintViewGraphStats();
-
   PrintHeading1("Global pose graph optimization");
   hybrid_mapper.GlobalPoseGraphOptim(options_.Mapper());
 
   PrintHeading1("Reconstruct inlier tracks");
   hybrid_mapper.ReconstructInlierTracks(options_.Mapper());
 
+  PrintHeading1("Print view graph stats");
+  hybrid_mapper.PrintViewGraphStats();
+
   //////////////////////////////////////////////////////////////////////////////
   // Bundle adjustment
   //////////////////////////////////////////////////////////////////////////////
 
-  PrintHeading1("Final global bundle adjustment");
+  // PrintHeading1("Final global bundle adjustment");
 
   global_recon.TearDown();
 
   IncrementalMapper inc_mapper(&database_cache_);
   inc_mapper.BeginReconstruction(&global_recon);
-  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  FilterPoints(mapper_options_, &inc_mapper);
+  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
-  if (mapper_options_.extract_colors) {
-    PrintHeading1("Extracting color");
-    global_recon.ExtractColorsForAllImages(options_.image_path);
-  }
+  // if (mapper_options_.extract_colors) {
+  //   PrintHeading1("Extracting color");
+  //   global_recon.ExtractColorsForAllImages(options_.image_path);
+  // }
+
+  
+
 
   hybrid_mapper.EndReconstruction();
 

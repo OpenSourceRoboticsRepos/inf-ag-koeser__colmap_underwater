@@ -719,7 +719,7 @@ void HybridMapper::PrintViewGraphStats() const {
   // Find image pairs who have sufficient amount of inlier correspondences,
   // however no shared observations.
   const size_t kMinNumMatchesAsWeak =
-      static_cast<size_t>(2.0 * mapper_options_.min_num_matches);
+      static_cast<size_t>(4.0 * mapper_options_.min_num_matches);
   const double re_min_ratio = mapper_options_.Triangulation().re_min_ratio;
   for (const auto& image_pair : image_pair_stats_) {
     size_t num_shared_observations = 0;
@@ -739,6 +739,11 @@ void HybridMapper::PrintViewGraphStats() const {
   }
   std::cout << "Number of un-registered images: "
             << un_registered_image_ids.size() << std::endl;
+
+  std::cout << "View-graph completeness ratio: "
+            << static_cast<double>(upgraded_image_pair_stats_.size()) /
+                   static_cast<double>(image_pair_stats_.size())
+            << std::endl;
 }
 
 void HybridMapper::ReconstructCluster(

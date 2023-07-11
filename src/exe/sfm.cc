@@ -487,8 +487,8 @@ int RunPointTriangulatorImpl(Reconstruction& reconstruction,
     }
   }
 
-  PrintHeading1("Extracting colors");
-  reconstruction.ExtractColorsForAllImages(image_path);
+  // PrintHeading1("Extracting colors");
+  // reconstruction.ExtractColorsForAllImages(image_path);
 
   const bool kDiscardReconstruction = false;
   mapper.EndReconstruction(kDiscardReconstruction);

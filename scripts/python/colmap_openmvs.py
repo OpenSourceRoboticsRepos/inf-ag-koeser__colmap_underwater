@@ -272,13 +272,13 @@ def parse_args():
         "--pgo_abs_pose_multi",
         help="the multiplier factor for the absolute pose term in pose graph optimization",
         type=float,
-        default=0.01,
+        default=0.001,
     )
     group.add_argument(
         "--pgo_smooth_multi",
         help="the multiplier factor for the motion smoothness term in pose graph optimization",
         type=float,
-        default=100,
+        default=2.0,
     )
     group.add_argument(
         "--min_num_matches",
@@ -792,6 +792,8 @@ class COLMAPOpenMVSPipeline:
                 self.split_type,
                 "--split_params",
                 self.split_params,
+                "--overlap_ratio",
+                "0.2"
             ]
             print_heading1("Running model splitter")
             exec_cmd(split_cmds)
