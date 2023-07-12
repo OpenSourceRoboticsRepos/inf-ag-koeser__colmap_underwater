@@ -748,7 +748,8 @@ void HybridMapper::PrintViewGraphStats() const {
     }
     const double tri_ratio = static_cast<double>(num_shared_observations) /
                              static_cast<double>(image_pair.second);
-    if (image_pair.second > mapper_options_.min_num_matches) {
+    if (image_pair.second >
+        static_cast<size_t>(mapper_options_.min_num_matches)) {
       num_valid_pairs++;
       if (tri_ratio > re_min_ratio) {
         num_tri_pairs++;
