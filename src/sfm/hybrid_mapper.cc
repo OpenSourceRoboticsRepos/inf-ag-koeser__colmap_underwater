@@ -737,9 +737,36 @@ void HybridMapper::PrintViewGraphStats() const {
               << " is weak, " << num_shared_observations << " / "
               << image_pair.second << std::endl;
   }
+
+  size_t num_valid_pairs = 0;
+  size_t num_tri_pairs = 0;
+
+  for (const auto& image_pair : image_pair_stats_) {
+    size_t num_shared_observations = 0;
+    if (upgraded_image_pair_stats_.count(image_pair.first)) {
+      num_shared_observations = upgraded_image_pair_stats_.at(image_pair.first);
+    }
+    const double tri_ratio = static_cast<double>(num_shared_observations) /
+                             static_cast<double>(image_pair.second);
+    if (image_pair.second > mapper_options_.min_num_matches) {
+      num_valid_pairs++;
+      if (tri_ratio > re_min_ratio) {
+        num_tri_pairs++;
+      }
+    }
+  }
+
   std::cout << "Number of un-registered images: "
             << un_registered_image_ids.size() << std::endl;
 
+  std::cout << "Number of total image pairs: " << image_pair_stats_.size()
+            << std::endl;
+  std::cout << "Number of total upgraded image pairs: "
+            << upgraded_image_pair_stats_.size() << std::endl;
+  std::cout << "Number of total valid image pairs: " << num_valid_pairs
+            << std::endl;
+  std::cout << "Number of total valid upgraded image pairs: " << num_tri_pairs
+            << std::endl;
   std::cout << "View-graph completeness ratio: "
             << static_cast<double>(upgraded_image_pair_stats_.size()) /
                    static_cast<double>(image_pair_stats_.size())
