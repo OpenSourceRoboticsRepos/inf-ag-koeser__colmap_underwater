@@ -251,6 +251,12 @@ def parse_args():
         default=40,
     )
     group.add_argument(
+        "--max_num_weak_area_revisit",
+        help="the maxinum number of weak area revists",
+        type=int,
+        default=2
+    )
+    group.add_argument(
         "--re_max_num_images",
         help="the maximum number of images for weak area revisit",
         type=int,
@@ -463,6 +469,7 @@ class COLMAPOpenMVSPipeline:
         self.hybrid_mapper: bool = args.hybrid_mapper
         self.leaf_max_num_images: int = args.leaf_max_num_images
         self.image_overlap: int = args.image_overlap
+        self.max_num_weak_area_revisit: int = args.max_num_weak_area_revisit
         self.re_max_num_images: int = args.re_max_num_images
         self.re_max_distance: float = args.re_max_distance
         self.pgo_rel_pose_multi: float = args.pgo_rel_pose_multi
@@ -724,7 +731,7 @@ class COLMAPOpenMVSPipeline:
                 "--image_overlap",
                 f"{self.image_overlap}",
                 "--max_num_weak_area_revisit",
-                "2",
+                f"{self.max_num_weak_area_revisit}",
                 "--re_max_num_images",
                 f"{self.re_max_num_images}",
                 "--re_max_distance",
