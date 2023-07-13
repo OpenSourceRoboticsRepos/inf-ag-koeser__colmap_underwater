@@ -733,9 +733,9 @@ void HybridMapper::PrintViewGraphStats() const {
     }
     image_t image_id1, image_id2;
     Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-    std::cout << "Image pair: " << image_id1 << " -- " << image_id2
-              << " is weak, " << num_shared_observations << " / "
-              << image_pair.second << std::endl;
+    // std::cout << "Image pair: " << image_id1 << " -- " << image_id2
+    //           << " is weak, " << num_shared_observations << " / "
+    //           << image_pair.second << std::endl;
   }
 
   size_t num_valid_pairs = 0;
