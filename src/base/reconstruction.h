@@ -273,6 +273,9 @@ class Reconstruction {
   double ComputeMeanObservationsPerRegImage() const;
   double ComputeMeanReprojectionError() const;
 
+  // Re-compute reprojection errors and overwrite them in each point3D..
+  void OverwriteReprojectionErrors();
+
   // Read data from text or binary file. Prefer binary data if it exists.
   void Read(const std::string& path);
   void Write(const std::string& path) const;

@@ -743,6 +743,29 @@ double Reconstruction::ComputeMeanReprojectionError() const {
   }
 }
 
+void Reconstruction::OverwriteReprojectionErrors() {
+  const std::unordered_set<point3D_t>& point3D_ids = Point3DIds();
+  for (const auto point3D_id : point3D_ids) {
+    if (!ExistsPoint3D(point3D_id)) {
+      continue;
+    }
+
+    class Point3D& point3D = Point3D(point3D_id);
+
+    double reproj_error_sum = 0.0;
+
+    for (const auto& track_el : point3D.Track().Elements()) {
+      const class Image& image = Image(track_el.image_id);
+      const class Camera& camera = Camera(image.CameraId());
+      const Point2D& point2D = image.Point2D(track_el.point2D_idx);
+      const double squared_reproj_error = CalculateSquaredReprojectionError(
+          point2D.XY(), point3D.XYZ(), image.Qvec(), image.Tvec(), camera);
+      reproj_error_sum += std::sqrt(squared_reproj_error);
+    }
+    point3D.SetError(reproj_error_sum / point3D.Track().Length());
+  }
+}
+
 void Reconstruction::Read(const std::string& path) {
   if (ExistsFile(JoinPaths(path, "cameras.bin")) &&
       ExistsFile(JoinPaths(path, "images.bin")) &&

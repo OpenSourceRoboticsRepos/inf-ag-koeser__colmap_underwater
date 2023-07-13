@@ -421,7 +421,7 @@ int main(int argc, char* argv[]) {
     recon.Write(output_path);
   }
 
-  if(true){
+  if(false){
     Eigen::Vector4d qvec(1.0, 0.0, 0.0, 0.0);
     Eigen::Vector3d tvec(0.0, 0.0, 0.0);
 
@@ -462,6 +462,18 @@ int main(int argc, char* argv[]) {
     proj = camera.WorldToImage(Eigen::Vector2d(point_local[0] / point_local[2], point_local[1] / point_local[2]));
 
     std::cout << "proj new: " << proj.transpose() << std::endl;
+  }
+
+  if(true){
+    std::string recon_path = "/data2/mshe/omv_src/colmap-project/dataset/AL548_003_Anton_mission116/subset/result/hybrid_sfm_no_revisit/sparse/0/";
+
+    Reconstruction recon;
+    recon.Read(recon_path);
+
+    recon.OverwriteReprojectionErrors();
+
+    recon.Write("/data2/mshe/omv_src/colmap-project/dataset/AL548_003_Anton_mission116/subset/result/hybrid_sfm_no_revisit/sparse/out/");
+
   }
   return true;
 }
