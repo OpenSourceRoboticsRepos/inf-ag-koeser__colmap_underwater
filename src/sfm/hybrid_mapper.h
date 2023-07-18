@@ -83,7 +83,7 @@ class HybridMapper {
   bool TriangulateTrack(const IncrementalTriangulator::Options& tri_options,
                         const Track& track);
 
-  std::vector<std::vector<image_t>> FindLocalAreas(
+  std::unordered_map<image_t, std::vector<image_t>> FindLocalAreas(
       const std::unordered_set<image_t>& image_ids, const size_t max_num_images,
       const double max_distance) const;
 

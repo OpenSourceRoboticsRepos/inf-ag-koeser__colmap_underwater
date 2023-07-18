@@ -201,16 +201,19 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
     return;
   }
 
-  std::vector<std::vector<image_t>> weak_area_clusters = FindLocalAreas(
-      weak_image_ids, options.re_max_num_images, options.re_max_distance);
+  std::unordered_map<image_t, std::vector<image_t>> weak_area_clusters =
+      FindLocalAreas(weak_image_ids, options.re_max_num_images,
+                     options.re_max_distance);
 
   std::cout << "  => Searched " << weak_area_clusters.size()
             << " clusters of images to revisit" << std::endl;
 
-  for(size_t i = 0; i < weak_area_clusters.size();i++){
-    std::cout << "Cluster " << i << " contains images:";
-    for(size_t j = 0; j < weak_area_clusters[i].size(); j++){
-      std::cout << " " << weak_area_clusters[i][j];
+  size_t wr_cnt = 0;
+  for (const auto& weak_area : weak_area_clusters) {
+    std::cout << "Weak area " << wr_cnt << ", center image " << weak_area.first
+              << " contains images:";
+    for (size_t j = 0; j < weak_area.second.size(); j++) {
+      std::cout << " " << weak_area.second[j];
     }
     std::cout << std::endl;
   }
@@ -229,29 +232,23 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
 
   IncrementalMapperOptions mapper_options = mapper_options_;
   mapper_options.multiple_models = false;
-  //mapper_options.max_model_overlap = 3;
   mapper_options.min_model_size = 3;
   if (mapper_options.num_threads < 0) {
     mapper_options.num_threads = num_threads_per_worker;
   }
 
-  // Start reconstructing the bigger clusters first for resource usage.
-  std::sort(weak_area_clusters.begin(), weak_area_clusters.end(),
-            [](const std::vector<image_t>& cluster1,
-               const std::vector<image_t>& cluster2) {
-              return cluster1.size() > cluster2.size();
-            });
-
-  std::vector<ReconstructionManager> weak_area_reconstructions;
-  weak_area_reconstructions.resize(weak_area_clusters.size());
+  std::unordered_map<image_t, ReconstructionManager> weak_area_reconstructions;
+  weak_area_reconstructions.reserve(weak_area_clusters.size());
 
   {
     database_.Open(database_path_);
     ThreadPool thread_pool(num_eff_workers);
-    for (size_t i = 0; i < weak_area_clusters.size(); i++) {
+    for (const auto& cluster : weak_area_clusters) {
+      // Use the weak image id as one of the initial image pair.
+      mapper_options.init_image_id1 = cluster.first;
       thread_pool.AddTask(&HybridMapper::ReconstructCluster, this,
-                          mapper_options, weak_area_clusters[i],
-                          &weak_area_reconstructions[i]);
+                          mapper_options, cluster.second,
+                          &weak_area_reconstructions[cluster.first]);
     }
     thread_pool.Wait();
     database_.Close();
@@ -271,12 +268,13 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
     weak_area_reconstructions_.emplace_back(
         std::move(weak_area_reconstructions[i]));
   }
-  std::cout << "Number of WR recons: " << weak_area_reconstructions_.size() << std::endl;
-  for(size_t i = 0;i < sub_recons.size();i++){
+  std::cout << "Number of WR recons: " << weak_area_reconstructions_.size()
+            << std::endl;
+  for (size_t i = 0; i < sub_recons.size(); i++) {
     std::cout << "WR recon: " << i << " contains images:";
     const std::vector<image_t>& reg_image_ids = sub_recons[i]->RegImageIds();
-    for(const auto& image_id: reg_image_ids){
-      std::cout << " " << image_id; 
+    for (const auto& image_id : reg_image_ids) {
+      std::cout << " " << image_id;
     }
     std::cout << std::endl;
   }
@@ -801,7 +799,8 @@ void HybridMapper::PrintViewGraphStats() const {
   file << reconstruction_->Images().size() << std::endl;
   for (const auto& image_it : reconstruction_->Images()) {
     const Eigen::Vector3d& position = image_it.second.ProjectionCenter();
-    file << image_it.first << " " << position[0] << " " << -position[1] << std::endl;
+    file << image_it.first << " " << position[0] << " " << -position[1]
+         << std::endl;
   }
   file << image_pair_stats_.size() << std::endl;
   for (const auto& image_pair : image_pair_stats_) {
@@ -818,7 +817,8 @@ void HybridMapper::PrintViewGraphStats() const {
   file << reconstruction_->Images().size() << std::endl;
   for (const auto& image_it : reconstruction_->Images()) {
     const Eigen::Vector3d& position = image_it.second.ProjectionCenter();
-    file << image_it.first << " " << position[0] << " " << -position[1] << std::endl;
+    file << image_it.first << " " << position[0] << " " << -position[1]
+         << std::endl;
   }
   file << upgraded_image_pair_stats_.size() << std::endl;
   for (const auto& image_pair : upgraded_image_pair_stats_) {
@@ -909,7 +909,7 @@ bool HybridMapper::TriangulateTrack(
   return true;
 }
 
-std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
+std::unordered_map<image_t, std::vector<image_t>> HybridMapper::FindLocalAreas(
     const std::unordered_set<image_t>& image_ids, const size_t max_num_images,
     const double max_distance) const {
   const std::vector<image_t>& reg_image_ids = reconstruction_->RegImageIds();
@@ -949,7 +949,7 @@ std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
   }
 
   // Creating clusters of images for each image id.
-  std::vector<std::vector<image_t>> clusters;
+  std::unordered_map<image_t, std::vector<image_t>> clusters;
   std::unordered_set<image_t> total_images_to_be_reconstructed;
 
   for (const image_t image_id : image_ids) {
@@ -978,7 +978,7 @@ std::vector<std::vector<image_t>> HybridMapper::FindLocalAreas(
       cluster.push_back(local_images[i].image_id);
     }
 
-    clusters.push_back(cluster);
+    clusters.emplace(std::make_pair(image_id, cluster));
   }
 
   return clusters;
