@@ -3,6 +3,7 @@
 #include "base/pose.h"
 #include "estimators/triangulation.h"
 #include "optim/pose_graph_optimizer.h"
+#include "util/misc.h"
 #include "util/threading.h"
 
 namespace colmap {
@@ -122,6 +123,7 @@ void HybridMapper::ReconstructClusters(const Options& options) {
   // Allow multiple models in a cluster to be reconstructed.
   mapper_options.multiple_models = true;
   mapper_options.max_model_overlap = 3;
+  mapper_options.min_model_size = 3;
   if (mapper_options.num_threads < 0) {
     mapper_options.num_threads = num_threads_per_worker;
   }
@@ -205,6 +207,14 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
   std::cout << "  => Searched " << weak_area_clusters.size()
             << " clusters of images to revisit" << std::endl;
 
+  for(size_t i = 0; i < weak_area_clusters.size();i++){
+    std::cout << "Cluster " << i << " contains images:";
+    for(size_t j = 0; j < weak_area_clusters[i].size(); j++){
+      std::cout << " " << weak_area_clusters[i][j];
+    }
+    std::cout << std::endl;
+  }
+
   // Determine the number of workers and threads per worker.
   const int kMaxNumThreads = -1;
   const int num_eff_threads = GetEffectiveNumThreads(kMaxNumThreads);
@@ -218,8 +228,9 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
       std::max(1, num_eff_threads / num_eff_workers);
 
   IncrementalMapperOptions mapper_options = mapper_options_;
-  mapper_options.multiple_models = true;
-  mapper_options.max_model_overlap = 3;
+  mapper_options.multiple_models = false;
+  //mapper_options.max_model_overlap = 3;
+  mapper_options.min_model_size = 3;
   if (mapper_options.num_threads < 0) {
     mapper_options.num_threads = num_threads_per_worker;
   }
@@ -259,6 +270,15 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
   for (size_t i = 0; i < weak_area_reconstructions.size(); i++) {
     weak_area_reconstructions_.emplace_back(
         std::move(weak_area_reconstructions[i]));
+  }
+  std::cout << "Number of WR recons: " << weak_area_reconstructions_.size() << std::endl;
+  for(size_t i = 0;i < sub_recons.size();i++){
+    std::cout << "WR recon: " << i << " contains images:";
+    const std::vector<image_t>& reg_image_ids = sub_recons[i]->RegImageIds();
+    for(const auto& image_id: reg_image_ids){
+      std::cout << " " << image_id; 
+    }
+    std::cout << std::endl;
   }
 }
 
@@ -733,9 +753,9 @@ void HybridMapper::PrintViewGraphStats() const {
     }
     image_t image_id1, image_id2;
     Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
-    // std::cout << "Image pair: " << image_id1 << " -- " << image_id2
-    //           << " is weak, " << num_shared_observations << " / "
-    //           << image_pair.second << std::endl;
+    std::cout << "Image pair: " << image_id1 << " -- " << image_id2
+              << " is weak, " << num_shared_observations << " / "
+              << image_pair.second << std::endl;
   }
 
   size_t num_valid_pairs = 0;
@@ -772,6 +792,43 @@ void HybridMapper::PrintViewGraphStats() const {
             << static_cast<double>(upgraded_image_pair_stats_.size()) /
                    static_cast<double>(image_pair_stats_.size())
             << std::endl;
+
+  // Temporary thing:
+  // Save view graph stats in a file.
+  std::cout << "Saving view graph stats to files" << std::endl;
+  std::ofstream file("image_pair_stats.txt", std::ios_base::out);
+
+  file << reconstruction_->Images().size() << std::endl;
+  for (const auto& image_it : reconstruction_->Images()) {
+    const Eigen::Vector3d& position = image_it.second.ProjectionCenter();
+    file << image_it.first << " " << position[0] << " " << -position[1] << std::endl;
+  }
+  file << image_pair_stats_.size() << std::endl;
+  for (const auto& image_pair : image_pair_stats_) {
+    image_t image_id1;
+    image_t image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+    file << image_id1 << " " << image_id2 << " " << image_pair.second
+         << std::endl;
+  }
+  file.close();
+
+  file.open("upgraded_image_pair_stats.txt", std::ios_base::out);
+
+  file << reconstruction_->Images().size() << std::endl;
+  for (const auto& image_it : reconstruction_->Images()) {
+    const Eigen::Vector3d& position = image_it.second.ProjectionCenter();
+    file << image_it.first << " " << position[0] << " " << -position[1] << std::endl;
+  }
+  file << upgraded_image_pair_stats_.size() << std::endl;
+  for (const auto& image_pair : upgraded_image_pair_stats_) {
+    image_t image_id1;
+    image_t image_id2;
+    Database::PairIdToImagePair(image_pair.first, &image_id1, &image_id2);
+    file << image_id1 << " " << image_id2 << " " << image_pair.second
+         << std::endl;
+  }
+  file.close();
 }
 
 void HybridMapper::ReconstructCluster(

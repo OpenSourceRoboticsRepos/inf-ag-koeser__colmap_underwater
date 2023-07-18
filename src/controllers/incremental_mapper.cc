@@ -557,6 +557,9 @@ void IncrementalMapperController::Reconstruct(
       for (size_t reg_trial = 0; reg_trial < next_images.size(); ++reg_trial) {
         const image_t next_image_id = next_images[reg_trial];
         const Image& next_image = reconstruction.Image(next_image_id);
+        if(next_image_id == 377){
+          std::cout << "!!!Attention!!!" << std::endl;
+        }
 
         PrintHeading1(StringPrintf("Registering image #%d (%d)", next_image_id,
                                    reconstruction.NumRegImages() + 1));

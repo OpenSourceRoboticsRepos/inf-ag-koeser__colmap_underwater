@@ -577,6 +577,8 @@ class COLMAPOpenMVSPipeline:
             _tmp_cam_file.as_posix(),
             "--WarpedCam",
             _tmp_cam_file.as_posix(),
+            "--Scatter",
+            (self.image_path.parent / "backscatter.png").as_posix()
         ]
 
         print_heading1("Running OMV CUDA color normalization")

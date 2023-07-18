@@ -163,7 +163,7 @@ void HybridMapperController::Run() {
   // Bundle adjustment
   //////////////////////////////////////////////////////////////////////////////
 
-  // PrintHeading1("Final global bundle adjustment");
+  PrintHeading1("Final global bundle adjustment");
 
   // This TearDown is necessary as it cleans up the image pair stats and so on.
   global_recon.TearDown();
@@ -171,14 +171,14 @@ void HybridMapperController::Run() {
   IncrementalMapper inc_mapper(&database_cache_);
   inc_mapper.BeginReconstruction(&global_recon);
 
-  FilterPoints(mapper_options_, &inc_mapper);
+  //FilterPoints(mapper_options_, &inc_mapper);
 
-  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
-  // if (mapper_options_.extract_colors) {
-  //   PrintHeading1("Extracting color");
-  //   global_recon.ExtractColorsForAllImages(options_.image_path);
-  // }
+  if (mapper_options_.extract_colors) {
+    PrintHeading1("Extracting color");
+    global_recon.ExtractColorsForAllImages(options_.image_path);
+  }
 
   hybrid_mapper.EndReconstruction();
 
