@@ -170,7 +170,7 @@ void HybridMapperController::Run() {
 
   IncrementalMapper inc_mapper(&database_cache_);
   inc_mapper.BeginReconstruction(&global_recon);
-
+  
   //FilterPoints(mapper_options_, &inc_mapper);
 
   IterativeGlobalRefinement(mapper_options_, &inc_mapper);

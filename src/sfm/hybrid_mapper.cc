@@ -211,11 +211,12 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
   size_t wr_cnt = 0;
   for (const auto& weak_area : weak_area_clusters) {
     std::cout << "Weak area " << wr_cnt << ", center image " << weak_area.first
-              << " contains images:";
+              << ", contains images:";
     for (size_t j = 0; j < weak_area.second.size(); j++) {
       std::cout << " " << weak_area.second[j];
     }
     std::cout << std::endl;
+    wr_cnt++;
   }
 
   // Determine the number of workers and threads per worker.
@@ -255,28 +256,27 @@ void HybridMapper::ReconstructWeakArea(const Options& options) {
   }
 
   std::vector<const Reconstruction*> sub_recons;
-  for (size_t i = 0; i < weak_area_reconstructions.size(); i++) {
-    for (size_t j = 0; j < weak_area_reconstructions[i].Size(); j++) {
-      const Reconstruction& recon = weak_area_reconstructions[i].Get(j);
-      sub_recons.push_back(&recon);
+  for (const auto& cluster_el : weak_area_reconstructions) {
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      sub_recons.push_back(&cluster_el.second.Get(i));
     }
   }
   ExtractViewGraphStats(sub_recons);
 
   // Save the reconstruction results.
-  for (size_t i = 0; i < weak_area_reconstructions.size(); i++) {
-    weak_area_reconstructions_.emplace_back(
-        std::move(weak_area_reconstructions[i]));
+  for (auto& cluster : weak_area_reconstructions) {
+    weak_area_reconstructions_.emplace_back(std::move(cluster.second));
   }
-  std::cout << "Number of WR recons: " << weak_area_reconstructions_.size()
-            << std::endl;
-  for (size_t i = 0; i < sub_recons.size(); i++) {
-    std::cout << "WR recon: " << i << " contains images:";
-    const std::vector<image_t>& reg_image_ids = sub_recons[i]->RegImageIds();
-    for (const auto& image_id : reg_image_ids) {
-      std::cout << " " << image_id;
+  for (const auto& recons : weak_area_reconstructions_) {
+    for (size_t i = 0; i < recons.Size(); i++) {
+      const Reconstruction& recon = recons.Get(i);
+      std::cout << "WR recon: " << i << " contains images:";
+      const std::vector<image_t>& reg_image_ids = recon.RegImageIds();
+      for (const auto& image_id : reg_image_ids) {
+        std::cout << " " << image_id;
+      }
+      std::cout << std::endl;
     }
-    std::cout << std::endl;
   }
 }
 
