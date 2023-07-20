@@ -464,7 +464,7 @@ int main(int argc, char* argv[]) {
     std::cout << "proj new: " << proj.transpose() << std::endl;
   }
 
-  if(true){
+  if(false){
     std::string recon_path = "/data2/mshe/omv_src/colmap-project/dataset/AL548_003_Anton_mission116/subset/result/hybrid_sfm_no_revisit/sparse/0/";
 
     Reconstruction recon;
@@ -474,6 +474,22 @@ int main(int argc, char* argv[]) {
 
     recon.Write("/data2/mshe/omv_src/colmap-project/dataset/AL548_003_Anton_mission116/subset/result/hybrid_sfm_no_revisit/sparse/out/");
 
+  }
+
+  if(true){
+    image_t image_id1 = 10;
+    image_t image_id2 = 999;
+    image_pair_t pair_id = Database::ImagePairToPairId(image_id1, image_id2);
+    image_pair_t pair_id_reverse = Database::ImagePairToPairId(image_id2, image_id1);
+
+    std::cout << "pair id: " << pair_id << std::endl;
+    std::cout << "pair id reverse: " << pair_id_reverse << std::endl;
+
+    image_t image_id1_back;
+    image_t image_id2_back;
+    Database::PairIdToImagePair(pair_id, &image_id2_back, &image_id1_back);
+
+    std::cout << "image pair id back: " << image_id1_back << " -- " << image_id2_back << std::endl;
   }
   return true;
 }
