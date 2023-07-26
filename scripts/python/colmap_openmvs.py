@@ -187,6 +187,12 @@ def parse_args():
         type=int,
         default=128,
     )
+    group.add_argument(
+        "--target_exposure",
+        help="target exposure value in double",
+        type=float,
+        default=0.001
+    )
 
     # Run COLMAP Sparse reconstruction
     group = parser.add_argument_group("COLMAP Sparse Reconstruction")
@@ -451,6 +457,7 @@ class COLMAPOpenMVSPipeline:
         self.color_norm_red: int = args.color_norm_red
         self.color_norm_green: int = args.color_norm_green
         self.color_norm_blue: int = args.color_norm_blue
+        self.target_exposure: float = args.target_exposure
         if args.normalize_color:
             self.image_path_color_norm: Path = self.image_path.parent / str(
                 self.image_path.stem + "_color_norm/"
@@ -577,6 +584,8 @@ class COLMAPOpenMVSPipeline:
             _tmp_cam_file.as_posix(),
             "--WarpedCam",
             _tmp_cam_file.as_posix(),
+            "--TargetExposure",
+            f"{self.target_exposure}",
             "--Scatter",
             (self.image_path.parent / "backscatter.png").as_posix()
         ]
