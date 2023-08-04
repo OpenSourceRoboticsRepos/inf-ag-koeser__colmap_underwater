@@ -46,7 +46,7 @@ int main(int argc, char* argv[]) {
 
     file.close();
   }
-  if (true) {
+  if (false) {
     bool align = true;
 
     // Evaluate position errors between the given reconstruction with the
@@ -162,6 +162,42 @@ int main(int argc, char* argv[]) {
 
     recon.Write(output_path);
     recon.TearDown();
+  }
+
+  if(true){
+    // This is to calculate the area of the map from the reconstruction results.
+    const std::string recon_path = "/data2/mshe/omv_src/colmap-project/dataset/auv_mapping_paper_evaluation/SO242-1_102_AUV13/result/sift_default/hybrid_sfm_abs_0.01_final/sparse/0/";
+
+    // Luise 258
+    // image_t top_left_id = 476;
+    // image_t top_right_id = 351;
+    // image_t bottom_left_id = 158;
+
+    // Anton 116
+    // image_t top_left_id = 5641;
+    // image_t top_right_id = 26;
+    // image_t bottom_left_id = 5503;
+
+    // Anton 131
+    // image_t top_left_id = 45;
+    // image_t top_right_id = 219;
+    // image_t bottom_left_id = 2532;
+
+    // Anton 246
+    image_t top_left_id = 10177;
+    image_t top_right_id = 10496;
+    image_t bottom_left_id = 2;
+
+    Reconstruction recon;
+    recon.Read(recon_path);
+    const Eigen::Vector3d& top_left_pos = recon.Image(top_left_id).ProjectionCenter();
+    const Eigen::Vector3d& top_right_pos = recon.Image(top_right_id).ProjectionCenter();
+    const Eigen::Vector3d& bottom_left_pos = recon.Image(bottom_left_id).ProjectionCenter();
+
+    const double width = (top_right_pos - top_left_pos).norm();
+    const double height = (top_left_pos - bottom_left_pos).norm();
+
+    std::cout << "W: " << width << " [m], H: " << height << " [m], Area: " << width * height << " [square meters]" << std::endl;
   }
   return true;
 }

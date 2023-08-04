@@ -359,9 +359,9 @@ void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
 
   // DEBUG mode: write out the stats of pose graph relative constraints.
   std::unordered_map<image_pair_t, size_t> pgo_rel_stats;
-  for(const auto& image_pair: image_pair_stats_){
-    pgo_rel_stats.emplace(image_pair.first, 0);
-  }
+  // for(const auto& image_pair: image_pair_stats_){
+  //   pgo_rel_stats.emplace(image_pair.first, 0);
+  // }
 
   for (const Reconstruction* recon : sub_recons) {
     for (const auto& image_pair : upgraded_image_pair_stats_) {
@@ -390,7 +390,11 @@ void HybridMapper::GlobalPoseGraphOptim(const Options& options) {
                                 information * options.pgo_rel_pose_multi,
                                 nullptr);
       num_rel++;
-      pgo_rel_stats.at(image_pair.first) += 1;
+      if(pgo_rel_stats.count(image_pair.first) == 0){
+        pgo_rel_stats.emplace(std::make_pair(image_pair.first, 1));
+      }else{
+        pgo_rel_stats.at(image_pair.first) += 1;
+      }
     }
   }
 
