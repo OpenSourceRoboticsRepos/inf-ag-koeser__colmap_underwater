@@ -3,6 +3,7 @@ import os
 import numpy as np
 from pathlib import Path
 import csv
+import re
 from datetime import datetime
 from tqdm import tqdm
 
@@ -41,9 +42,8 @@ def parse_args():
 
 
 def extract_timestamp(filename):
-    substrs = filename.split("_")[4:6]
-    timestr = " ".join(substrs)
-    time = datetime.strptime(timestr, "%Y%m%d %H%M%S.%f")
+    timestr = re.search('\d{8}_\d{6}.\d{3}', filename).group()
+    time = datetime.strptime(timestr, "%Y%m%d_%H%M%S.%f")
     return time
 
 
