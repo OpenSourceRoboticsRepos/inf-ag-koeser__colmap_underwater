@@ -153,8 +153,8 @@ void HybridMapperController::Run() {
   PrintHeading1("Global pose graph optimization");
   hybrid_mapper.GlobalPoseGraphOptim(options_.Mapper());
 
-  PrintHeading1("Reconstruct inlier tracks");
-  hybrid_mapper.ReconstructInlierTracks(options_.Mapper());
+  // PrintHeading1("Reconstruct inlier tracks");
+  // hybrid_mapper.ReconstructInlierTracks(options_.Mapper());
 
   PrintHeading1("Print view graph stats");
   hybrid_mapper.PrintViewGraphStats();
@@ -168,19 +168,19 @@ void HybridMapperController::Run() {
   // This TearDown is necessary as it cleans up the image pair stats and so on.
   global_recon.TearDown();
 
-  IncrementalMapper inc_mapper(&database_cache_);
-  inc_mapper.BeginReconstruction(&global_recon);
+  // IncrementalMapper inc_mapper(&database_cache_);
+  // inc_mapper.BeginReconstruction(&global_recon);
 
-  FilterPoints(mapper_options_, &inc_mapper);
+  // FilterPoints(mapper_options_, &inc_mapper);
 
-  IterativeGlobalRefinement(mapper_options_, &inc_mapper);
+  // IterativeGlobalRefinement(mapper_options_, &inc_mapper);
 
-  if (mapper_options_.extract_colors) {
-    PrintHeading1("Extracting color");
-    global_recon.ExtractColorsForAllImages(options_.image_path);
-  }
+  // if (mapper_options_.extract_colors) {
+  //   PrintHeading1("Extracting color");
+  //   global_recon.ExtractColorsForAllImages(options_.image_path);
+  // }
 
-  hybrid_mapper.EndReconstruction();
+  // hybrid_mapper.EndReconstruction();
 
   size_t reconstruction_idx = reconstruction_manager_->Add();
   reconstruction_manager_->Get(reconstruction_idx) = global_recon;
@@ -192,14 +192,14 @@ void HybridMapperController::Run() {
   // std::move(reconstruction_managers.begin()->second);
 
   // Debug, output all clustered reconstructions
-  // auto& reconstruction_managers = hybrid_mapper.GetReconstructionManagers();
-  // for (const auto& cluster_el : reconstruction_managers) {
-  //   for (size_t i = 0; i < cluster_el.second.Size(); i++) {
-  //     const Reconstruction& recon = cluster_el.second.Get(i);
-  //     const size_t idx = reconstruction_manager_->Add();
-  //     reconstruction_manager_->Get(idx) = recon;
-  //   }
-  // }
+  auto& reconstruction_managers = hybrid_mapper.GetReconstructionManagers();
+  for (const auto& cluster_el : reconstruction_managers) {
+    for (size_t i = 0; i < cluster_el.second.Size(); i++) {
+      const Reconstruction& recon = cluster_el.second.Get(i);
+      const size_t idx = reconstruction_manager_->Add();
+      reconstruction_manager_->Get(idx) = recon;
+    }
+  }
   std::cout << std::endl;
   GetTimer().PrintMinutes();
 }
