@@ -1,0 +1,69 @@
+# CPU-only build of COLMAP Underwater (Refractive COLMAP, IROS 2024) with a
+# headless refractive-SfM demo.
+#
+# The upstream docker/Dockerfile clones the original colmap/colmap (not this
+# fork) on a CUDA base image, so this file builds the fork from the local
+# checkout instead, without CUDA and without the GUI.
+#
+# Build (from the repository root):
+#   docker build -f docker/Dockerfile.demo -t osrr/inf-ag-koeser__colmap_underwater:demo .
+# Run the demo (no GPU needed):
+#   docker run --rm --cpus=3 -e NVIDIA_VISIBLE_DEVICES=void \
+#       osrr/inf-ag-koeser__colmap_underwater:demo
+#
+# The demo (docker/demo/run_demo.sh):
+#   1. unit tests of the refractive camera models (gtest);
+#   2. example_refrac: refractive back-projection / projection round trip;
+#   3. the paper's synthetic absolute / relative pose evaluations (reduced);
+#   4. refractive SfM (colmap mapper, enable_refraction=1) on a synthetic
+#      flat-port scene rendered by docker/demo/make_refrac_scene.py, compared
+#      with a non-refractive run against the ground-truth poses.
+# It prints "[demo] RESULT: PASS" or "[demo] RESULT: FAIL".
+# Set DEMO_OUT=/some/dir to keep the outputs (default: a temporary directory).
+
+FROM ubuntu:22.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+ARG BUILD_JOBS=3
+
+RUN apt-get update && \
+    apt-get install -y --no-install-recommends \
+        cmake ninja-build build-essential git ca-certificates \
+        libboost-program-options-dev libboost-filesystem-dev \
+        libboost-graph-dev libboost-system-dev \
+        libeigen3-dev libflann-dev libfreeimage-dev libmetis-dev \
+        libgoogle-glog-dev libgflags-dev libgtest-dev libsqlite3-dev \
+        libglew-dev libcgal-dev libceres-dev liblz4-dev \
+        python3 python3-numpy python3-opencv && \
+    rm -rf /var/lib/apt/lists/*
+
+# Only the sources: editing docker/ must not invalidate the long compile layer.
+COPY CMakeLists.txt /opt/colmap_underwater/src/
+COPY cmake /opt/colmap_underwater/src/cmake
+COPY src /opt/colmap_underwater/src/src
+
+RUN cmake -S /opt/colmap_underwater/src -B /opt/colmap_underwater/build -GNinja \
+        -DCMAKE_BUILD_TYPE=Release \
+        -DCUDA_ENABLED=OFF -DGUI_ENABLED=OFF -DOPENGL_ENABLED=OFF \
+        -DTESTS_ENABLED=ON -DCCACHE_ENABLED=OFF \
+        -DCMAKE_INSTALL_PREFIX=/opt/colmap_underwater/install && \
+    cmake --build /opt/colmap_underwater/build -j "${BUILD_JOBS}" --target \
+        colmap colmap_example_refrac colmap_eval_refrac_abs_pose \
+        colmap_eval_refrac_rel_pose \
+        colmap_sensor_models_refrac_test colmap_scene_camera_test && \
+    mkdir -p /opt/colmap_underwater/bin && \
+    find /opt/colmap_underwater/build/src -type f -executable \
+        \( -name colmap -o -name example_refrac -o -name eval_refrac_abs_pose \
+           -o -name eval_refrac_rel_pose -o -name '*_test' \) \
+        -exec cp {} /opt/colmap_underwater/bin/ \; && \
+    rm -rf /opt/colmap_underwater/build
+
+ENV PATH="/opt/colmap_underwater/bin:${PATH}"
+
+COPY docker/demo /opt/colmap_underwater/demo
+
+RUN useradd -m -s /bin/bash colmap
+USER colmap
+WORKDIR /home/colmap
+
+CMD ["bash", "/opt/colmap_underwater/demo/run_demo.sh"]
